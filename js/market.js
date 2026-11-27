@@ -3289,8 +3289,8 @@
   function disc(ctx, x, y, rad, fill, stroke, lw, dash) {
     ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2);
     if (fill && GLASS && DARKF.test(fill)) {
-      ctx.save(); ctx.shadowColor = 'rgba(143,205,238,.65)'; ctx.shadowBlur = Math.max(4, rad * 0.6);
-      ctx.fillStyle = 'rgba(20,50,74,.74)'; ctx.fill(); ctx.restore();
+      ctx.save(); ctx.shadowColor = PP.poster ? 'rgba(10,25,49,.35)' : 'rgba(143,205,238,.65)'; ctx.shadowBlur = Math.max(4, rad * (PP.poster ? 0.3 : 0.6));
+      ctx.fillStyle = PP.poster ? 'rgba(10,25,49,.86)' : 'rgba(20,50,74,.74)'; ctx.fill(); ctx.restore();
       ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2);
     } else if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     if (stroke) { ctx.lineWidth = lw || 1.5; ctx.strokeStyle = stroke; if (dash) ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]); }

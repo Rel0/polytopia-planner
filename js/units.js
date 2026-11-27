@@ -539,8 +539,8 @@ window.PP = window.PP || {};
 
   // side colours: ring, translucent tint inside the dark disc
   var PAL = {
-    me: { ring: '#5aa9ff', tint: '64,140,255', dark: '#0d1f45', fill: PP.look === 'lagoon' ? '#2f7be0' : PP.look ? '#3b6ff0' : '#2f81f7' },
-    enemy: { ring: '#ff5c74', tint: '255,72,100', dark: '#45101b', fill: PP.look === 'lagoon' ? '#ff6b6b' : PP.look ? '#e5484d' : '#f85149' }
+    me: { ring: '#5aa9ff', tint: '64,140,255', dark: '#0d1f45', fill: PP.poster ? '#1f44a8' : PP.look === 'lagoon' ? '#2f7be0' : PP.look ? '#3b6ff0' : '#2f81f7' },
+    enemy: { ring: '#ff5c74', tint: '255,72,100', dark: '#45101b', fill: PP.poster ? '#d64545' : PP.look === 'lagoon' ? '#ff6b6b' : PP.look ? '#e5484d' : '#f85149' }
   };
   var LIGHT = '#ffffff';
   var DISC = 'rgba(10,14,28,';
