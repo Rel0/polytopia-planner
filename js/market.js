@@ -981,6 +981,7 @@
     if (m.region !== false) {
       const reg = normRegion(m.region);
       m.cities = []; m.edits = {}; m.done = {}; m.touched = false;
+      m.enemies = []; m.enemyT = []; m.unitT = []; // v51: these belong to the old screenshot too (an old enemy city showed up at a random place)
       if (reg) {
         st.cities.forEach(ci => { if (ci && inRegion(reg, ci.c, ci.r) && noCity().indexOf(key(ci.c, ci.r)) < 0) m.cities.push({ c: ci.c, r: ci.r, rad: 2 }); });
         m.touched = true;
@@ -1003,10 +1004,12 @@
     return m;
   }
   const enemyAt = (c, r) => M().enemies.find(e => e.c === c && e.r === r) || null;
+  // v51: only enemy cities that are still a city on this screenshot count (and are drawn)
+  const liveEnemies = () => M().enemies.filter(e => isCityAt(e.c, e.r));
   // tiles of the enemy cities' territories (3×3 or 5×5 around their city tile)
   function enemyTiles() {
     const out = new Set();
-    for (const e of M().enemies) for (let dr = -(e.rad || 1); dr <= (e.rad || 1); dr++) for (let dc = -(e.rad || 1); dc <= (e.rad || 1); dc++) out.add(key(e.c + dc, e.r + dr));
+    for (const e of liveEnemies()) for (let dr = -(e.rad || 1); dr <= (e.rad || 1); dr++) for (let dc = -(e.rad || 1); dc <= (e.rad || 1); dc++) out.add(key(e.c + dc, e.r + dr));
     for (const k of M().enemyT) out.add(k);
     return out;
   }
@@ -2218,9 +2221,10 @@
     }
     if (en && isCityAt(c, r)) {
       if (en.rad !== 2) { en.rad = 2; toast(cityLabel(c, r) + ': enemy city 5×5 · tap again to remove'); }
-      else { m.enemies = m.enemies.filter(x => x !== en); toast(cityLabel(c, r) + ': not marked any more'); }
+      else { m.enemies = m.enemies.filter(x => x !== en); unEnemy(c, r); toast(cityLabel(c, r) + ': not marked any more'); }
       m.touched = true; ui.alt = 0; return;
     }
+    if (en) { m.enemies = m.enemies.filter(x => x !== en); m.touched = true; ui.alt = 0; toast('Old enemy mark removed'); return; } // v51: a mark on a tile that is no city
     if (!isCityAt(c, r)) {
       // v46: a tile right next to a selected city: the detection sat one tile off → the city moves here
       // (before, the tap snapped back to the wrong tile and the real city could not be picked)
@@ -2230,6 +2234,11 @@
     }
     const was = isCityAt(c, r), n = selectCity(c, r, 1);
     if (n) toast(cityLabel(c, r) + (was ? '' : ' (marked as city)') + ': 3×3 territory · tap again for 5×5');
+  }
+  // v51: an enemy mark taken off → the city is no longer shown as an enemy's (unless its name plate says so)
+  function unEnemy(c, r) {
+    const ce = cityEntry(c, r); if (!ce || ce.side !== 'enemy') return;
+    const d = detectedList().find(q => q.c === c && q.r === r); ce.side = (d && sideOf(detColor(d))) || 'me';
   }
   // the selected city s really is on (c, r): no city on the old tile any more, territory, name and border edits move along
   function moveCity(s, c, r) {
@@ -2918,7 +2927,9 @@
   function chkGo() {
     const l = unsureList();
     if (!l.length) { ui.chk = null; ui.sel = null; toast(ui.chkSkip && ui.chkSkip.size ? 'No more tiles with ? (skipped ones stay)' : '✓ All tiles with ? checked'); PP.app.refresh(); return; }
-    const x = l[0], keepEdit = ui.chk && ui.chk.edit; ui.chk = { c: x.c, r: x.r, n: l.length, edit: keepEdit }; ui.sel = null; ui.hl = null;
+    // v51: while "… too?" is offered, the next tile is one of the offered look-alikes (not some crop elsewhere)
+    const simK = ui.sim && ui.sim.keys.size ? ui.sim.keys : null, simX = simK && (l.find(q => simK.has(key(q.c, q.r))) || (() => { const [c, r] = simK.values().next().value.split(',').map(Number); return cellAt(c, r); })());
+    const x = simX || l[0], keepEdit = ui.chk && ui.chk.edit; ui.chk = { c: x.c, r: x.r, n: l.length, edit: keepEdit }; ui.sel = null; ui.hl = null;
     if (!keepEdit && PP.drawer && PP.drawer.isOverlay() && PP.drawer.isOpen() && !PP.drawer.isPeek()) PP.drawer.close();
     PP.app.refresh();
     // v49: the tile and its neighbours in the free part of the map (above the bar / the panel)
@@ -3060,7 +3071,9 @@
     if (b.dataset.ma === 'barmin' || b.dataset.ma === 'barmax') { S().ui.barMin = b.dataset.ma === 'barmin'; PP.app.commit(); return; }
     if (b.dataset.ma === 'simok' && ui.sim) {
       const S0 = ui.sim; S0.keys.forEach(k => { const [c, r] = k.split(',').map(Number), a = autoTerrain(c, r), keep = a && a.terrain === S0.ter; storeTile(c, r, { terrain: S0.ter, res: keep ? a.res || [] : [], bld: keep ? a.bld || null : null, bulk: true }); });
-      ui.sim = null; PP.app.commit(); toast(plural(S0.keys.size, 'tile', 'tiles') + ' changed to ' + nm(S0.ter)); return;
+      ui.sim = null; PP.app.commit(); toast(plural(S0.keys.size, 'tile', 'tiles') + ' changed to ' + nm(S0.ter));
+      if (ui.chk && cellAt(ui.chk.c, ui.chk.r).stored) chkGo(); // checking one by one: on to the next tile
+      return;
     }
     if (b.dataset.ma === 'simno') { ui.sim = null; PP.app.refresh(); return; }
     if (b.dataset.ma === 'chknext') { ui.chkSkip = new Set(); chkGo(); return; }
@@ -3073,7 +3086,7 @@
       const x = cellAt(ui.chk.c, ui.chk.r), nt = b.dataset.ma === 'chkok' ? x.terrain : b.dataset.t;
       if (b.dataset.full) storeTile(x.c, x.r, { terrain: nt, res: b.dataset.res ? b.dataset.res.split(',') : [], bld: b.dataset.bld || null, bulk: false });
       else chkStore(x, nt, false);
-      if (nt !== x.terrain) simPropose(x.c, x.r, nt); PP.app.commit(); chkGo(); return;
+      simPropose(x.c, x.r, nt); PP.app.commit(); chkGo(); return; // v51: also when you confirm – the look-alikes are offered
     }
     if (b.dataset.ma === 'step') {
       ui.step = +b.dataset.to; ui.sel = null; ui.only = null; ui.chk = null; ui.hl = null; ui.sim = null; ui.view = null; ui.borders = false;
@@ -3161,7 +3174,7 @@
       const x = cellAt(ui.chk.c, ui.chk.r), on = !brushOn(d.brush, x); applyBrush(ui.chk.c, ui.chk.r, d.brush, on);
       if (on) simPropose(ui.chk.c, ui.chk.r, d.brush);
       const t = S().tiles[key(ui.chk.c, ui.chk.r)]; if (t) t.bulk = false;
-      PP.app.commit(); return;
+      PP.app.commit(); if (on && ui.sim && !ui.chk.edit) chkGo(); return;
     }
     if (d.paltab) { (S().ui || (S().ui = {})).palTab = d.paltab; PP.app.refresh(); return; }
     if (d.brush) { ui.brush = ui.brush === d.brush ? null : d.brush; PP.app.refresh(); return; }
@@ -3458,7 +3471,7 @@
       // v49 enemy cities: their territory red, the city with a red ring and "Enemy"
       if (ui.step === 1 || ui.step === 2) {
         for (const k of enemyTiles()) { const [c, r] = k.split(',').map(Number); diamondPath(ctx, c, r, 0.96); ctx.fillStyle = 'rgba(239,71,111,.16)'; ctx.fill(); }
-        for (const e of M().enemies) {
+        for (const e of liveEnemies()) {
           const q = PP.board.tileToScreen(e.c, e.r); if (!vis(q)) continue; seen.add(key(e.c, e.r));
           const R = clamp(u * 0.42, 10, 28), fs = clamp(u * 0.17, 9, 11);
           disc(ctx, q.x, q.y, R, 'rgba(60,10,20,.8)', '#ef476f', 3); drawIcon(ctx, 'city', q.x, q.y, R * 1.3, 0.85);
