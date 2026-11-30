@@ -2469,7 +2469,7 @@
       if (ui.step === 2) {
         if (phase === 'start') { ui.sim = null; ui.paint = { on: !brushOn(ui.brush, cellAt(t.c, t.r)), done: new Set(), first: true }; paintAt(t.c, t.r); }
         else if (phase === 'move' && ui.paint) paintAt(t.c, t.r);
-        else if (ui.paint) { if (phase === 'end') paintAt(t.c, t.r); ui.paint = null; PP.app.commit(); return; }
+        else if (ui.paint) { if (phase === 'end') paintAt(t.c, t.r); const P0 = ui.paint; ui.paint = null; if (phase === 'end' && P0.on && P0.done.size) simPropose(null, null, ui.brush); PP.app.commit(); return; }
         PP.board.redraw();
       }
     },
@@ -2498,7 +2498,7 @@
         ui.paint = null;
         const x0 = cellAt(t.c, t.r), on = !brushOn(ui.brush, x0);
         applyBrush(t.c, t.r, ui.brush, on);
-        if (on && !x0.stored) simPropose(t.c, t.r, ui.brush); else ui.sim = null;
+        if (on) simPropose(t.c, t.r, ui.brush); else ui.sim = null;
         // v44: say whose tile it is
         { const A = area(), o = A.ownerOf(t.c, t.r), ci = A.cities[o];
           toast((ci ? cityName(ci, o) : inRing(t.c, t.r) ? 'Border Growth ring' : 'Outside the territories') + ' · ' + t.c + '/' + t.r, 1200); }
@@ -2965,27 +2965,31 @@
       : CHK_T.filter(t => t !== x.terrain).map(t => `<button class="ma-alt" data-ma="chkset" data-t="${t}" title="It is ${esc(nm(t))}">${iconHtml(t, 20)}</button>`).join('');
     return `<span class="ma-tx"><b>${cellText(x)}?</b><br>${sub}</span><button class="ma-ok" data-ma="chkok" title="Yes, that's right">✓</button>${alt}` + (ui.chk.edit ? '' : more) + end;
   }
-  // v49 "similar tiles follow": after you correct a detected tile, the unmarked tiles the model sees the same way (same
-  // prediction, ≥ SIM_TH of the terrain trees end in the same leaf) are offered for the same change. Measured on 52
-  // labelled screenshots (each left out of the training): 84 % of the offered tiles were right, 2–3 more errors fixed per
-  // correction – so it is an offer you check (tap a tile to leave it out), not automatic.
-  const SIM_TH = 0.6, SIM_T = ['field', 'forest', 'mountain', 'water'];
+  // v49 "similar tiles follow", v51 "mark one, the look-alikes follow": after you mark a tile with a terrain brush, the
+  // unmarked tiles that still need work (the model says something else or is unsure) and that the model gives at least
+  // SIM_P for that terrain are offered for the same change – also when your tile was already detected right.
+  // Measured on 123 labelled screenshots (each left out of the training), one tap on a tile that needed work: ~11 tiles
+  // offered, 82 % right (forest: 85 %), they cover ~60 % of the other tiles of that terrain that need work, and a tile the
+  // model already had right is practically never offered for something else. Old rule (shared leaves ≥ 0.6) offered
+  // 0.1 tiles per tap. Still an offer you check (tap a tile to leave it out).
+  const SIM_P = 0.4, SIM_T = ['field', 'forest', 'mountain', 'water'];
   function simPropose(c, r, ter) {
     ui.sim = null;
-    const a = autoTerrain(c, r); if (!a || !a.leaves || a.terrain === ter || SIM_T.indexOf(ter) < 0) return;
-    const keys = new Set(), seen = new Set([key(c, r)]);
+    if (SIM_T.indexOf(ter) < 0) return;
+    const keys = new Set(), seen = new Set(c == null ? [] : [key(c, r)]);
     for (const x of areaCells().concat(ringCells())) {
       const k = key(x.c, x.r); if (seen.has(k)) continue; seen.add(k);
-      if (x.stored || !x.auto || x.terrain !== a.terrain) continue;
-      const b = autoTerrain(x.c, x.r); if (!b || !b.leaves || b.leaves.length !== a.leaves.length) continue;
-      let same = 0; for (let i = 0; i < a.leaves.length; i++) if (a.leaves[i] === b.leaves[i]) same++;
-      if (same / a.leaves.length >= SIM_TH) keys.add(k);
+      if (x.stored || x.terrain === 'city' || x.cloud) continue;
+      const b = autoTerrain(x.c, x.r); if (!b || !b.probs) continue;
+      if (b.terrain === ter && b.sure) continue;                 // already shown as that, and sure → nothing to do
+      if (b.terrain !== ter && b.conf >= 0.9) continue;          // the model is very sure it is something else
+      if ((b.probs[ter] || 0) >= SIM_P) keys.add(k);
     }
-    if (keys.size) ui.sim = { ter, from: a.terrain, keys, out: new Set() };
+    if (keys.size) ui.sim = { ter, keys, out: new Set() };
   }
   function simActHtml() {
     const n = ui.sim.keys.size;
-    return `<span class="ma-tx"><b>🪄 ${plural(ui.sim.keys.size + ui.sim.out.size, 'similar tile', 'similar tiles')} – ${esc(nm(ui.sim.ter))} too?</b><br><small>they look like the one you fixed · tap a tile to leave it out</small></span>` +
+    return `<span class="ma-tx"><b>🪄 ${plural(ui.sim.keys.size + ui.sim.out.size, 'similar tile', 'similar tiles')} – ${esc(nm(ui.sim.ter))} too?</b><br><small>they look like it on your screenshot · tap a tile to leave it out</small></span>` +
       `<button class="ma-ok" data-ma="simok" ${n ? '' : 'disabled'}>✓ ${n}</button><button class="ma-alt" data-ma="simno" title="No">✕</button>`;
   }
   // v49: the ? tiles in the panel – check one by one, or per kind: show them, confirm them all
@@ -3055,7 +3059,7 @@
     const m = M(), p = curPlan(planResult());
     if (b.dataset.ma === 'barmin' || b.dataset.ma === 'barmax') { S().ui.barMin = b.dataset.ma === 'barmin'; PP.app.commit(); return; }
     if (b.dataset.ma === 'simok' && ui.sim) {
-      const S0 = ui.sim; S0.keys.forEach(k => { const [c, r] = k.split(',').map(Number); storeTile(c, r, { terrain: S0.ter, res: [], bld: null, bulk: true }); });
+      const S0 = ui.sim; S0.keys.forEach(k => { const [c, r] = k.split(',').map(Number), a = autoTerrain(c, r), keep = a && a.terrain === S0.ter; storeTile(c, r, { terrain: S0.ter, res: keep ? a.res || [] : [], bld: keep ? a.bld || null : null, bulk: true }); });
       ui.sim = null; PP.app.commit(); toast(plural(S0.keys.size, 'tile', 'tiles') + ' changed to ' + nm(S0.ter)); return;
     }
     if (b.dataset.ma === 'simno') { ui.sim = null; PP.app.refresh(); return; }
@@ -3155,7 +3159,7 @@
     if (d.brush && ui.step === 2 && ui.chk) {
       // v49: while checking, a brush changes the tile being checked (tap again = take it off, like painting)
       const x = cellAt(ui.chk.c, ui.chk.r), on = !brushOn(d.brush, x); applyBrush(ui.chk.c, ui.chk.r, d.brush, on);
-      if (on && !x.stored) simPropose(ui.chk.c, ui.chk.r, d.brush);
+      if (on) simPropose(ui.chk.c, ui.chk.r, d.brush);
       const t = S().tiles[key(ui.chk.c, ui.chk.r)]; if (t) t.bulk = false;
       PP.app.commit(); return;
     }
