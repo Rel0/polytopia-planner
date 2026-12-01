@@ -5,8 +5,8 @@
   unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 body.sun{
   --sky1:#e46aa3;--sky2:#ef8fa0;--sky3:#f6c48c;--water1:#62cbf1;--water2:#2b87b5;
-  --ink:#1c2633;--ink2:#4a5868;--muted:#8592a1;--line:#e6e9ee;--card:rgba(255,255,255,.95);--soft:#f2f4f7;
-  --blue:#3a93ee;--blue2:#2a72c2;--att:#3a93ee;--def:#e2477c;--good:#3fae4a;--bad:#e2477c;--gold:#f4b53f;--splash:#f08a24;
+  --ink:#1c2633;--ink2:#465363;--muted:#5f6a79;--line:#e6e9ee;--card:rgba(255,255,255,.95);--soft:#f2f4f7;
+  --blue:#1f6fcc;--blue2:#1a5ca8;--att:#1f6fcc;--def:#c92f68;--good:#2b8a3a;--bad:#c92f68;--gold:#f4b53f;--splash:#f08a24;
   --font:'Jost',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   /* top: the sky colour behind the header bar; the sky itself is .sky; below it the water */
   /* … and the deeper it gets, the more it turns into a night sky with stars (body::before / ::after) */
@@ -82,3 +82,14 @@ body.sun::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
 /* v49 small "checked" line under the lead of the damage calculator */
 body.sun .sky p.fresh{font-size:13px;opacity:.8;margin-top:6px}
 @media (min-width:980px){body.sun .sky p.fresh{font-size:14px}}
+
+/* v51 readability (Dec 2026): every text at least WCAG AA against what is really behind it.
+   On the sunset sky the small lines are dark plum instead of white; the big title stays white with a soft shadow. */
+body.sun .sky p,body.sun .sky .note,body.sun .sky p.fresh{color:#3a1846;opacity:1;font-weight:500}
+body.sun .sky h1{text-shadow:0 2px 0 rgba(110,30,80,.22),0 4px 24px rgba(80,15,60,.45)}
+body.sun .sky h1 span{color:#3a1846;opacity:1;text-shadow:none}
+body.sun .sky h1 span::before,body.sun .sky h1 span::after{background:#3a1846;opacity:.7}
+body.sun .crumbs{color:#3a1846}
+body.sun .crumbs a{color:#3a1846;font-weight:600}
+body.sun .top{background:rgba(28,38,51,.55)}
+body.sun th{color:var(--ink2)}

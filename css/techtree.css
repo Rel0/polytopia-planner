@@ -16,8 +16,9 @@
 .ttsvg .nd.avail .disc{stroke:#8fcdee}
 .ttsvg .nd.own .disc{fill:#3a4f7a;stroke:#f5b83d;stroke-width:4}
 .ttsvg .nd.start .disc{stroke:#ffd166;stroke-dasharray:5 3}
-.ttsvg .nd.locked{opacity:.55}
-.ttsvg .nd.locked:hover{opacity:.85}
+/* not reachable yet: the picture fades, the name stays readable */
+.ttsvg .nd.locked .disc,.ttsvg .nd.locked>svg,.ttsvg .nd.locked .pr{opacity:.6}
+.ttsvg .nd.locked:hover .disc,.ttsvg .nd.locked:hover>svg,.ttsvg .nd.locked:hover .pr{opacity:1}
 .ttsvg .nd .nm{fill:#fff;font:600 12.5px/1 system-ui,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#14213d;stroke-width:3px}
 .ttsvg .nd.t1 .nm{font-size:13.5px;font-weight:700}
 .ttsvg .nd .pr rect{fill:#fff;stroke:#14213d;stroke-width:1.5}

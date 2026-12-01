@@ -245,3 +245,11 @@
   :root.look-poster #drawerTab i,:root.look-poster #drawerTab span{color:var(--ice)!important}
 }
 :root.look-poster .un-pal button.on,:root.look-poster .un-peek .un-pal button.on{border-color:var(--ink)!important;outline:0!important}
+/* v51 readability: tool names in the dark rail stay readable (also before a screenshot is loaded) */
+:root.look-poster #rail button span,:root.look-poster #rail button small{color:rgba(246,250,253,.8)!important}
+:root.look-poster #rail button.on span,:root.look-poster #rail button.on small{color:var(--ink)!important}
+@media (max-width:899px){:root.look-poster #rail button.on small{color:var(--paper)!important}}
+:root.look-poster body.noboard #rail button[data-tool]{opacity:.62}
+:root.look-poster body.noboard #rail button[data-tool].on{opacity:1}
+:root.look-poster .mk .mk-steps button:disabled,:root.look-poster .seg button:disabled{opacity:1!important;color:#7b8798!important}
+:root.look-poster #railTools button::after{color:rgba(179,207,229,.65)}
