@@ -38,6 +38,7 @@ const PAGES = [
   { slug: 'tech-tree', nav: 'Tech Tree & Costs', tool: 'cost' },
   { slug: 'market-planner', nav: 'Market Calculator', tool: 'market' },
   { slug: 'units', nav: 'All Units', tool: 'units' },
+  { slug: 'score-guide', nav: 'Score Guide', tool: 'cost' },
 ];
 // when the unit / combat data was last changed (shown on the pages and in the footer)
 const CHECKED = changed(['js/data.js']);
@@ -378,6 +379,82 @@ ${items.map(it => `<tr><td>${esc(it.name)}</td><td class="n">${it.cost < 0 ? '+'
   });
 }
 
+// ======================================================================== score guide (v51)
+// Point values: official wiki "Score" (checked 1 Dec 2026). Turn 0 score = capital (100 + 9 territory tiles × 20) +
+// 25 explored tiles × 5 + starting unit (5 per ★) + starting tech (100 per tier) – this reproduces every turn 0 score
+// in the wiki's table (Luxidoor: a level 3 capital, Aquarion: no tech).
+const START_UNIT_COST = { Warrior: 2, Rider: 3, Archer: 3, Defender: 3, Swordsman: 5, 'Mind Bender': 5, Mermaid: 2, Mooni: 5, Shaman: 5 };
+function scoreStart(t) {
+  const capLv = t.id === 'luxidoor' ? 3 : 1, cap = 100 + 50 * (capLv - 1), terr = 9 * 20, expl = 25 * 5;
+  const unit = 5 * START_UNIT_COST[t.unit], tech = t.start ? 100 * PP.TECH[t.start].tier : 0;
+  const techName = t.start ? ((TECH_SPECIAL[t.start] || []).find(x => x[0] === t.id && x[1]) || [0, PP.TECH[t.start].name])[1] : null;
+  return { id: t.id, name: t.name, capLv, parts: [['City', cap], ['Territory', terr], ['Explored', expl], [t.unit, unit], [techName ? techName : 'No tech', tech]], total: cap + terr + expl + unit + tech };
+}
+function scorePage(p) {
+  const starts = TRIBES16.map(scoreStart).sort((a, b) => a.total - b.total || a.name.localeCompare(b.name));
+  const byTotal = {}; starts.forEach(s => (byTotal[s.total] = byTotal[s.total] || []).push(s.name));
+  const unitCosts = [...new Set(Object.values(U).filter(u => u.cost != null && u.train !== false).map(u => u.cost))].sort((a, b) => a - b);
+  const ex = (k, v, note) => `<tr><td>${k}</td><td class="n"><b>${v}</b></td><td class="sk">${note || ''}</td></tr>`;
+  const faq = [
+    ['How is the score calculated in Polytopia?', 'Units give 5 points per star of their cost (super units 50), every territory tile 20, every explored tile 5, a city 100 plus 50 per level above 1, a park 250, a monument 400, a temple 100 to 500, and every tech 100 points per tier. Losing units, cities or buildings takes their points away again.'],
+    ['How do I see what my opponent did?', 'Write down every opponent’s score at the start of your turn. The difference to last turn tells you what they did: +100 / +200 / +300 is a tech, +50 a city level-up, +5 steps are explored tiles or population, +10 to +50 a new unit. The score decoder on this page lists the likely combinations.'],
+    ['Which tribe has which starting score?', Object.keys(byTotal).sort((a, b) => a - b).map(k => `${k}: ${byTotal[k].join(', ')}`).join(' · ') + '. A tribe that spawns in a corner has 5 points less (one cloud tile).'],
+    ['Why does a city level-up give 50 points?', 'Every population is 5 points and every level-up adds a bonus so that a full level is always worth 50: level 2 = 2 population (10) + 40, level 3 = 3 population (15) + 35, and so on. From level 10 on the bonus turns negative.'],
+    ['Do upgraded ships or converted units change the score?', 'No – boat upgrades give no extra points, and a converted unit changes neither player’s score.'],
+  ];
+  const vids = [['9FVnt8U1VPo', 'How Score Counting Wins Games in Polytopia', 'PolyChampions'], ['sNsKzTM0Z9s', 'Polytopia – Guide To Score Counting', 'GullYY'], ['6rLTWZvq5Yo', 'Polytopia: Score counting, and identifying the map', 'Tolbby']];
+  const body = hero('Polytopia Score Guide &amp; Score Calculator', 'See what your opponents did last turn: how every point of the Polytopia score is made, the starting score of every tribe – and a decoder for the score changes.',
+    'cost', 'Open the Star Planner') + `
+<section id="values"><h2>How the Polytopia score is made</h2>
+<p>Every number below is from the official Polytopia wiki. The score only goes up by these steps – that is why you can read it like a diary of your opponent’s turn.</p>
+<div class="tw"><table><thead><tr><th>What</th><th class="n">Points</th><th>Note</th></tr></thead><tbody>
+${ex('Explored tile', '+5', 'every tile you see for the first time')}
+${ex('Territory tile', '+20', 'a new city brings 8 tiles, Border Growth up to 16')}
+${ex('Population', '+5', 'per population a city gets')}
+${ex('City level-up', '+50 per level', 'population + bonus: Lv 2 → 10 + 40, Lv 3 → 15 + 35 … from Lv 10 negative')}
+${ex('New city', '+100', '+ its territory and the tiles it reveals')}
+${ex('Unit', '+5 per ★', unitCosts.map(c => `${c} ★ = ${5 * c}`).join(' · ') + ' · super units 50')}
+${ex('Technology', '+100 per tier', 'tier 1 = 100, tier 2 = 200, tier 3 = 300')}
+${ex('Park', '+250', 'city reward at level 5+')}
+${ex('Monument', '+400', '')}
+${ex('Temple', '+100 per level', 'up to 500 at level 5')}
+${ex('Unit lost / disbanded', '−5 per ★', 'boat upgrades and converted units change nothing')}
+${ex('City lost', '−100 − 50 per level', '+ the territory: −20 per tile')}
+</tbody></table></div></section>
+<section id="start"><h2>Starting score of every tribe</h2>
+<p>At turn 0 every player has a capital with 9 tiles of territory (280), 25 explored tiles (125), a unit and – except Aquarion and Luxidoor – a starting tech. Pick a tribe to see its score built up:</p>
+<div class="sc-start" id="scStart">${starts.map(s => `<button type="button" data-t="${s.id}"><b>${s.total}</b><span>${esc(s.name)}</span></button>`).join('')}</div>
+<div class="sc-bar" id="scBar"></div>
+<p class="muted">A player who spawns in a corner has 5 points less (one tile stays under a cloud). So 510 = a 515 tribe in a corner.</p></section>
+<section id="decoder"><h2>Score decoder: what did they do?</h2>
+<p>Enter an opponent’s score from last turn and from now. The decoder lists the most likely combinations – or click the actions yourself until the numbers match.</p>
+<div class="sc-tool">
+<div class="sc-in"><label>Last turn <input id="scA" type="number" inputmode="numeric" step="5" value="515"></label><label>Now <input id="scB" type="number" inputmode="numeric" step="5" value="830"></label><output id="scD"></output></div>
+<h3>Likely explanations</h3><ol class="sc-ex" id="scEx"></ol>
+<h3>Try it yourself</h3><p class="muted">Click what you think happened – the total has to match the change.</p>
+<div class="sc-ev" id="scEv"></div>
+<div class="sc-sum" id="scSum"></div>
+</div></section>
+<section id="how"><h2>How to count score, turn by turn</h2><ol class="steps">
+<li><b>Write the scores down</b><span>At the start of each of your turns, note every opponent’s score (the score list in the game shows them).</span></li>
+<li><b>Take the difference</b><span>Now minus last turn. It is always a multiple of 5.</span></li>
+<li><b>Find the big steps first</b><span>+100 / +200 / +300 is a tech of that tier, +50 a city level-up, +250 a park, +400 a monument, +280 or more a new city with its land.</span></li>
+<li><b>Then the units</b><span>+10 Warrior, +15 Archer / Rider / Defender, +25 Swordsman, +40 Knight / Catapult / Cloak.</span></li>
+<li><b>The rest is exploration and population</b><span>Small +5 steps: tiles they saw for the first time, or population from fruit, fish, farms …</span></li>
+<li><b>Look for drops</b><span>A smaller score means a lost unit or city – somebody is fighting.</span></li>
+</ol></section>
+<section id="video"><h2>Video: score counting explained</h2>
+<div class="sc-vid"><button type="button" class="yt" data-v="${vids[0][0]}" aria-label="Play: ${esc(vids[0][1])}"><span class="pl">▶</span><b>${esc(vids[0][1])}</b><small>${esc(vids[0][2])} · YouTube – loads only when you click</small></button></div>
+<p class="muted">More: ${vids.slice(1).map(v => `<a href="https://www.youtube.com/watch?v=${v[0]}" rel="noopener" target="_blank">${esc(v[1])}</a> (${esc(v[2])})`).join(' · ')}. Point values: <a href="https://wiki.polytopia.com/wiki/score" rel="noopener" target="_blank">official Polytopia wiki</a>.</p></section>
+<script>window.SC = ${JSON.stringify({ starts, unitCosts }).replace(/</g, '\\u003c')};</script>`;
+  return layout(p, {
+    title: 'Polytopia Score Guide – Score Calculator & Starting Scores',
+    desc: 'How the Polytopia score works: points for units, cities, territory, exploration and techs, the starting score of every tribe, and a decoder that shows what your opponent did last turn.',
+    appName: 'Polytopia Score Calculator', crumb: 'Score Guide', body, faq,
+    css: '/css/score.css?v=1', scripts: '<script src="/js/scorepage.js?v=1"></script>'
+  });
+}
+
 // ======================================================================== market planner
 function marketPage(p) {
   const faq = [
@@ -545,7 +622,7 @@ ${rowsIn}</tbody></table></div></details></section>
 }
 
 // ======================================================================== write
-const BUILD = { 'damage-calculator': battlePage, 'tech-tree': techPage, 'market-planner': marketPage, units: unitsPage };
+const BUILD = { 'damage-calculator': battlePage, 'tech-tree': techPage, 'market-planner': marketPage, units: unitsPage, 'score-guide': scorePage };
 for (const p of PAGES) {
   const dir = path.join(ROOT, p.slug);
   fs.mkdirSync(dir, { recursive: true });
@@ -554,7 +631,7 @@ for (const p of PAGES) {
 const UNIT_PAGES = ALL.map(unitPage);
 for (const up of UNIT_PAGES) { const dir = path.join(ROOT, 'units', up.slug); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'index.html'), up.html); }
 const PAGE_SRC = ['scripts/build-pages.js', 'js/data.js', 'css/pages.css', 'css/sun.css'];
-const SRC = { 'damage-calculator': PAGE_SRC.concat('js/dmgpage.js', 'js/engine.js', 'css/dmg.css'), 'tech-tree': PAGE_SRC.concat('js/techpage.js', 'css/techtree.css', 'js/art.js'), 'market-planner': PAGE_SRC, units: PAGE_SRC };
+const SRC = { 'damage-calculator': PAGE_SRC.concat('js/dmgpage.js', 'js/engine.js', 'css/dmg.css'), 'tech-tree': PAGE_SRC.concat('js/techpage.js', 'css/techtree.css', 'js/art.js'), 'market-planner': PAGE_SRC, units: PAGE_SRC, 'score-guide': PAGE_SRC.concat('js/scorepage.js', 'css/score.css') };
 const urls = [['/', '1.0', changed(['index.html'])]].concat(PAGES.map(p => ['/' + p.slug + '/', '0.9', changed(SRC[p.slug])]),
   UNIT_PAGES.map(up => ['/units/' + up.slug + '/', '0.6', changed(PAGE_SRC.concat('js/engine.js', 'js/art.js'))]), [['/privacy.html', '0.2', changed(['privacy.html'])]]);
 fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
