@@ -1696,7 +1696,7 @@
     if (g.ordering) return '<div class="mk-note" style="margin:0 0 8px"><span class="mk-spin"></span>working out the order…</div>';
     const o = g.order; if (!o || o.length < 2) return '';
     if (o[0].free) return '<div class="mk-note" style="margin:0 0 8px">🌱 <b>Order doesn\'t matter</b> – no tile between these cities that two of them could take, so grow them in any order.</div>';
-    const nm = s => `<b style="color:${cityCol(s.k)}">${esc(s.name)}</b>`;
+    const nm = s => `<b class="cn" style="color:${cityCol(s.k)};--cc:${cityCol(s.k)}">${esc(s.name)}</b>`;
     let h = '<div class="gw-ord"><div class="gw-oh">🌱 Order</div>' + o.map((s, i) => `<div class="gw-os"><span class="n">${i + 1}</span>${nm(s)}<span class="v">${s.gain > 0 ? '+' + s.gain + ' ★/turn' : s.gain < 0 ? s.gain + ' ★/turn' : '±0'}</span></div>`).join('');
     const last = o[o.length - 1];
     if (last.income !== g.best.income) h += `<div class="mk-note" style="margin:4px 0 0">In this order: ${g.base.income} → <b>${last.income} ★/turn</b></div>`;
@@ -1761,7 +1761,7 @@
       const pct = Math.min(100, Math.round(100 * g.done / Math.max(1, g.total)));
       return box(`<div class="mk-prog"><div class="bar"><i style="width:${pct}%;background:#7bd389"></i></div><span><span class="mk-spin"></span>checking plan ${Math.min(g.done + 1, g.total)} of ${g.exhaustive ? '' : '≈'}${g.total}…</span></div>`);
     }
-    const nm = (k, name) => `<b style="color:${cityCol(k)}">${esc(name)}</b>`;
+    const nm = (k, name) => `<b class="cn" style="color:${cityCol(k)};--cc:${cityCol(k)}">${esc(name)}</b>`;
     const take = g.cities.filter(c => c.take).sort((a, b) => b.gain - a.gain), noTake = g.cities.filter(c => !c.take).sort((a, b) => b.alone - a.alone);
     const sum = g.best.income - g.base.income, dc = g.best.cost - g.base.cost;
     let h = '';
@@ -2514,6 +2514,9 @@
         PP.app.commit(); return;
       }
       ui.sel = ui.sel && ui.sel.c === t.c && ui.sel.r === t.r ? null : (inArea(t.c, t.r) ? { c: t.c, r: t.r } : null);
+      // v51: a tapped tile in ③ wants its "✓ Built" – the step bar comes back if it was folded away (on the phone the
+      // way back was a small button on the sheet's edge, so the bar – and "Built" – seemed to be missing)
+      if (ui.sel && ui.step === 3 && S().ui && S().ui.barMin) { S().ui.barMin = false; PP.app.commit(); return; }
       PP.app.refresh();
     },
     renderPanel,
@@ -2860,7 +2863,7 @@
   function selLine(p, c, r) {
     const x = cellAt(c, r), T = terr(), own = T.ownerOf(c, r);
     let h = `<div class="mk-bd" style="margin:6px 2px 0">📍 <b>${c}/${r}</b> · ${iconHtml(x.terrain === 'city' ? 'city' : x.terrain, 15)} ${esc(x.terrain === 'city' ? cityName(T.cities[own] || {}, own) : nm(x.terrain))}${x.res.map(q => ' + ' + esc(nm(q))).join('')}${x.bld ? ' + ' + esc(nm(x.other || x.bld)) : ''}`;
-    if (x.terrain !== 'city') h += own >= 0 ? ` <small>· territory of <b style="color:${cityCol(own)}">${esc(cityName(T.cities[own], own))}</b></small>` : ' <small>· outside the territories</small>';
+    if (x.terrain !== 'city') h += own >= 0 ? ` <small>· territory of <b class="cn" style="color:${cityCol(own)};--cc:${cityCol(own)}">${esc(cityName(T.cities[own], own))}</b></small>` : ' <small>· outside the territories</small>';
     h += ': ';
     const tp = p.tiles.find(t => t.c === c && t.r === r);
     const b = p.buildings.find(v => v.c === c && v.r === r);
@@ -3052,7 +3055,7 @@
     const undo = av.length ? `<button class="ma-undo ${only ? 'on' : ''}" data-ma="only" title="${tip}" aria-label="${tip}" aria-pressed="${only}">${O ? O.ic : ONLY[av[0]].ic}</button>` : '';
     if (of === 'grow') {
       const gc = growCities(), free = new Set(gc.map(g => g.no)).size < 2;
-      return undo + `<span class="ma-tx">🌱 <b>Border Growth</b>: ${gc.map(g => `<b style="color:${cityCol(g.k)}">${esc(cityName(g.ci, g.k))}</b>`).join(free ? ', ' : ' → ')}<br><small>${free ? 'any order' : 'in this order – the first one gets the tiles between them'}</small></span>`;
+      return undo + `<span class="ma-tx">🌱 <b>Border Growth</b>: ${gc.map(g => `<b class="cn" style="color:${cityCol(g.k)};--cc:${cityCol(g.k)}">${esc(cityName(g.ci, g.k))}</b>`).join(free ? ', ' : ' → ')}<br><small>${free ? 'any order' : 'in this order – the first one gets the tiles between them'}</small></span>`;
     }
     const t = actTarget(p), cnt = only ? `${nDone}/${plural(n, O.unit[0], O.unit[1])}` : `${nDone}/${n} built`;
     if (!t) return undo + (only ? `<span class="ma-tx">🎉 <b>All ${plural(n, O.unit[0], O.unit[1])} done</b><br><small>Tap ${O.ic} for the next view / the whole plan</small></span>`
@@ -3203,6 +3206,7 @@
     if (d.go) {
       const [c, r] = d.go.split(',').map(Number);
       ui.sel = ui.sel && ui.sel.c === c && ui.sel.r === r ? null : { c, r };
+      if (ui.sel && ui.step === 3 && S().ui && S().ui.barMin) { S().ui.barMin = false; PP.app.commit(); return; } // v51: see onTap
       PP.app.refresh(); return;
     }
     const a = d.a;

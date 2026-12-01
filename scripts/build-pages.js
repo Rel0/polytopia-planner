@@ -508,7 +508,6 @@ function unitPage(k) {
   const vsW = attacks ? fight(k, 'warrior', 1) : null, vsD = attacks ? fight(k, 'defender', 1) : null;
   const statLine = `${hp == null ? 'the HP of the unit it carries' : hp + ' HP'}, attack ${u.atk}, defense ${u.def}, movement ${u.mov}, range ${u.rng}`;
   const costS = costTxt(k), techS = techName(k);
-  const lead = `The ${esc(name)} in The Battle of Polytopia: ${esc(costS)}, ${esc(statLine)}${sk.length ? ' · ' + esc(sk.join(', ')) : ''}. ${special ? 'A special unit of ' + esc(tribes.join(', ')) + '.' : 'Available to ' + esc(tribes.join(', ')) + '.'}`;
   const skillList = Object.keys(PP.SKILL_NAMES).filter(s => u[s] && s !== 'carry').map(s => `<li><b>${esc(PP.SKILL_NAMES[s])}</b>${PP.SKILL_INFO[s] ? ' – ' + esc(PP.SKILL_INFO[s]) : ''}</li>`).join('');
   const faq = [
     [`How much does a ${name} cost in Polytopia?`, `${name}: ${costS}${u.tech ? ', unlocked with ' + techS : ''}.`],
@@ -518,7 +517,7 @@ function unitPage(k) {
   if (strong.length) faq.push([`What is the ${name} good against?`, `Against full-HP units in the open field it does best against ${strong.map(x => U[x.d].name).join(', ')}.`]);
   if (danger.length) faq.push([`What counters the ${name}?`, `The units that hurt a full-HP ${name} most in the open field: ${danger.map(x => U[x.a].name + ' (' + (x.o.convert ? 'converts it' : x.o.kill ? 'kill' : fmtN(x.o.dmg) + ' damage') + ')').join(', ')}.`]);
   const calcLink = d => `/damage-calculator/?a=${k}&d=${d}`;
-  const body = `<div class="sky unit-sky"><div class="unit-art">${art}</div><h1><span>Polytopia</span>${esc(name)}</h1><p>${lead}</p>
+  const body = `<div class="sky unit-sky"><div class="unit-art">${art}</div><h1><span>Polytopia</span>${esc(name)}</h1>
 <div class="ctas">${attacks ? `<a class="cta" href="${calcLink('defender')}">Try the ${esc(name)} in the damage calculator →</a>` : `<a class="cta" href="/damage-calculator/?a=warrior&d=${k}">Attack a ${esc(name)} in the damage calculator →</a>`}</div>
 <p class="note">Rules checked ${CHECKED_HUMAN} · worked out by the calculator's own engine</p>${horizon()}</div>
 <section><h2>${esc(name)} stats</h2><div class="tw"><table class="kv"><tbody>

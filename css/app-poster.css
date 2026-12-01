@@ -253,3 +253,28 @@
 :root.look-poster body.noboard #rail button[data-tool].on{opacity:1}
 :root.look-poster .mk .mk-steps button:disabled,:root.look-poster .seg button:disabled{opacity:1!important;color:#7b8798!important}
 :root.look-poster #railTools button::after{color:rgba(179,207,229,.65)}
+
+/* v51 readability in the Market panel: colours that were made for the old dark look (light yellow / green / cyan text) */
+:root.look-poster .mk .mk-opt.wide{background:#fff!important;color:var(--muted)!important;border:0!important;box-shadow:inset 0 0 0 1px rgba(10,25,49,.22)!important;
+  font:inherit!important;font-weight:600!important;text-transform:none!important;letter-spacing:0!important}
+:root.look-poster .mk .mk-opt.on,:root.look-poster .mk .mk-opt.wide.on{color:var(--ink)!important}
+:root.look-poster .mk .gw-w,:root.look-poster .mk .gw-warn,:root.look-poster .mk .mk-warn-u,:root.look-poster .mk .mk-chkh,:root.look-poster .mk .mk-chkh b,
+:root.look-poster .mk .mk-warn-u .lnk,:root.look-poster .mk [style*="color:#ffb703"],:root.look-poster .mk [style*="color:#ffd166"],:root.look-poster .mk [style*="color:#ffd27a"],
+:root.look-poster .mk [style*="color:#ffd58a"]{color:#7a4b00!important}
+:root.look-poster .mk .gw-warn,:root.look-poster .mk .mk-warn-u{background:#fff4d6!important;border:0!important;box-shadow:inset 4px 0 0 #d99a00!important}
+:root.look-poster .mk [style*="color:#ff8fe0"]{color:#a3266f!important}
+:root.look-poster .mk .gw-plus,:root.look-poster .mk .gw-os .v{color:#1f7a3d!important}
+:root.look-poster .mk .gw-os .n{background:#1f7a3d!important;color:#fff!important;border-radius:50%!important}
+:root.look-poster .mk .gw-sum,:root.look-poster .mk .gw-ord{background:#eaf6ee!important;border:0!important;color:var(--ink)}
+:root.look-poster .mk .gw-card{background:#fff!important;border:0!important;box-shadow:inset 0 0 0 1px rgba(10,25,49,.18),inset 5px 0 0 var(--cc)!important}
+:root.look-poster .mk .gw-card.skip .gw-v{background:rgba(10,25,49,.08)!important;color:var(--ink)!important}
+:root.look-poster .mk .gw-x{color:var(--muted)!important}
+:root.look-poster .mk .gw-prio button,:root.look-poster .mk .gw-pick button{border-color:rgba(10,25,49,.25)!important;color:var(--ink)}
+:root.look-poster .mk .gw-pick .bx{border-color:rgba(10,25,49,.45)!important}
+:root.look-poster .mk button.lnk,:root.look-poster .mk .lnk{color:var(--navy)!important}
+:root.look-poster .mk ol.mk-list li .ck{border-color:rgba(10,25,49,.4)!important}
+/* city names: dark text, the city's colour as a thick underline (light city colours were unreadable on paper) */
+:root.look-poster .mk .cn,:root.look-poster #mapAct .cn{color:var(--ink)!important;text-decoration:underline 3px;text-decoration-color:var(--cc);text-underline-offset:3px}
+/* plan cards: the ★/turn in a dark amber (the light gold was hard to read on paper) */
+:root.look-poster .mk .mk-alt b{color:#8a5300!important}
+:root.look-poster .mk .kh i{color:#8a5300!important}
