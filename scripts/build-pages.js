@@ -268,29 +268,31 @@ function techData() {
     special: (TECH_SPECIAL[t.id] || []).map(([tribe, name, text]) => ({ tribe, name, text })),
   }));
 }
-// radial tree, drawn here (own art): capital in the middle, five branches, tier 1 → 3 from the inside out
+// the tree, drawn here (own art) in the game's own arrangement: the capital in the middle, each tier 1 tech sends two
+// straight rays outwards (tier 2, then tier 3). Positions measured on the in-game tech tree (official wiki, 1 Dec 2026),
+// in px of a 1400 px screenshot with the capital at (700, 690)
+const TECH_POS = { riding: [777, 523], roads: [722, 345], trade: [668, 165], freespirit: [930, 415], chivalry: [1083, 308],
+  organization: [903, 703], farming: [1057, 597], construction: [1210, 490], strategy: [1053, 817], diplomacy: [1203, 930],
+  climbing: [771, 880], meditation: [710, 1057], philosophy: [649, 1235], mining: [920, 993], smithery: [1070, 1105],
+  fishing: [563, 808], ramming: [376, 805], aquatism: [189, 802], sailing: [503, 985], navigation: [441, 1163],
+  hunting: [567, 587], archery: [380, 585], spiritualism: [192, 582], forestry: [512, 408], mathematics: [457, 230] };
 function techSvg() {
-  const R = { 1: 108, 2: 205, 3: 296 }, NR = { 1: 33, 2: 28, 3: 28 }, roots = PP.TECHS.filter(t => !t.parent);
-  const pos = {};
-  roots.forEach((t, i) => {
-    const a = -90 + i * 72; pos[t.id] = a;
-    PP.TECHS.filter(c => c.parent === t.id).forEach((c, j) => { pos[c.id] = a + (j ? 18 : -18); PP.TECHS.filter(g => g.parent === c.id).forEach(g => { pos[g.id] = pos[c.id]; }); });
-  });
-  const xy = id => { const t = PP.TECH[id], a = pos[id] * Math.PI / 180; return [Math.round(Math.cos(a) * R[t.tier] * 10) / 10, Math.round(Math.sin(a) * R[t.tier] * 10) / 10]; };
+  const NR = { 1: 33, 2: 29, 3: 29 }, K = 0.56;
+  const xy = id => [Math.round((TECH_POS[id][0] - 700) * K * 10) / 10, Math.round((TECH_POS[id][1] - 690) * K * 10) / 10];
   let lines = '', nodes = '';
   for (const t of PP.TECHS) {
     const [x, y] = xy(t.id), [px, py] = t.parent ? xy(t.parent) : [0, 0];
     lines += `<path class="ln" data-to="${t.id}" d="M${px} ${py}L${x} ${y}"/>`;
     const r = NR[t.tier], art = PP.art.svg(TECH_ART[t.id], r * 1.5).replace('<svg ', `<svg x="${-r * .75}" y="${-r * .75}" `);
-    const ly = y >= 0 ? r + 15 : -r - 8, cost = t.tier + 4;
+    const ly = r + 15, cost = t.tier + 4;
     nodes += `<g class="nd t${t.tier}" data-id="${t.id}" transform="translate(${x} ${y})" tabindex="0" role="button" aria-label="${esc(t.name)}, tier ${t.tier}">
 <circle class="halo" r="${r + 7}"/><circle class="disc" r="${r}"/>${art}<g class="ck" transform="translate(${r * .72} ${-r * .72})"><circle r="9"/><path d="M-4 0l3 3 5-6"/></g>
 <g class="pr" transform="translate(${-r * .78} ${-r * .72})"><rect x="-15" y="-9" width="30" height="18" rx="9"/><text y="4">${cost}★</text></g>
 <text class="nm" y="${ly}">${esc(t.name)}</text></g>`;
   }
   const cap = PP.art.svg('city', 70).replace('<svg ', '<svg x="-35" y="-42" ');
-  return `<svg class="ttsvg" viewBox="-345 -345 690 690" role="img" aria-label="Polytopia tech tree: five branches from the capital, tier 1 to tier 3">
-<circle class="ring" r="${R[1]}"/><circle class="ring" r="${R[2]}"/><circle class="ring" r="${R[3]}"/>${lines}
+  return `<svg class="ttsvg" viewBox="-350 -350 700 712" role="img" aria-label="Polytopia tech tree: five branches from the capital, tier 1 to tier 3">
+${lines}
 <g class="cap"><circle r="46"/>${cap}<text y="32">Capital</text></g>${nodes}</svg>`;
 }
 function techPage(p) {
