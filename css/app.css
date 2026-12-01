@@ -355,3 +355,7 @@ html,body,header,main,#rail,#drawer,#sheet,#float,#empty,button,input,select,lab
   #sheetExtra button{width:34px;height:30px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--panel);color:var(--muted);font-size:15px;line-height:1;padding:0;opacity:.85}
   #drawer.haspeek.hasextra:not(.collapsed) #drawerTab{left:calc(50% + 14px)}
 }
+/* v51 start screen: the tools that work without a screenshot (also: links search engines follow to those pages) */
+.tools-now{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:440px;margin:14px auto 0;font-size:13px}
+.tools-now span{flex-basis:100%;text-align:center;color:var(--muted);margin-bottom:2px}
+.tools-now a{padding:6px 11px;border-radius:999px;background:var(--panel2);color:var(--text);text-decoration:none;font-weight:600}
