@@ -411,9 +411,9 @@ function scorePage(p) {
 <div class="sc-bar" id="scBar"></div>
 <p class="muted">A player who spawns in a corner has 5 points less (one tile stays under a cloud). So 510 = a 515 tribe in a corner.</p></section>
 <section id="decoder"><h2>Score decoder: what did they do?</h2>
-<p>Enter an opponent’s score from last turn and from now. The decoder lists the most likely combinations – or click the actions yourself until the numbers match.</p>
+<p>Enter an opponent’s score from last turn and from now, and the turn it is now (turn 1 = the first turn after the start). The decoder lists the most likely combinations – or click the actions yourself until the numbers match.</p>
 <div class="sc-tool">
-<div class="sc-in"><label>Last turn <input id="scA" type="number" inputmode="numeric" step="5" value="515"></label><label>Now <input id="scB" type="number" inputmode="numeric" step="5" value="830"></label><output id="scD"></output></div>
+<div class="sc-in"><label>Last turn <input id="scA" type="number" inputmode="numeric" step="5" value="515"></label><label>Now <input id="scB" type="number" inputmode="numeric" step="5" value="565"></label><label>Turn now <input id="scT" type="number" inputmode="numeric" min="1" max="99" placeholder="?" value="1"></label><output id="scD"></output></div>
 <h3>Likely explanations</h3><ol class="sc-ex" id="scEx"></ol>
 <h3>Try it yourself</h3><p class="muted">Click what you think happened – the total has to match the change.</p>
 <div class="sc-ev" id="scEv"></div>
@@ -451,7 +451,7 @@ ${ex('City lost', '−100 − 50 per level', '+ the territory: −20 per tile')}
     title: 'Polytopia Score Guide – Score Calculator & Starting Scores',
     desc: 'How the Polytopia score works: points for units, cities, territory, exploration and techs, the starting score of every tribe, and a decoder that shows what your opponent did last turn.',
     appName: 'Polytopia Score Calculator', crumb: 'Score Guide', body, faq,
-    css: '/css/score.css?v=5', scripts: '<script src="/js/scorepage.js?v=3"></script>'
+    css: '/css/score.css?v=7', scripts: '<script src="/js/scorepage.js?v=5"></script>'
   });
 }
 

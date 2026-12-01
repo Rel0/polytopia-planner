@@ -21,7 +21,7 @@
   $('scStart').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return; var id = b.getAttribute('data-t'); bar(id);
     var s = D.starts.filter(function (x) { return x.id === id; })[0], a = $('scA');
-    if (s) { a.value = s.total; a.classList.remove('fl'); void a.offsetWidth; a.classList.add('fl'); decode(); }
+    if (s) { a.value = s.total; $('scT').value = 1; [a, $('scT')].forEach(function (x) { x.classList.remove('fl'); void x.offsetWidth; x.classList.add('fl'); }); decode(); }
   });
   bar('xinxi');
 
@@ -52,16 +52,34 @@
 
   // ---- decoder: up to 3 big events (gains or losses) + a rest of 0–150 in +5 steps (explored tiles / population).
   // Likely = few events that fit the stars a player of that score has; the rest = other possibilities.
-  function explain(d, a) {
-    var sg = stage(a), out = [], ev = BIG.concat(LOSS), n = ev.length;
+  // what simply can't have happened yet in turn t (t = the turn of "now"; 1 = the first turn after the start)
+  function impossible(e, t, count) {
+    if (!t) return false;
+    if (e.k === 'city') return t < 2 || (t < 4 && count > 1);          // a village is taken one turn after a unit stands on it
+    if (/^cl/.test(e.k)) return t < 3;                                  // nobody has lost a city yet
+    if (e.k === 't3') return t < 3;                                    // needs the tier 1 and 2 tech of its branch first
+    if (e.k === 't2') return t < 2 && count > 1;
+    if (e.k === 'park' || e.k === 'super') return t < 6;               // city level 5 first
+    if (e.k === 'mon' || e.k === 'temple' || e.k === 'grow') return t < 5;
+    if (e.k === 'lv') return t < 2 && count > 1;
+    if (/^ul/.test(e.k)) return t < 2;
+    if (e.k === 'u5' || e.k === 'u8') return t < 3;                    // a tier 3 tech first
+    if (/^u(1\d|20)$/.test(e.k)) return t < 4;
+    return false;
+  }
+  function explain(d, a, t) {
+    var sg = t && t <= 6 ? 0 : stage(a), out = [], ev = BIG.concat(LOSS), n = ev.length;
+    var budget = t && t <= 8 ? 5 + 3 * t : BUDGET[sg];                 // ~5–7 ★ at the start + a few ★ per turn
     function add(list) {
       var sum = list.reduce(function (x, e) { return x + e.v; }, 0), r = d - sum;
       if (r < 0 || r > 150 || r % 5) return;
+      var cnt = {}; list.forEach(function (e) { cnt[e.k] = (cnt[e.k] || 0) + 1; });
+      if (list.some(function (e) { return impossible(e, t, cnt[e.k]); })) return;
       var stars = 0, cost = list.length + (r ? 0.2 + r / (sg === 0 ? 180 : 350) : 0), techs = 0; // many new tiles in one turn are rare early on
       list.forEach(function (e) { cost += e.e[sg] + Math.abs(e.v) / 1200; stars += e.tech ? techStars(e.tech, sg) : e.st; if (e.tech) techs++; });
       if (techs > 1) cost += sg === 0 ? 4 : sg === 1 ? 1 : 0.3;          // two techs in one turn: rare early on
       if (list.some(function (e) { return e.k === 'city'; }) && list.some(function (e) { return /^cl/.test(e.k); })) cost += 1.5;
-      var over = stars - BUDGET[sg]; if (over > 0) cost += 2 + 4 * over / BUDGET[sg];          // more stars than they can have
+      var over = stars - budget; if (over > 0) cost += 2 + 4 * over / budget;          // more stars than they can have
       out.push({ list: list, r: r, cost: cost, stars: stars, over: over > 0 });
     }
     add([]);
@@ -102,16 +120,17 @@
     var nm = function (l) { return l.map(function (s) { return esc(s.name); }).join(', '); };
     $('scD').innerHTML = 'Change <b>' + sgn(d) + '</b>';
     if (d % 5) { $('scEx').innerHTML = '<li>Scores always change in steps of 5 – check the numbers.</li>'; return; }
-    var R = explain(d, a), r = R.list, lk = r.filter(function (x) { return x.likely; }), ot = r.filter(function (x) { return !x.likely; }).slice(0, 5);
-    var head = '<li class="ctx">' + a + ' points = ' + STAGE[R.stage] +
+    var t = Math.max(0, Math.round(+$('scT').value || 0)), R = explain(d, a, t), r = R.list, lk = r.filter(function (x) { return x.likely; }), ot = r.filter(function (x) { return !x.likely; }).slice(0, 5);
+    var head = '<li class="ctx">' + (t ? 'Turn ' + t + ' · ' : '') + a + ' points = ' + STAGE[R.stage] +
       (ex0.length ? ' – the turn 0 score of ' + nm(ex0) + (cor.length ? ' (or ' + nm(cor) + ' in a corner)' : '') : cor.length ? ' – the turn 0 score of ' + nm(cor) + ' in a corner' : '') + '</li>';
+    if (r.length && (!lk.length || r[0].cost > 3.2)) head += '<li class="ctx warn">' + sgn(d) + (t ? ' in turn ' + t : ' at ' + a + ' points') + ' is unusually big – maybe one of the numbers is off, or several things happened at once.</li>';
     $('scEx').innerHTML = head + (r.length
       ? (lk.length ? '<li class="sep">Likely</li>' + lk.map(function (x, i) { return '<li' + (i === 0 ? ' class="best"' : '') + '>' + line(x) + '</li>'; }).join('') : '') +
-        (ot.length ? '<li class="sep">Other possibilities</li>' + ot.map(function (x) { return '<li class="oth">' + line(x) + (x.over ? '<small>needs more stars than a player with ' + a + ' points usually has</small>' : '') + '</li>'; }).join('') : '')
+        (ot.length ? '<li class="sep">Other possibilities</li>' + ot.map(function (x) { return '<li class="oth">' + line(x) + (x.over ? '<small>needs more stars than a player usually has ' + (t ? 'in turn ' + t : 'with ' + a + ' points') + '</small>' : '') + '</li>'; }).join('') : '')
       : '<li>No simple explanation – probably a fight (several units or a city changed hands) or many actions at once. Try it yourself below.</li>');
     sumUp();
   }
-  $('scA').addEventListener('input', decode); $('scB').addEventListener('input', decode);
+  $('scA').addEventListener('input', decode); $('scB').addEventListener('input', decode); $('scT').addEventListener('input', decode);
 
   // ---- try it yourself
   var CHIPS = [
