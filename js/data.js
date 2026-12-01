@@ -84,7 +84,7 @@ window.PP = window.PP || {};
     mantis:       u('Mantis',        '🦗', 15, 3, 3, 1, 1, 5, 'smithery',     S([])),
     exida:        u('Exida',         '🪨', 10, 3, 1, 2, 3, 8, 'mathematics',  S(['splash', 'poison'])),
     doomux:       u('Doomux',        '🐜', 20, 3.5, 2, 3, 1, 10, 'chivalry',  S(['explode', 'boomOpt', 'noVet'], { techName: 'Shock Tactics' })),
-    shaman:       u('Shaman',        '🔮', 10, 1, 1, 1, 1, 5, 'meditation',   S(['convert', 'swarm', 'noVet'], { techName: 'Rituals' })),
+    shaman:       u('Shaman',        '🔮', 10, 1, 1, 1, 1, 5, 'philosophy',   S(['convert', 'swarm', 'noVet'])), // Cymanti's Mind Bender: Philosophy (official wiki, Dec 2026)
     moth:         u('Moth',          '🦋', 10, 2, 0.1, 2, 1, 5, 'diplomacy',  S(['stiff', 'poison', 'noVet'], { techName: 'Synergy' })),
     larva:        u('Larva',         '🐛', 10, 2, 2, 1, 1, null, null,        S(['surprise', 'noVet'], { train: false, val: 2 })),
     insectEgg:    u('Insect Egg',    '🥚', 10, 2, 3, 0, 0, null, null,        S(['stiff', 'explode', 'noVet'], { train: false, val: 2, ico: 'egg' })),

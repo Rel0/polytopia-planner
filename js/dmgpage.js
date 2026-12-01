@@ -390,5 +390,16 @@
     hpDrag.parentNode.querySelector('.val').textContent = fmt(v);
     clearTimeout(rT); rT = setTimeout(() => { root.querySelector('.board').innerHTML = drawBoard(result().sim); }, 80);
   }
+  // v51: start with a matchup from the link – ?a=knight&d=defender (a and d may repeat, max. 4 each); the unit pages link here
+  (function fromUrl() {
+    let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    const A = q.getAll('a').filter(k => U[k]).slice(0, 4), D = q.getAll('d').filter(k => U[k]).slice(0, 4);
+    if (!A.length && !D.length) return;
+    const all = A.concat(D), T = PP.TRIBES.find(t => t.id !== 'standard' && all.some(k => t.units.includes(k) && !PP.TRIBES[0].units.includes(k)));
+    if (T) st.tribe = T.id;
+    const spotsA = [[1, 1], [0, 2], [2, 0], [1, 0]], spotsD = [[2, 2], [3, 2], [2, 3], [3, 3]];
+    A.forEach((k, i) => st.units.push(mk('att', k, spotsA[i][0], spotsA[i][1])));
+    D.forEach((k, i) => st.units.push(mk('def', k, spotsD[i][0], spotsD[i][1])));
+  })();
   render();
 })();

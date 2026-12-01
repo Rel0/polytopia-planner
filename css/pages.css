@@ -90,3 +90,17 @@ table.chart{font-size:13px}
 table.chart th,table.chart td{padding:5px 6px;white-space:nowrap}
 table.chart td small{color:var(--muted)}
 table.chart td.kill{font-weight:700;color:#c0392b}
+/* v51 unit pages: breadcrumbs, the unit's drawing in the sky, stats table, skills */
+.crumbs{font-size:14px;color:var(--muted,#6b7486);margin:14px 4px 0}
+.crumbs a{color:inherit}
+body.sun .crumbs{position:relative;z-index:2;color:rgba(255,255,255,.85);margin:0 auto;max-width:980px;padding:10px 16px 0}
+body.sun .crumbs a{color:#fff}
+.unit-sky .unit-art{width:150px;height:150px;margin:18px auto 4px;border-radius:50%;overflow:hidden;background:#3a93ee;box-shadow:0 0 0 5px rgba(255,255,255,.9),0 14px 34px rgba(60,20,60,.25);display:grid;place-items:center}
+.unit-sky .unit-art svg{display:block}
+table.kv th{text-align:left;font-weight:600;width:38%;color:var(--ink2,#4a5868)}
+ul.skills{padding-left:20px;line-height:1.55}
+body.sun .sky .unit-art svg{position:static;width:150px;height:150px}
+.chain{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:6px 0 14px}
+.chain figure{margin:0;text-align:center;font-size:13px;color:var(--ink2,#4a5868)}.chain figure svg{display:block;margin:0 auto}
+.chain i{font-style:normal;font-size:22px;color:var(--muted,#8592a1)}
+td.u svg.art{vertical-align:middle;margin-right:4px}
