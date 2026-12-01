@@ -431,10 +431,10 @@ function scorePage(p) {
 <p>Every number below is from the official Polytopia wiki. The score only goes up by these steps – that is why you can read it like a diary of your opponent’s turn.</p>
 <div class="tw"><table><thead><tr><th>What</th><th class="n">Points</th><th>Note</th></tr></thead><tbody>
 ${ex('Explored tile', '+5', 'every tile you see for the first time')}
-${ex('Territory tile', '+20', 'a new city brings 8 tiles, Border Growth up to 16')}
+${ex('Territory tile', '+20', 'a new city brings 9 tiles, Border Growth up to 16')}
 ${ex('Population', '+5', 'per population a city gets')}
 ${ex('City level-up', '+50 per level', 'population + bonus: Lv 2 → 10 + 40, Lv 3 → 15 + 35 … from Lv 10 negative')}
-${ex('New city', '+100', '+ its territory and the tiles it reveals')}
+${ex('New city', '+280', 'the city 100 + its 9 tiles of land 9 × 20 – plus the tiles it reveals')}
 ${ex('Unit', '+5 per ★', unitCosts.map(c => `${c} ★ = ${5 * c}`).join(' · ') + ' · super units 50')}
 ${ex('Technology', '+100 per tier', 'tier 1 = 100, tier 2 = 200, tier 3 = 300')}
 ${ex('Park', '+250', 'city reward at level 5+')}
@@ -451,7 +451,7 @@ ${ex('City lost', '−100 − 50 per level', '+ the territory: −20 per tile')}
     title: 'Polytopia Score Guide – Score Calculator & Starting Scores',
     desc: 'How the Polytopia score works: points for units, cities, territory, exploration and techs, the starting score of every tribe, and a decoder that shows what your opponent did last turn.',
     appName: 'Polytopia Score Calculator', crumb: 'Score Guide', body, faq,
-    css: '/css/score.css?v=2', scripts: '<script src="/js/scorepage.js?v=2"></script>'
+    css: '/css/score.css?v=5', scripts: '<script src="/js/scorepage.js?v=3"></script>'
   });
 }
 

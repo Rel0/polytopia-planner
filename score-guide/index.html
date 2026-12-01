@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="/css/pages.css?v=3">
 <link rel="preload" href="/fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/sun.css?v=1">
-<link rel="stylesheet" href="/css/score.css?v=2">
+<link rel="stylesheet" href="/css/score.css?v=5">
 <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebApplication","name":"Polytopia Score Calculator","url":"https://polytopiaplanner.com/score-guide/","applicationCategory":"GameApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"How the Polytopia score works: points for units, cities, territory, exploration and techs, the starting score of every tribe, and a decoder that shows what your opponent did last turn.","image":"https://polytopiaplanner.com/og-image.png","inLanguage":"en"},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Polytopia Planner","item":"https://polytopiaplanner.com/"},{"@type":"ListItem","position":2,"name":"Score Guide","item":"https://polytopiaplanner.com/score-guide/"}]},{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How is the score calculated in Polytopia?","acceptedAnswer":{"@type":"Answer","text":"Units give 5 points per star of their cost (super units 50), every territory tile 20, every explored tile 5, a city 100 plus 50 per level above 1, a park 250, a monument 400, a temple 100 to 500, and every tech 100 points per tier. Losing units, cities or buildings takes their points away again."}},{"@type":"Question","name":"How do I see what my opponent did?","acceptedAnswer":{"@type":"Answer","text":"Write down every opponent’s score at the start of your turn. The difference to last turn tells you what they did: +100 / +200 / +300 is a tech, +50 a city level-up, +5 steps are explored tiles or population, +10 to +50 a new unit. The score decoder on this page lists the likely combinations."}},{"@type":"Question","name":"Which tribe has which starting score?","acceptedAnswer":{"@type":"Answer","text":"415: Aquarion · 515: ∑∫ỹriȱŋ, Bardur, Imperius, Kickoo, Luxidoor, Xin-xi · 520: Oumaji · 530: Polaris · 615: Yădakk, Zebasi · 620: Hoodrick, Quetzali · 630: Cymanti · 730: Ai-Mo, Vengir. A tribe that spawns in a corner has 5 points less (one cloud tile)."}},{"@type":"Question","name":"Why does a city level-up give 50 points?","acceptedAnswer":{"@type":"Answer","text":"Every population is 5 points and every level-up adds a bonus so that a full level is always worth 50: level 2 = 2 population (10) + 40, level 3 = 3 population (15) + 35, and so on. From level 10 on the bonus turns negative."}},{"@type":"Question","name":"Do upgraded ships or converted units change the score?","acceptedAnswer":{"@type":"Answer","text":"No – boat upgrades give no extra points, and a converted unit changes neither player’s score."}}]}]</script>
 </head>
 <body class="sun">
@@ -62,10 +62,10 @@
 <p>Every number below is from the official Polytopia wiki. The score only goes up by these steps – that is why you can read it like a diary of your opponent’s turn.</p>
 <div class="tw"><table><thead><tr><th>What</th><th class="n">Points</th><th>Note</th></tr></thead><tbody>
 <tr><td>Explored tile</td><td class="n"><b>+5</b></td><td class="sk">every tile you see for the first time</td></tr>
-<tr><td>Territory tile</td><td class="n"><b>+20</b></td><td class="sk">a new city brings 8 tiles, Border Growth up to 16</td></tr>
+<tr><td>Territory tile</td><td class="n"><b>+20</b></td><td class="sk">a new city brings 9 tiles, Border Growth up to 16</td></tr>
 <tr><td>Population</td><td class="n"><b>+5</b></td><td class="sk">per population a city gets</td></tr>
 <tr><td>City level-up</td><td class="n"><b>+50 per level</b></td><td class="sk">population + bonus: Lv 2 → 10 + 40, Lv 3 → 15 + 35 … from Lv 10 negative</td></tr>
-<tr><td>New city</td><td class="n"><b>+100</b></td><td class="sk">+ its territory and the tiles it reveals</td></tr>
+<tr><td>New city</td><td class="n"><b>+280</b></td><td class="sk">the city 100 + its 9 tiles of land 9 × 20 – plus the tiles it reveals</td></tr>
 <tr><td>Unit</td><td class="n"><b>+5 per ★</b></td><td class="sk">2 ★ = 10 · 3 ★ = 15 · 5 ★ = 25 · 8 ★ = 40 · 10 ★ = 50 · 15 ★ = 75 · 20 ★ = 100 · super units 50</td></tr>
 <tr><td>Technology</td><td class="n"><b>+100 per tier</b></td><td class="sk">tier 1 = 100, tier 2 = 200, tier 3 = 300</td></tr>
 <tr><td>Park</td><td class="n"><b>+250</b></td><td class="sk">city reward at level 5+</td></tr>
@@ -86,6 +86,6 @@
   Free, unofficial fan tool – not affiliated with or endorsed by Midjiwan AB. “The Battle of Polytopia” is a trademark of Midjiwan AB.
   Unit data from the community wiki, last checked 2026-12-01.
 </div></footer>
-<script src="/js/scorepage.js?v=2"></script>
+<script src="/js/scorepage.js?v=3"></script>
 </body>
 </html>

@@ -27,28 +27,42 @@
 
   // ---- events (also the chips of "try it yourself")
   var UNIT_NAMES = { 2: 'Warrior', 3: 'Archer / Rider / Defender', 5: 'Swordsman / Mind Bender', 8: 'Knight / Catapult / Cloak', 10: 'Doomux', 15: 'Ice Fortress', 20: 'Living Island' };
+  // st = stars it costs (rough, techs: see techStars), e = extra unlikeliness by game stage [early, mid, late]
   var BIG = [
-    { k: 't1', v: 100, t: 'a tier 1 tech' }, { k: 't2', v: 200, t: 'a tier 2 tech' }, { k: 't3', v: 300, t: 'a tier 3 tech' },
-    { k: 'lv', v: 50, t: 'a city level-up', many: 1 }, { k: 'city', v: 260, t: 'a new city (village + 8 tiles of land)' },
-    { k: 'park', v: 250, t: 'a park' }, { k: 'mon', v: 400, t: 'a monument' }, { k: 'temple', v: 100, t: 'a temple (or a temple level)', rare: 1 },
-    { k: 'grow', v: 320, t: 'Border Growth (16 tiles)', rare: 1 }, { k: 'super', v: 50, t: 'a super unit (Giant …)', rare: 1 }
+    { k: 't1', v: 100, t: 'a tier 1 tech', tech: 1, e: [0.3, 0, 0] }, { k: 't2', v: 200, t: 'a tier 2 tech', tech: 2, e: [1.2, 0, 0] },
+    { k: 't3', v: 300, t: 'a tier 3 tech', tech: 3, e: [6, 0.8, 0] },
+    { k: 'lv', v: 50, t: 'a city level-up', many: 1, st: 5, e: [0, 0, 0] },
+    { k: 'city', v: 280, t: 'a new city (village + its 9 tiles of land)', many: 1, st: 0, e: [0, 0, 0.4] },
+    { k: 'park', v: 250, t: 'a park', st: 0, e: [9, 1, 0] }, { k: 'mon', v: 400, t: 'a monument', st: 0, e: [9, 1.5, 0] },
+    { k: 'temple', v: 100, t: 'a temple (or a temple level)', st: 15, e: [9, 1.5, 0.6] },
+    { k: 'grow', v: 320, t: 'Border Growth (16 tiles)', st: 0, e: [9, 1, 0.3] }, { k: 'super', v: 50, t: 'a super unit (Giant …)', st: 0, e: [9, 1.5, 0.4] }
   ];
   var art = function (w) { return (/^[AEIOU]/.test(w) ? 'an ' : 'a ') + w; };
-  D.unitCosts.forEach(function (c) { BIG.push({ k: 'u' + c, v: 5 * c, t: art(UNIT_NAMES[c] || c + ' ★ unit'), many: 1, unit: 1, rare: c >= 10 }); });
-  var LOSS = [{ k: 'cl1', v: -280, t: 'a level 1 city (with 9 tiles)' }, { k: 'cl2', v: -330, t: 'a level 2 city (with 9 tiles)' }, { k: 'cl3', v: -380, t: 'a level 3 city (with 9 tiles)' }];
-  D.unitCosts.forEach(function (c) { LOSS.push({ k: 'ul' + c, v: -5 * c, t: art(UNIT_NAMES[c] || c + ' ★ unit'), many: 1, rare: c >= 10 }); });
+  // units: Warrior any time; 3 ★ units need a tier 1–2 tech; 5 / 8 ★ units a tier 3 tech; 10+ ★ only special tribes
+  var UE = function (c) { return c <= 2 ? [0, 0, 0] : c <= 3 ? [0.4, 0, 0] : c <= 5 ? [2.5, 0.3, 0] : c <= 8 ? [4, 0.5, 0] : [9, 2.5, 2]; };
+  D.unitCosts.forEach(function (c) { BIG.push({ k: 'u' + c, v: 5 * c, t: art(UNIT_NAMES[c] || c + ' ★ unit'), many: 1, st: c, e: UE(c) }); });
+  var LOSS = [{ k: 'cl1', v: -280, t: 'a level 1 city (with 9 tiles)', st: 0, e: [5, 1.5, 1.2] }, { k: 'cl2', v: -330, t: 'a level 2 city (with 9 tiles)', st: 0, e: [6, 1.8, 1.2] },
+    { k: 'cl3', v: -380, t: 'a level 3 city (with 9 tiles)', st: 0, e: [7, 2, 1.2] }];
+  D.unitCosts.forEach(function (c) { var u = UE(c); LOSS.push({ k: 'ul' + c, v: -5 * c, t: art(UNIT_NAMES[c] || c + ' ★ unit'), many: 1, st: 0, e: [u[0] + 1, u[1] + 0.3, u[2] + 0.2] }); });
 
-  // ---- decoder: up to 3 big events (gains or losses) + a rest of 0–150 in +5 steps (explored tiles / population)
-  function explain(d) {
-    var out = [], ev = BIG.concat(LOSS), n = ev.length;
+  // game stage from last turn's score: right after the start (≈ 1 city, ~5–12 ★ a turn), the middle, late game
+  function stage(a) { return a < 1000 ? 0 : a < 3000 ? 1 : 2; }
+  var BUDGET = [12, 30, 90], CITIES = [1.5, 4, 9];
+  var techStars = function (tier, sg) { return tier * Math.round(CITIES[sg]) + 4; };
+
+  // ---- decoder: up to 3 big events (gains or losses) + a rest of 0–150 in +5 steps (explored tiles / population).
+  // Likely = few events that fit the stars a player of that score has; the rest = other possibilities.
+  function explain(d, a) {
+    var sg = stage(a), out = [], ev = BIG.concat(LOSS), n = ev.length;
     function add(list) {
-      var sum = list.reduce(function (a, e) { return a + e.v; }, 0), r = d - sum;
+      var sum = list.reduce(function (x, e) { return x + e.v; }, 0), r = d - sum;
       if (r < 0 || r > 150 || r % 5) return;
-      var cost = list.length + (r ? 0.35 + r / 400 : 0);
-      // likely first: few events, small ones, no exotic units; a city lost AND won in one turn is unlikely
-      list.forEach(function (e) { if (e.rare) cost += 2; if (/^ul/.test(e.k)) cost += 0.1; if (/^cl/.test(e.k)) cost += 1.2; cost += Math.abs(e.v) / 700; });
+      var stars = 0, cost = list.length + (r ? 0.2 + r / (sg === 0 ? 180 : 350) : 0), techs = 0; // many new tiles in one turn are rare early on
+      list.forEach(function (e) { cost += e.e[sg] + Math.abs(e.v) / 1200; stars += e.tech ? techStars(e.tech, sg) : e.st; if (e.tech) techs++; });
+      if (techs > 1) cost += sg === 0 ? 4 : sg === 1 ? 1 : 0.3;          // two techs in one turn: rare early on
       if (list.some(function (e) { return e.k === 'city'; }) && list.some(function (e) { return /^cl/.test(e.k); })) cost += 1.5;
-      out.push({ list: list, r: r, cost: cost });
+      var over = stars - BUDGET[sg]; if (over > 0) cost += 2 + 4 * over / BUDGET[sg];          // more stars than they can have
+      out.push({ list: list, r: r, cost: cost, stars: stars, over: over > 0 });
     }
     add([]);
     for (var i = 0; i < n; i++) {
@@ -59,12 +73,15 @@
         for (var k = j; k < n; k++) { if ((k === j && !ev[j].many)) continue; add([ev[i], ev[j], ev[k]]); }
       }
     }
-    out.sort(function (a, b) { return a.cost - b.cost; });
+    out.sort(function (x, y) { return x.cost - y.cost; });
     var seen = {}, res = [];
-    for (var q = 0; q < out.length && res.length < 6; q++) {
+    for (var q = 0; q < out.length && res.length < 9; q++) {
       var key = out[q].list.map(function (e) { return e.k; }).sort().join() + '|' + out[q].r; if (seen[key]) continue; seen[key] = 1; res.push(out[q]);
     }
-    return res;
+    // likely: close to the best explanation and not beyond the stars of that stage
+    var best = res.length ? res[0].cost : 0;
+    res.forEach(function (x, i) { x.likely = i < 4 && !x.over && x.cost <= best + 1.6; });
+    return { list: res, stage: sg };
   }
   function line(x) {
     var parts = [], cnt = {}, first = {};
@@ -77,21 +94,28 @@
     if (x.r) parts.push('<i class="g">+' + x.r + '</i> ' + x.r / 5 + ' explored ' + (x.r === 5 ? 'tile' : 'tiles') + ' or population');
     return parts.length ? parts.join('<br>') : 'nothing happened';
   }
+  var STAGE = ['just after the start (few stars, 1–2 cities)', 'the middle of the game', 'late game'];
   function decode() {
     var a = +$('scA').value, b = +$('scB').value, d = b - a;
-    $('scD').innerHTML = isFinite(d) ? 'Change <b>' + sgn(d) + '</b>' : '';
-    if (!isFinite(d)) return;
+    if (!isFinite(d)) { $('scD').innerHTML = ''; return; }
+    var ex0 = D.starts.filter(function (s) { return s.total === a; }), cor = D.starts.filter(function (s) { return s.total - 5 === a; });
+    var nm = function (l) { return l.map(function (s) { return esc(s.name); }).join(', '); };
+    $('scD').innerHTML = 'Change <b>' + sgn(d) + '</b>';
     if (d % 5) { $('scEx').innerHTML = '<li>Scores always change in steps of 5 – check the numbers.</li>'; return; }
-    var r = explain(d);
-    $('scEx').innerHTML = r.length ? r.map(function (x, i) { return '<li' + (i === 0 ? ' class="best"' : '') + '>' + line(x) + '</li>'; }).join('')
-      : '<li>No simple explanation – probably a fight (several units or a city changed hands) or many actions at once. Try it yourself below.</li>';
+    var R = explain(d, a), r = R.list, lk = r.filter(function (x) { return x.likely; }), ot = r.filter(function (x) { return !x.likely; }).slice(0, 5);
+    var head = '<li class="ctx">' + a + ' points = ' + STAGE[R.stage] +
+      (ex0.length ? ' – the turn 0 score of ' + nm(ex0) + (cor.length ? ' (or ' + nm(cor) + ' in a corner)' : '') : cor.length ? ' – the turn 0 score of ' + nm(cor) + ' in a corner' : '') + '</li>';
+    $('scEx').innerHTML = head + (r.length
+      ? (lk.length ? '<li class="sep">Likely</li>' + lk.map(function (x, i) { return '<li' + (i === 0 ? ' class="best"' : '') + '>' + line(x) + '</li>'; }).join('') : '') +
+        (ot.length ? '<li class="sep">Other possibilities</li>' + ot.map(function (x) { return '<li class="oth">' + line(x) + (x.over ? '<small>needs more stars than a player with ' + a + ' points usually has</small>' : '') + '</li>'; }).join('') : '')
+      : '<li>No simple explanation – probably a fight (several units or a city changed hands) or many actions at once. Try it yourself below.</li>');
     sumUp();
   }
   $('scA').addEventListener('input', decode); $('scB').addEventListener('input', decode);
 
   // ---- try it yourself
   var CHIPS = [
-    ['Explored tile', 5], ['Population', 5], ['Territory tile', 20], ['City level-up', 50], ['New city', 100],
+    ['Explored tile', 5], ['Population', 5], ['Territory tile', 20], ['City level-up', 50], ['New city (+9 tiles)', 280],
     ['Tech tier 1', 100], ['Tech tier 2', 200], ['Tech tier 3', 300]
   ].concat(D.unitCosts.map(function (c) { return [(UNIT_NAMES[c] || c + ' ★ unit').split(' / ')[0] + (UNIT_NAMES[c] && UNIT_NAMES[c].indexOf('/') > 0 ? ' …' : ''), 5 * c]; }))
     .concat([['Super unit', 50], ['Park', 250], ['Monument', 400], ['Temple level', 100], ['Unit lost (Warrior)', -10], ['Unit lost (Knight)', -40], ['City lost (Lv 1)', -280]]);
