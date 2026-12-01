@@ -292,6 +292,8 @@ window.PP = window.PP || {};
     if (B) { const k = t === 'field' ? 'farm' : 'lumber'; out.bld = { [k]: forest(B, t === 'field' ? fc : f).probs[k] || 0 }; }
     return out;
   }
-  PP.tilemodel = { classify, subProbs, features, plateFeatures, cropFeatures, cityProb, forest, SURE: 0.6, FOREST_SURE: 0.75, BLD_SURE: 0.5, RES_SURE: 0.7, CROP_SURE: 0.6, FRUIT_SURE: 0.7, CITY_SURE: 0.4,
+  // v6 models (Dec 2026, 193 screenshots; the field model also learns from contributed fields marked empty): crop at
+  // 0.55, fruit at 0.5 – on 70 new screenshots both found more AND had fewer false alarms than the v5 models at 0.6 / 0.7
+  PP.tilemodel = { classify, subProbs, features, plateFeatures, cropFeatures, cityProb, forest, SURE: 0.6, FOREST_SURE: 0.75, BLD_SURE: 0.5, RES_SURE: 0.7, CROP_SURE: 0.55, FRUIT_SURE: 0.5, CITY_SURE: 0.4,
     get ready() { return !!(PP.TILE_MODEL && PP.TILE_MODEL.terrain); }, get cityReady() { return !!(PP.CITY_MODEL && PP.CITY_MODEL.trees); } };
 })(window.PP);
