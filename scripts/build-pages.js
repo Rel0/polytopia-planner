@@ -258,12 +258,35 @@ const TECH_SPECIAL = {
   mathematics: [['cymanti', null, 'the Exida and the Sawmill']], navigation: [['polaris', 'Polar Warfare', 'the Ice Fortress and starfish harvesting']],
   trade: [['polaris', null, 'the Ice Bank and the Wealth task']], philosophy: [['cymanti', null, 'the Shaman, Literacy and the Genius task']],
 };
+// one line per tech for the hover card, in the spirit of the game's tech card (own words)
+const TECH_DESC = {
+  climbing: 'Your units can climb mountains and defend better there. Reveals metal.', fishing: 'Catch fish and build ports. Units can move into shallow water.',
+  hunting: 'Hunt the wild animals in the forests to grow your cities.', organization: 'Harvest fruit and see where crops grow.',
+  riding: 'Train Riders – fast units to explore and to raid.', mining: 'Build Mines on mountains with metal.',
+  meditation: 'Build Mountain Temples. Unlocks the Pacifist task.', sailing: 'Scouts sail the ocean and find new land.',
+  ramming: 'Upgrade your boats to Rammers for battles at sea.', archery: 'Train Archers and defend better in forests.',
+  forestry: 'Build Lumber Huts, or clear forests for stars.', farming: 'Build Farms on crops to grow your cities.',
+  strategy: 'Train Defenders and make peace with other tribes.', roads: 'Build roads and bridges to connect your empire.',
+  freespirit: 'Build Temples and disband units you no longer need.', smithery: 'Train Swordsmen and build Forges next to your mines.',
+  philosophy: 'Literacy makes every tech a third cheaper. Train Mind Benders.', navigation: 'Upgrade to Bombers and harvest starfish.',
+  aquatism: 'Build Water Temples – your units defend better on water.', spiritualism: 'Grow forests and build Forest Temples.',
+  mathematics: 'Build Catapults, and Sawmills next to your lumber huts.', construction: 'Build Windmills next to farms and burn forests into crop fields.',
+  diplomacy: 'Train Cloaks, build embassies and see the enemy capitals.', trade: 'Build Markets that earn stars every turn.',
+  chivalry: 'Train Knights and destroy buildings in your land.',
+};
+// pictures for the units / buildings / actions in the card (own art)
+const ITEM_ART = { hunt: 'forest', clear: 'field', burn: 'crop', plant: 'forest', fish: 'water', foresttemple: 'temple', mountaintemple: 'temple', watertemple: 'temple' };
+function techArt() {
+  const out = {}, add = k => { if (!out[k] && PP.art.has(k)) out[k] = PP.art.svg(k, 34); };
+  PP.tribeUnits('standard').forEach(add); PP.ITEMS.forEach(it => add(ITEM_ART[it.id] || it.id)); Object.values(ITEM_ART).forEach(add);
+  return out;
+}
 function techData() {
   const std = PP.tribeUnits('standard');
   return PP.TECHS.map(t => ({
     id: t.id, name: t.name, tier: t.tier, parent: t.parent,
-    units: std.filter(k => U[k].tech === t.id).map(k => ({ name: U[k].name, cost: U[k].cost, hp: U[k].hp, atk: U[k].atk, def: U[k].def, mov: U[k].mov, rng: U[k].rng, sk: skills(k) })),
-    items: PP.ITEMS.filter(it => it.tech === t.id).map(it => ({ name: it.name, cost: it.cost, pop: it.pop || 0, note: it.note || '' })),
+    desc: TECH_DESC[t.id] || '', units: std.filter(k => U[k].tech === t.id).map(k => ({ art: k, name: U[k].name, cost: U[k].cost, hp: U[k].hp, atk: U[k].atk, def: U[k].def, mov: U[k].mov, rng: U[k].rng, sk: skills(k) })),
+    items: PP.ITEMS.filter(it => it.tech === t.id).map(it => ({ art: ITEM_ART[it.id] || it.id, name: it.name, cost: it.cost, pop: it.pop || 0, note: it.note || '' })),
     abil: TECH_ABIL[t.id] || [], start: TRIBES16.filter(x => x.start === t.id).map(x => x.id),
     special: (TECH_SPECIAL[t.id] || []).map(([tribe, name, text]) => ({ tribe, name, text })),
   }));
@@ -332,7 +355,7 @@ function techPage(p) {
 </aside></div>
 <details class="ttlist"><summary>The tech tree as a list</summary><ul>${list}</ul></details>
 </section>
-<script>window.TT = ${JSON.stringify({ techs: data, tribes: TRIBES16 }).replace(/</g, '\\u003c')};</script>
+<script>window.TT = ${JSON.stringify({ techs: data, tribes: TRIBES16, art: techArt() }).replace(/</g, '\\u003c')};</script>
 <section id="costs"><h2>Tech cost formula</h2>
 <pre>tech cost = tier × number of cities + 4      (with Literacy from Philosophy: −33 %, rounded up)</pre>
 <div class="tw"><table><thead><tr><th>Cities</th>${N.map(n => `<th class="n">${n}</th>`).join('')}</tr></thead><tbody>
@@ -351,7 +374,7 @@ ${items.map(it => `<tr><td>${esc(it.name)}</td><td class="n">${it.cost < 0 ? '+'
     title: 'Polytopia Tech Tree – Interactive, With Tech Costs & Starting Techs',
     desc: 'Interactive Polytopia tech tree: all 25 techs with their units, buildings and abilities, the cost of every tech for your number of cities, and the starting tech of every tribe.',
     appName: 'Polytopia Tech Tree & Star Planner', crumb: 'Tech Tree & Costs', body, faq,
-    css: '/css/techtree.css?v=1', scripts: '<script src="/js/techpage.js?v=1"></script>'
+    css: '/css/techtree.css?v=4', scripts: '<script src="/js/techpage.js?v=4"></script>'
   });
 }
 

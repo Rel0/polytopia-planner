@@ -53,23 +53,32 @@
     if (st.cur) showInfo(st.cur);
   }
 
+  // the card: first like the game's tech card (picture, name, one line, the star price as a button), then the details
+  var nodeArt = function (id) { var g = svg.querySelector('.nd[data-id="' + id + '"] svg'); return g ? g.outerHTML.replace(/ x="[^"]*" y="[^"]*"/, '') : ''; };
+  var pic = function (k) { return (D.art && D.art[k]) || ''; };
   function card(t) {
-    var o = owned(t.id), sp = special(t), h = '';
-    h += '<h3>' + esc(name(t)) + (sp && sp.name ? ' <small>(' + esc(t.name) + ')</small>' : '') + '<em>Tier ' + t.tier + '</em></h3>';
-    h += '<div class="cst"><b>' + cost(t) + ' ★</b> with ' + st.n + (st.n === 1 ? ' city' : ' cities') + (litOn() ? ' and Literacy' : '') + (litOn() ? '' : ' <small>· with Literacy ' + cost(t, true) + ' ★</small>') + '</div>';
-    h += '<p class="st">' + (start() === t.id ? 'Starting tech of ' + esc(TR[st.tribe].name) : o ? 'Researched ✓' : !t.parent || owned(t.parent) ? 'Available – click to research' : 'Needs ' + esc(name(T[t.parent])) + ' first') + '</p>';
-    if (sp) h += '<p class="sp"><b>' + esc(TR[sp.tribe].name) + ':</b> ' + (sp.name ? esc(sp.name) + ' – ' : '') + esc(sp.text) + '</p>';
-    var u = sp ? [] : t.units; // special tribes: their own units (see the line above)
-    if (u.length) h += '<ul class="uu">' + u.map(function (x) {
-      return '<li><b>' + esc(x.name) + '</b><span>' + x.cost + ' ★ · ' + x.hp + ' HP · attack ' + x.atk + ' · defence ' + x.def + ' · move ' + x.mov + (x.rng > 1 ? ' · range ' + x.rng : '') + (x.sk.length ? ' · ' + esc(x.sk.join(', ')) : '') + '</span></li>';
-    }).join('') + '</ul>';
-    if (t.items.length) h += '<ul class="ii">' + t.items.map(function (x) {
-      return '<li><b>' + esc(x.name) + '</b><span>' + (x.cost < 0 ? '+' + (-x.cost) + ' ★' : x.cost + ' ★') + (x.pop ? ' · +' + x.pop + ' population' : '') + (x.note ? ' · ' + esc(x.note) : '') + '</span></li>';
-    }).join('') + '</ul>';
-    if (t.abil.length) h += '<ul class="ab">' + t.abil.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
-    if (t.start.length) h += '<p class="tb">Starting tech of ' + t.start.map(function (k) { return '<i>' + esc(TR[k].name) + '</i>'; }).join(' ') + '</p>';
+    var o = owned(t.id), sp = special(t), av = !o && (!t.parent || owned(t.parent)), h = '';
+    var state = start() === t.id ? 'Starting tech of ' + esc(TR[st.tribe].name) : o ? 'Researched' : av ? 'Research' : 'Needs ' + esc(name(T[t.parent]));
+    h += '<div class="gc"><div class="gp">' + nodeArt(t.id) + '</div><h3>' + esc(name(t)) + '</h3>' +
+      (sp && sp.name ? '<small class="was">' + esc(t.name) + ' for other tribes</small>' : '') +
+      '<p class="ds">' + esc(sp ? (sp.name ? sp.name + ': ' : '') + 'unlocks ' + sp.text + '.' : t.desc) + '</p>' +
+      '<div class="gb' + (o ? ' done' : av ? '' : ' lock') + '"><span class="pz">★ ' + cost(t) + '</span><span>' + (o ? '✓ ' : '') + state + '</span></div>' +
+      '<p class="gm">Tier ' + t.tier + ' · ' + st.n + (st.n === 1 ? ' city' : ' cities') + (litOn() ? ' · Literacy' : ' · with Literacy ★ ' + cost(t, true)) + '</p></div>';
+    var rows = '';
+    if (!sp) t.units.forEach(function (x) {
+      rows += '<div class="rw"><i>' + pic(x.art) + '</i><div><b>' + esc(x.name) + '</b><span class="cp"><em>★ ' + x.cost + '</em><em>♥ ' + x.hp + '</em><em>⚔ ' + x.atk + '</em><em>⛨ ' + x.def + '</em><em>➜ ' + x.mov + '</em>' + (x.rng > 1 ? '<em>◎ ' + x.rng + '</em>' : '') + '</span>' +
+        (x.sk.length ? '<small>' + esc(x.sk.join(' · ')) + '</small>' : '') + '</div></div>';
+    });
+    var repl = sp && sp.name; // a special tribe's own tech: only what they get (the line above)
+    if (!repl) t.items.forEach(function (x) {
+      rows += '<div class="rw"><i>' + pic(x.art) + '</i><div><b>' + esc(x.name) + '</b><span class="cp"><em>' + (x.cost < 0 ? '+' + (-x.cost) + ' ★' : '★ ' + x.cost) + '</em>' + (x.pop ? '<em>+' + x.pop + ' pop</em>' : '') + '</span>' +
+        (x.note ? '<small>' + esc(x.note.replace(/👥/g, 'pop')) + '</small>' : '') + '</div></div>';
+    });
+    if (rows) h += '<h4>Unlocks</h4>' + rows;
+    if (t.abil.length && !repl) h += '<h4>Abilities</h4><ul class="ab">' + t.abil.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
+    if (t.start.length) h += '<h4>Starting tech of</h4><p class="ttb">' + t.start.map(function (k) { return '<i' + (k === st.tribe ? ' class="me"' : '') + '>' + esc(TR[k].name) + '</i>'; }).join('') + '</p>';
     var others = t.special.filter(function (x) { return x.tribe !== st.tribe; });
-    if (others.length) h += '<p class="ot">' + others.map(function (x) { return esc(TR[x.tribe].name) + ': ' + (x.name ? esc(x.name) + ' – ' : '') + esc(x.text); }).join('<br>') + '</p>';
+    if (others.length) h += '<h4>Special tribes</h4><ul class="ot">' + others.map(function (x) { return '<li><b>' + esc(TR[x.tribe].name) + '</b> ' + (x.name ? esc(x.name) + ' – ' : '') + esc(x.text) + '</li>'; }).join('') + '</ul>';
     return h;
   }
   function showInfo(id) { info.innerHTML = card(T[id]); }
@@ -92,6 +101,7 @@
     if (e.pointerType && e.pointerType !== 'mouse' && lastTouch !== id) { lastTouch = id; st.cur = id; showTip(g); showInfo(id); return; }
     toggle(id); showTip(g);
   });
+  document.addEventListener('click', function (e) { if (!e.target.closest('.ttsvg')) { tip.hidden = true; lastTouch = null; } });
   svg.addEventListener('keydown', function (e) { var g = e.target.closest('.nd'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(g.getAttribute('data-id')); showTip(g); } });
   svg.addEventListener('focusin', function (e) { var g = e.target.closest('.nd'); if (g) { st.cur = g.getAttribute('data-id'); showTip(g); showInfo(st.cur); } });
   svg.addEventListener('focusout', function () { tip.hidden = true; });
