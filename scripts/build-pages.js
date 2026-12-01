@@ -388,7 +388,7 @@ function scoreStart(t) {
   const capLv = t.id === 'luxidoor' ? 3 : 1, cap = 100 + 50 * (capLv - 1), terr = 9 * 20, expl = 25 * 5;
   const unit = 5 * START_UNIT_COST[t.unit], tech = t.start ? 100 * PP.TECH[t.start].tier : 0;
   const techName = t.start ? ((TECH_SPECIAL[t.start] || []).find(x => x[0] === t.id && x[1]) || [0, PP.TECH[t.start].name])[1] : null;
-  return { id: t.id, name: t.name, capLv, parts: [['City', cap], ['Territory', terr], ['Explored', expl], [t.unit, unit], [techName ? techName : 'No tech', tech]], total: cap + terr + expl + unit + tech };
+  return { id: t.id, name: t.name, capLv, stars: t.stars, tier: t.start ? PP.TECH[t.start].tier : 0, unitCost: START_UNIT_COST[t.unit], parts: [['City', cap], ['Territory', terr], ['Explored', expl], [t.unit, unit], [techName ? techName : 'No tech', tech]], total: cap + terr + expl + unit + tech };
 }
 function scorePage(p) {
   const starts = TRIBES16.map(scoreStart).sort((a, b) => a.total - b.total || a.name.localeCompare(b.name));
@@ -451,7 +451,7 @@ ${ex('City lost', '−100 − 50 per level', '+ the territory: −20 per tile')}
     title: 'Polytopia Score Guide – Score Calculator & Starting Scores',
     desc: 'How the Polytopia score works: points for units, cities, territory, exploration and techs, the starting score of every tribe, and a decoder that shows what your opponent did last turn.',
     appName: 'Polytopia Score Calculator', crumb: 'Score Guide', body, faq,
-    css: '/css/score.css?v=7', scripts: '<script src="/js/scorepage.js?v=5"></script>'
+    css: '/css/score.css?v=8', scripts: '<script src="/js/scorepage.js?v=9"></script>'
   });
 }
 

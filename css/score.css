@@ -57,3 +57,4 @@
 .sc-ex li:not(.sep):not(.ctx)::before{content:counter(scn);position:absolute;left:12px;top:8px;font-weight:800;color:#465363}
 .sc-in #scT{width:84px}
 .sc-ex li.ctx.warn{background:#fff4d6;color:#6b4200;margin-top:6px}
+.sc-ex .fg{border:0;background:#c9d3e4;border-radius:50%;width:18px;height:18px;font-size:10px;line-height:18px;padding:0;cursor:pointer;vertical-align:1px}

@@ -21,8 +21,9 @@
   $('scStart').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return; var id = b.getAttribute('data-t'); bar(id);
     var s = D.starts.filter(function (x) { return x.id === id; })[0], a = $('scA');
-    if (s) { a.value = s.total; $('scT').value = 1; [a, $('scT')].forEach(function (x) { x.classList.remove('fl'); void x.offsetWidth; x.classList.add('fl'); }); decode(); }
+    if (s) { picked = s; a.value = s.total; $('scT').value = 1; [a, $('scT')].forEach(function (x) { x.classList.remove('fl'); void x.offsetWidth; x.classList.add('fl'); }); decode(); }
   });
+  var picked = null; // the tribe picked above (its start: stars, tech, unit) – used for the first turns
   bar('xinxi');
 
   // ---- events (also the chips of "try it yourself")
@@ -48,35 +49,56 @@
   // game stage from last turn's score: right after the start (≈ 1 city, ~5–12 ★ a turn), the middle, late game
   function stage(a) { return a < 1000 ? 0 : a < 3000 ? 1 : 2; }
   var BUDGET = [12, 30, 90], CITIES = [1.5, 4, 9];
-  var techStars = function (tier, sg) { return tier * Math.round(CITIES[sg]) + 4; };
+  // tech price = tier × cities + 4; early on the number of cities follows the turn (a village is taken from turn 3 on)
+  var techStars = function (tier, sg, t) { var c = t && t <= 3 ? 1 : t && t <= 6 ? 2 : Math.round(CITIES[sg]); return tier * c + 4; };
 
   // ---- decoder: up to 3 big events (gains or losses) + a rest of 0–150 in +5 steps (explored tiles / population).
   // Likely = few events that fit the stars a player of that score has; the rest = other possibilities.
-  // what simply can't have happened yet in turn t (t = the turn of "now"; 1 = the first turn after the start)
-  function impossible(e, t, count) {
+  // ---- timing rules. Turn t = the score shown at the start of turn t: it shows what was done in turns 0 … t−1.
+  // tr = the tribes it can be (picked above, or by the turn 0 score); empty = unknown → a normal tribe.
+  // A village is captured the turn after a unit stands on it; villages are ≥ 2 tiles from the capital: a Warrior
+  // (1 move) stands on it after turn 1 and captures in turn 2 → first seen in turn 3. A Rider (2 moves, Oumaji) in turn 2.
+  var GENERIC = { id: '', stars: 5, tier: 1, unitCost: 2 };
+  var U3_EARLY = ['oumaji', 'hoodrick', 'quetzali'], U5_EARLY = ['vengir', 'aimo', 'polaris'];
+  function impossible(e, t, n, tr) {
     if (!t) return false;
-    if (e.k === 'city') return t < 2 || (t < 4 && count > 1);          // a village is taken one turn after a unit stands on it
-    if (/^cl/.test(e.k)) return t < 3;                                  // nobody has lost a city yet
-    if (e.k === 't3') return t < 3;                                    // needs the tier 1 and 2 tech of its branch first
-    if (e.k === 't2') return t < 2 && count > 1;
-    if (e.k === 'park' || e.k === 'super') return t < 6;               // city level 5 first
-    if (e.k === 'mon' || e.k === 'temple' || e.k === 'grow') return t < 5;
-    if (e.k === 'lv') return t < 2 && count > 1;
-    if (/^ul/.test(e.k)) return t < 2;
-    if (e.k === 'u5' || e.k === 'u8') return t < 3;                    // a tier 3 tech first
-    if (/^u(1\d|20)$/.test(e.k)) return t < 4;
+    var any = function (f) { return (tr.length ? tr : [GENERIC]).some(f); };
+    switch (e.k) {
+      case 'city': return t < 2 || (t === 2 && !any(function (x) { return x.id === 'oumaji'; })) || (t < 4 && n > 1) || (t < 6 && n > 2);
+      case 't1': return n > 1 && t < 3;
+      case 't2': return (t === 1 && !any(function (x) { return x.tier >= 1 && x.stars >= 6; })) || (n > 1 && t < 4);   // costs 6 ★, needs its tier 1 tech
+      case 't3': return (t <= 2 && !any(function (x) { return x.tier === 2 && (t === 2 || x.stars >= 7); })) || (n > 1 && t < 5); // needs tier 1 + 2 of its branch
+      case 'lv': return n > 1 && t < 3;
+      case 'park': case 'super': case 'mon': case 'grow': return t < 6;
+      case 'temple': return t < 5;
+    }
+    if (/^cl/.test(e.k)) return t < 5;                                  // someone has to take a city from them first
+    if (/^ul/.test(e.k) && t < 3) return true;                          // units meet the enemy after a few turns
+    if (/^ul\d/.test(e.k)) e = { k: e.k.replace('ul', 'u') };            // a lost unit had to exist first: same rules as training it
+    if (e.k === 'u3') return t === 1 && !any(function (x) { return U3_EARLY.indexOf(x.id) >= 0; });   // Rider / Archer / Defender need their tech
+    if (e.k === 'u5') return t < 3 && !any(function (x) { return U5_EARLY.indexOf(x.id) >= 0; });     // Swordsman / Mind Bender: tier 3 tech
+    if (e.k === 'u8') return t < 4;
+    if (/^u(1\d|20)$/.test(e.k)) return t < 5;
     return false;
   }
+  // explored tiles + population in one turn: a unit sees ≤ 5 new tiles per step early on, population costs stars
+  var restCap = function (t) { return t && t <= 4 ? 20 + 25 * t : 150; };
+  function tribesFor(a, t) {
+    if (picked && t && t <= 4) return [picked];
+    if (t !== 1) return [];
+    var exact = D.starts.filter(function (s) { return s.total === a; });   // a tribe in a corner (−5) only if no tribe fits exactly
+    return exact.length ? exact : D.starts.filter(function (s) { return s.total - 5 === a; });
+  }
   function explain(d, a, t) {
-    var sg = t && t <= 6 ? 0 : stage(a), out = [], ev = BIG.concat(LOSS), n = ev.length;
-    var budget = t && t <= 8 ? 5 + 3 * t : BUDGET[sg];                 // ~5–7 ★ at the start + a few ★ per turn
+    var sg = t && t <= 6 ? 0 : stage(a), out = [], ev = BIG.concat(LOSS), n = ev.length, tr = tribesFor(a, t), cap = restCap(t);
+    var budget = t && t <= 8 ? 4 + 3 * t + (tr.length ? Math.max.apply(null, tr.map(function (x) { return x.stars; })) - 5 : 0) : BUDGET[sg]; // start stars + ~3 ★ a turn                 // ~5–7 ★ at the start + a few ★ per turn
     function add(list) {
       var sum = list.reduce(function (x, e) { return x + e.v; }, 0), r = d - sum;
-      if (r < 0 || r > 150 || r % 5) return;
+      if (r < 0 || r > cap || r % 5) return;
       var cnt = {}; list.forEach(function (e) { cnt[e.k] = (cnt[e.k] || 0) + 1; });
-      if (list.some(function (e) { return impossible(e, t, cnt[e.k]); })) return;
-      var stars = 0, cost = list.length + (r ? 0.2 + r / (sg === 0 ? 180 : 350) : 0), techs = 0; // many new tiles in one turn are rare early on
-      list.forEach(function (e) { cost += e.e[sg] + Math.abs(e.v) / 1200; stars += e.tech ? techStars(e.tech, sg) : e.st; if (e.tech) techs++; });
+      if (list.some(function (e) { return impossible(e, t, cnt[e.k], tr); })) return;
+      var stars = 0, cost = list.length + (r ? 0.2 + r / (sg === 0 ? 180 : 350) + Math.max(0, r - 50) / 50 : 0), techs = 0; // many new tiles in one turn are rare early on
+      list.forEach(function (e) { cost += e.e[sg] + Math.abs(e.v) / 1200; stars += e.tech ? techStars(e.tech, sg, t) : e.st; if (e.tech) techs++; });
       if (techs > 1) cost += sg === 0 ? 4 : sg === 1 ? 1 : 0.3;          // two techs in one turn: rare early on
       if (list.some(function (e) { return e.k === 'city'; }) && list.some(function (e) { return /^cl/.test(e.k); })) cost += 1.5;
       var over = stars - budget; if (over > 0) cost += 2 + 4 * over / budget;          // more stars than they can have
@@ -99,7 +121,7 @@
     // likely: close to the best explanation and not beyond the stars of that stage
     var best = res.length ? res[0].cost : 0;
     res.forEach(function (x, i) { x.likely = i < 4 && !x.over && x.cost <= best + 1.6; });
-    return { list: res, stage: sg };
+    return { list: res, stage: sg, tribes: tr };
   }
   function line(x) {
     var parts = [], cnt = {}, first = {};
@@ -121,15 +143,17 @@
     $('scD').innerHTML = 'Change <b>' + sgn(d) + '</b>';
     if (d % 5) { $('scEx').innerHTML = '<li>Scores always change in steps of 5 – check the numbers.</li>'; return; }
     var t = Math.max(0, Math.round(+$('scT').value || 0)), R = explain(d, a, t), r = R.list, lk = r.filter(function (x) { return x.likely; }), ot = r.filter(function (x) { return !x.likely; }).slice(0, 5);
-    var head = '<li class="ctx">' + (t ? 'Turn ' + t + ' · ' : '') + a + ' points = ' + STAGE[R.stage] +
+    var head = '<li class="ctx">' + (t ? 'Turn ' + t + ' · ' : '') + (picked && t && t <= 4 ? 'Tribe ' + esc(picked.name) + ' <button type="button" class="fg" id="scForget" title="Forget the tribe">✕</button> · ' : '') + a + ' points = ' + STAGE[R.stage] +
       (ex0.length ? ' – the turn 0 score of ' + nm(ex0) + (cor.length ? ' (or ' + nm(cor) + ' in a corner)' : '') : cor.length ? ' – the turn 0 score of ' + nm(cor) + ' in a corner' : '') + '</li>';
     if (r.length && (!lk.length || r[0].cost > 3.2)) head += '<li class="ctx warn">' + sgn(d) + (t ? ' in turn ' + t : ' at ' + a + ' points') + ' is unusually big – maybe one of the numbers is off, or several things happened at once.</li>';
     $('scEx').innerHTML = head + (r.length
       ? (lk.length ? '<li class="sep">Likely</li>' + lk.map(function (x, i) { return '<li' + (i === 0 ? ' class="best"' : '') + '>' + line(x) + '</li>'; }).join('') : '') +
         (ot.length ? '<li class="sep">Other possibilities</li>' + ot.map(function (x) { return '<li class="oth">' + line(x) + (x.over ? '<small>needs more stars than a player usually has ' + (t ? 'in turn ' + t : 'with ' + a + ' points') + '</small>' : '') + '</li>'; }).join('') : '')
-      : '<li>No simple explanation – probably a fight (several units or a city changed hands) or many actions at once. Try it yourself below.</li>');
+      : (t && t < 3 && d < 0 ? '<li>Nothing can be lost in turn ' + t + ' yet – please check the numbers.</li>'
+        : '<li>No simple explanation – probably a fight (several units or a city changed hands) or many actions at once. Try it yourself below.</li>'));
     sumUp();
   }
+  $('scEx').addEventListener('click', function (e) { if (e.target.id === 'scForget') { picked = null; decode(); } });
   $('scA').addEventListener('input', decode); $('scB').addEventListener('input', decode); $('scT').addEventListener('input', decode);
 
   // ---- try it yourself
