@@ -406,7 +406,7 @@ function scorePage(p) {
   const body = hero('Polytopia Score Guide &amp; Score Calculator', 'See what your opponents did last turn: how every point of the Polytopia score is made, the starting score of every tribe – and a decoder for the score changes.',
     'cost', 'Open the Star Planner') + `
 <section id="start"><h2>Starting score of every tribe</h2>
-<p>At turn 0 every player has a capital with 9 tiles of territory (280), 25 explored tiles (125), a unit and – except Aquarion and Luxidoor – a starting tech. Pick a tribe to see its score built up:</p>
+<p>At turn 0 every player has a capital with 9 tiles of territory (280), 25 explored tiles (125), a unit and – except Aquarion and Luxidoor – a starting tech. Pick a tribe to see its score built up – it also goes into the decoder below as “last turn”:</p>
 <div class="sc-start" id="scStart">${starts.map(s => `<button type="button" data-t="${s.id}"><b>${s.total}</b><span>${esc(s.name)}</span></button>`).join('')}</div>
 <div class="sc-bar" id="scBar"></div>
 <p class="muted">A player who spawns in a corner has 5 points less (one tile stays under a cloud). So 510 = a 515 tribe in a corner.</p></section>
@@ -451,7 +451,7 @@ ${ex('City lost', '−100 − 50 per level', '+ the territory: −20 per tile')}
     title: 'Polytopia Score Guide – Score Calculator & Starting Scores',
     desc: 'How the Polytopia score works: points for units, cities, territory, exploration and techs, the starting score of every tribe, and a decoder that shows what your opponent did last turn.',
     appName: 'Polytopia Score Calculator', crumb: 'Score Guide', body, faq,
-    css: '/css/score.css?v=1', scripts: '<script src="/js/scorepage.js?v=1"></script>'
+    css: '/css/score.css?v=2', scripts: '<script src="/js/scorepage.js?v=2"></script>'
   });
 }
 

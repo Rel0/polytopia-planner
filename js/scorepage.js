@@ -17,7 +17,12 @@
         return '<span style="flex:' + p[1] + ';background:' + COL[i] + '"><b>' + p[1] + '</b><small>' + esc(p[0]) + (i === 0 && s.capLv > 1 ? ' (level ' + s.capLv + ')' : '') + '</small></span>';
       }).join('') + '</div>';
   }
-  $('scStart').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) bar(b.getAttribute('data-t')); });
+  // picking a tribe also puts its starting score into the decoder ("last turn") – the next turn starts from there
+  $('scStart').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return; var id = b.getAttribute('data-t'); bar(id);
+    var s = D.starts.filter(function (x) { return x.id === id; })[0], a = $('scA');
+    if (s) { a.value = s.total; a.classList.remove('fl'); void a.offsetWidth; a.classList.add('fl'); decode(); }
+  });
   bar('xinxi');
 
   // ---- events (also the chips of "try it yourself")

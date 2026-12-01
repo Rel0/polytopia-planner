@@ -41,3 +41,6 @@
 .sc-vid .yt .pl{width:74px;height:74px;border-radius:50%;background:#e4473f;display:flex;align-items:center;justify-content:center;font-size:30px;padding-left:6px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .sc-vid .yt b{font-size:19px}
 .sc-vid .yt small{color:#c7d3e6}
+/* the decoder's "last turn" field flashes when a tribe fills it in */
+.sc-in input.fl{animation:scfl 1s ease}
+@keyframes scfl{0%{background:#ffe7a3;border-color:#d99a00}100%{background:#fff}}
