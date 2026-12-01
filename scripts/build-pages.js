@@ -405,22 +405,6 @@ function scorePage(p) {
   const vids = [['9FVnt8U1VPo', 'How Score Counting Wins Games in Polytopia', 'PolyChampions'], ['sNsKzTM0Z9s', 'Polytopia – Guide To Score Counting', 'GullYY'], ['6rLTWZvq5Yo', 'Polytopia: Score counting, and identifying the map', 'Tolbby']];
   const body = hero('Polytopia Score Guide &amp; Score Calculator', 'See what your opponents did last turn: how every point of the Polytopia score is made, the starting score of every tribe – and a decoder for the score changes.',
     'cost', 'Open the Star Planner') + `
-<section id="values"><h2>How the Polytopia score is made</h2>
-<p>Every number below is from the official Polytopia wiki. The score only goes up by these steps – that is why you can read it like a diary of your opponent’s turn.</p>
-<div class="tw"><table><thead><tr><th>What</th><th class="n">Points</th><th>Note</th></tr></thead><tbody>
-${ex('Explored tile', '+5', 'every tile you see for the first time')}
-${ex('Territory tile', '+20', 'a new city brings 8 tiles, Border Growth up to 16')}
-${ex('Population', '+5', 'per population a city gets')}
-${ex('City level-up', '+50 per level', 'population + bonus: Lv 2 → 10 + 40, Lv 3 → 15 + 35 … from Lv 10 negative')}
-${ex('New city', '+100', '+ its territory and the tiles it reveals')}
-${ex('Unit', '+5 per ★', unitCosts.map(c => `${c} ★ = ${5 * c}`).join(' · ') + ' · super units 50')}
-${ex('Technology', '+100 per tier', 'tier 1 = 100, tier 2 = 200, tier 3 = 300')}
-${ex('Park', '+250', 'city reward at level 5+')}
-${ex('Monument', '+400', '')}
-${ex('Temple', '+100 per level', 'up to 500 at level 5')}
-${ex('Unit lost / disbanded', '−5 per ★', 'boat upgrades and converted units change nothing')}
-${ex('City lost', '−100 − 50 per level', '+ the territory: −20 per tile')}
-</tbody></table></div></section>
 <section id="start"><h2>Starting score of every tribe</h2>
 <p>At turn 0 every player has a capital with 9 tiles of territory (280), 25 explored tiles (125), a unit and – except Aquarion and Luxidoor – a starting tech. Pick a tribe to see its score built up:</p>
 <div class="sc-start" id="scStart">${starts.map(s => `<button type="button" data-t="${s.id}"><b>${s.total}</b><span>${esc(s.name)}</span></button>`).join('')}</div>
@@ -443,6 +427,22 @@ ${ex('City lost', '−100 − 50 per level', '+ the territory: −20 per tile')}
 <li><b>The rest is exploration and population</b><span>Small +5 steps: tiles they saw for the first time, or population from fruit, fish, farms …</span></li>
 <li><b>Look for drops</b><span>A smaller score means a lost unit or city – somebody is fighting.</span></li>
 </ol></section>
+<section id="values"><h2>How the Polytopia score is made</h2>
+<p>Every number below is from the official Polytopia wiki. The score only goes up by these steps – that is why you can read it like a diary of your opponent’s turn.</p>
+<div class="tw"><table><thead><tr><th>What</th><th class="n">Points</th><th>Note</th></tr></thead><tbody>
+${ex('Explored tile', '+5', 'every tile you see for the first time')}
+${ex('Territory tile', '+20', 'a new city brings 8 tiles, Border Growth up to 16')}
+${ex('Population', '+5', 'per population a city gets')}
+${ex('City level-up', '+50 per level', 'population + bonus: Lv 2 → 10 + 40, Lv 3 → 15 + 35 … from Lv 10 negative')}
+${ex('New city', '+100', '+ its territory and the tiles it reveals')}
+${ex('Unit', '+5 per ★', unitCosts.map(c => `${c} ★ = ${5 * c}`).join(' · ') + ' · super units 50')}
+${ex('Technology', '+100 per tier', 'tier 1 = 100, tier 2 = 200, tier 3 = 300')}
+${ex('Park', '+250', 'city reward at level 5+')}
+${ex('Monument', '+400', '')}
+${ex('Temple', '+100 per level', 'up to 500 at level 5')}
+${ex('Unit lost / disbanded', '−5 per ★', 'boat upgrades and converted units change nothing')}
+${ex('City lost', '−100 − 50 per level', '+ the territory: −20 per tile')}
+</tbody></table></div></section>
 <section id="video"><h2>Video: score counting explained</h2>
 <div class="sc-vid"><button type="button" class="yt" data-v="${vids[0][0]}" aria-label="Play: ${esc(vids[0][1])}"><span class="pl">▶</span><b>${esc(vids[0][1])}</b><small>${esc(vids[0][2])} · YouTube – loads only when you click</small></button></div>
 <p class="muted">More: ${vids.slice(1).map(v => `<a href="https://www.youtube.com/watch?v=${v[0]}" rel="noopener" target="_blank">${esc(v[1])}</a> (${esc(v[2])})`).join(' · ')}. Point values: <a href="https://wiki.polytopia.com/wiki/score" rel="noopener" target="_blank">official Polytopia wiki</a>.</p></section>
