@@ -23,7 +23,7 @@ function changed(files) {
 const sandbox = { window: {} };
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-for (const f of ['js/data.js', 'js/icons.js', 'js/engine.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['js/data.js', 'js/icons.js', 'js/engine.js', 'js/art.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sandbox, { filename: f });
 const PP = sandbox.window.PP;
 const U = PP.UNITS;
 
@@ -224,39 +224,118 @@ ${skillRows.map(r => `<tr><td><b>${esc(r[0])}</b></td><td class="sk">${esc(r[1])
 }
 
 // ======================================================================== tech tree + costs
+// v51 interactive tech tree: what every tech unlocks (official wiki "Technology", checked 1 Dec 2026), the tribes that
+// start with it, what special tribes get instead. Units / buildings and their numbers come from js/data.js.
+const TECH_ABIL = {
+  climbing: ['Move onto mountains', 'Defence bonus on mountains', 'See metal'], fishing: ['Move into shallow water', 'See starfish'],
+  hunting: [], organization: ['See crop'], riding: [], archery: ['Defence bonus in forests'], ramming: [], farming: [], forestry: [],
+  freespirit: ['Disband units (half their cost back)'], meditation: ['Pacifist task'], mining: [], roads: ['Network task'],
+  sailing: ['Move into the ocean'], strategy: ['Peace treaties'], aquatism: ['Defence bonus on water and ocean'], chivalry: ['Destroy buildings'],
+  construction: [], diplomacy: ['Embassies', 'Capital vision'], mathematics: [], navigation: ['Harvest starfish'], smithery: [], spiritualism: [],
+  trade: ['Wealth task'], philosophy: ['Literacy: all techs ~33 % cheaper', 'Genius task'],
+};
+const TECH_ART = { climbing: 'ore', fishing: 'raft', hunting: 'polytaur', organization: 'fruit', riding: 'rider', mining: 'mine', meditation: 'mountain',
+  sailing: 'scout', ramming: 'rammer', archery: 'archer', forestry: 'lumber', farming: 'farm', strategy: 'defender', roads: 'road', freespirit: 'temple',
+  smithery: 'swordsman', philosophy: 'mindbender', navigation: 'bomber', aquatism: 'water', spiritualism: 'forest', mathematics: 'catapult',
+  construction: 'windmill', diplomacy: 'cloak', trade: 'market', chivalry: 'knight' };
+// all 16 tribes: starting tech, unit and stars (official wiki "Tribes")
+const TRIBES16 = [
+  ['xinxi', 'Xin-xi', 'climbing', 'Warrior', 7], ['imperius', 'Imperius', 'organization', 'Warrior', 5], ['bardur', 'Bardur', 'hunting', 'Warrior', 5],
+  ['oumaji', 'Oumaji', 'riding', 'Rider', 6], ['kickoo', 'Kickoo', 'fishing', 'Warrior', 5], ['hoodrick', 'Hoodrick', 'archery', 'Archer', 7],
+  ['luxidoor', 'Luxidoor', null, 'Warrior', 2], ['vengir', 'Vengir', 'smithery', 'Swordsman', 5], ['zebasi', 'Zebasi', 'farming', 'Warrior', 5],
+  ['aimo', 'Ai-Mo', 'philosophy', 'Mind Bender', 5], ['quetzali', 'Quetzali', 'strategy', 'Defender', 7], ['yadakk', 'Yădakk', 'roads', 'Warrior', 7],
+  ['aquarion', 'Aquarion', null, 'Mermaid', 5, 1], ['elyrion', '∑∫ỹriȱŋ', 'hunting', 'Warrior', 5, 1], ['polaris', 'Polaris', 'fishing', 'Mooni', 5, 1],
+  ['cymanti', 'Cymanti', 'farming', 'Shaman', 5, 1]].map(([id, name, start, unit, stars, special]) => ({ id, name, start, unit, stars, special: !!special }));
+// special tribes: [tribe, own name of the tech (or null), what they get instead]
+const TECH_SPECIAL = {
+  fishing: [['polaris', 'Frostwork', 'Outpost and the Mooni']], hunting: [['elyrion', 'Forest Magic', 'the Polytaur (Enchant Animal)']],
+  organization: [['cymanti', null, 'does not show crop']], riding: [['aquarion', null, 'the Amphibian and movement in water']],
+  archery: [['polaris', null, 'the Ice Archer and forest defence']], ramming: [['polaris', 'Ice Fishing', 'Fishing']],
+  forestry: [['elyrion', null, 'the Sanctuary and the Lumber Hut']], freespirit: [['aquarion', 'Free Diving', 'Temple, ocean movement and Disband']],
+  roads: [['cymanti', null, 'the Mycelium and the Network task']], sailing: [['polaris', 'Sledding', 'the Battle Sled']],
+  strategy: [['cymanti', null, 'the Kiton and peace treaties']], aquatism: [['polaris', 'Polarism', 'the Ice Temple and Glide']],
+  chivalry: [['aquarion', 'Spearing', 'the Tridention and Destroy']], construction: [['cymanti', 'Recycling', 'Decompose']],
+  mathematics: [['cymanti', null, 'the Exida and the Sawmill']], navigation: [['polaris', 'Polar Warfare', 'the Ice Fortress and starfish harvesting']],
+  trade: [['polaris', null, 'the Ice Bank and the Wealth task']], philosophy: [['cymanti', null, 'the Shaman, Literacy and the Genius task']],
+};
+function techData() {
+  const std = PP.tribeUnits('standard');
+  return PP.TECHS.map(t => ({
+    id: t.id, name: t.name, tier: t.tier, parent: t.parent,
+    units: std.filter(k => U[k].tech === t.id).map(k => ({ name: U[k].name, cost: U[k].cost, hp: U[k].hp, atk: U[k].atk, def: U[k].def, mov: U[k].mov, rng: U[k].rng, sk: skills(k) })),
+    items: PP.ITEMS.filter(it => it.tech === t.id).map(it => ({ name: it.name, cost: it.cost, pop: it.pop || 0, note: it.note || '' })),
+    abil: TECH_ABIL[t.id] || [], start: TRIBES16.filter(x => x.start === t.id).map(x => x.id),
+    special: (TECH_SPECIAL[t.id] || []).map(([tribe, name, text]) => ({ tribe, name, text })),
+  }));
+}
+// radial tree, drawn here (own art): capital in the middle, five branches, tier 1 → 3 from the inside out
+function techSvg() {
+  const R = { 1: 108, 2: 205, 3: 296 }, NR = { 1: 33, 2: 28, 3: 28 }, roots = PP.TECHS.filter(t => !t.parent);
+  const pos = {};
+  roots.forEach((t, i) => {
+    const a = -90 + i * 72; pos[t.id] = a;
+    PP.TECHS.filter(c => c.parent === t.id).forEach((c, j) => { pos[c.id] = a + (j ? 18 : -18); PP.TECHS.filter(g => g.parent === c.id).forEach(g => { pos[g.id] = pos[c.id]; }); });
+  });
+  const xy = id => { const t = PP.TECH[id], a = pos[id] * Math.PI / 180; return [Math.round(Math.cos(a) * R[t.tier] * 10) / 10, Math.round(Math.sin(a) * R[t.tier] * 10) / 10]; };
+  let lines = '', nodes = '';
+  for (const t of PP.TECHS) {
+    const [x, y] = xy(t.id), [px, py] = t.parent ? xy(t.parent) : [0, 0];
+    lines += `<path class="ln" data-to="${t.id}" d="M${px} ${py}L${x} ${y}"/>`;
+    const r = NR[t.tier], art = PP.art.svg(TECH_ART[t.id], r * 1.5).replace('<svg ', `<svg x="${-r * .75}" y="${-r * .75}" `);
+    const ly = y >= 0 ? r + 15 : -r - 8, cost = t.tier + 4;
+    nodes += `<g class="nd t${t.tier}" data-id="${t.id}" transform="translate(${x} ${y})" tabindex="0" role="button" aria-label="${esc(t.name)}, tier ${t.tier}">
+<circle class="halo" r="${r + 7}"/><circle class="disc" r="${r}"/>${art}<g class="ck" transform="translate(${r * .72} ${-r * .72})"><circle r="9"/><path d="M-4 0l3 3 5-6"/></g>
+<g class="pr" transform="translate(${-r * .78} ${-r * .72})"><rect x="-15" y="-9" width="30" height="18" rx="9"/><text y="4">${cost}★</text></g>
+<text class="nm" y="${ly}">${esc(t.name)}</text></g>`;
+  }
+  const cap = PP.art.svg('city', 70).replace('<svg ', '<svg x="-35" y="-42" ');
+  return `<svg class="ttsvg" viewBox="-345 -345 690 690" role="img" aria-label="Polytopia tech tree: five branches from the capital, tier 1 to tier 3">
+<circle class="ring" r="${R[1]}"/><circle class="ring" r="${R[2]}"/><circle class="ring" r="${R[3]}"/>${lines}
+<g class="cap"><circle r="46"/>${cap}<text y="32">Capital</text></g>${nodes}</svg>`;
+}
 function techPage(p) {
   const N = [1, 2, 3, 4, 5, 6, 8, 10];
   const tc = (tier, n, phil) => { const b = tier * n + 4; return phil ? Math.ceil(b * 2 / 3) : b; };
   const train = PP.tribeUnits('standard').filter(PP.trainable);
   const items = PP.ITEMS;
-  // what a tech unlocks: standard units (incl. ships), buildings / actions, defense bonus
-  const BONUS = { archery: 'Forest defense', climbing: 'Mountain defense', aquatism: 'Water defense' };
-  const unlocks = id => {
-    const l = [];
-    PP.tribeUnits('standard').filter(k => U[k].tech === id).forEach(k => l.push(icon(k, 18) + esc(U[k].name)));
-    items.filter(it => it.tech === id).forEach(it => l.push(esc(it.name)));
-    if (BONUS[id]) l.push(esc(BONUS[id]));
-    return l;
-  };
-  const kids = id => PP.TECHS.filter(t => t.parent === id);
-  const node = t => `<div class="tt t${t.tier}"><b>${esc(t.name)}<small>tier ${t.tier}</small></b>${unlocks(t.id).length ? `<span>${unlocks(t.id).join('<br>')}</span>` : ''}</div>`;
-  const tree = PP.TECHS.filter(t => !t.parent).map(r => `<div class="tb"><div class="tr">${node(r)}</div><div class="tk">${kids(r.id).map(c => `<div class="tc">${node(c)}${kids(c.id).map(node).join('')}</div>`).join('')}</div></div>`).join('');
+  const data = techData();
+  // text version of the tree (for search engines and screen readers – the same data as the hover cards)
+  const list = PP.TECHS.filter(t => !t.parent).map(r => {
+    const li = t => { const d = data.find(x => x.id === t.id), u = d.units.map(x => x.name).concat(d.items.map(x => x.name), d.abil);
+      return `<li><b>${esc(t.name)}</b> <small>tier ${t.tier}</small>${u.length ? ' – ' + esc(u.join(', ')) : ''}`; };
+    const kids = PP.TECHS.filter(t => t.parent === r.id);
+    return `${li(r)}<ul>${kids.map(c => `${li(c)}<ul>${PP.TECHS.filter(g => g.parent === c.id).map(g => li(g) + '</li>').join('')}</ul></li>`).join('')}</ul></li>`;
+  }).join('');
+  const tribeOpts = `<option value="">Any tribe</option><optgroup label="Tribes">${TRIBES16.filter(t => !t.special).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</optgroup><optgroup label="Special tribes">${TRIBES16.filter(t => t.special).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</optgroup>`;
   const faq = [
     ['What does the Polytopia tech tree look like?', 'There are five tier 1 techs – Climbing, Fishing, Hunting, Organization and Riding. Each one leads to two tier 2 techs, and each tier 2 tech to one tier 3 tech: 25 technologies in total.'],
     ['How much does a technology cost in Polytopia?', 'Tech cost = tier × number of cities + 4 stars. Tier 1 techs (e.g. Riding, Fishing) are cheapest, tier 3 techs (e.g. Chivalry, Mathematics) the most expensive.'],
     ['Why do techs get more expensive?', 'Every city you own increases the price of every tech by its tier: with 5 cities a tier 3 tech costs 3 × 5 + 4 = 19 stars instead of 7.'],
-    ['Does Philosophy make techs cheaper?', 'Yes – after Philosophy (Literacy) all techs cost about one third less. The star planner applies it automatically when you mark Philosophy as researched.'],
-    ['Do special tribes have a different tech tree?', 'Aquarion, ∑∫ỹriȱŋ, Polaris and Cymanti replace some techs with their own (e.g. Polaris Frostwork instead of Fishing). They sit in the same place in the tree and cost the same.'],
+    ['Does Philosophy make techs cheaper?', 'Yes – Philosophy gives Literacy: all techs cost 33 % less (rounded up). Set your number of cities in the tree above and research Philosophy to see the new prices.'],
+    ['Which tribe starts with which tech?', TRIBES16.map(t => `${t.name}: ${t.start ? (TECH_SPECIAL[t.start] || []).filter(x => x[0] === t.id && x[1]).map(x => x[1])[0] || PP.TECH[t.start].name : 'none'}`).join(' · ') + '.'],
+    ['Do special tribes have a different tech tree?', 'Aquarion, ∑∫ỹriȱŋ, Polaris and Cymanti replace some techs with their own (e.g. Polaris Frostwork instead of Fishing). They sit in the same place in the tree and cost the same – pick the tribe in the tree to see them.'],
   ];
-  const body = hero('Polytopia Tech Tree &amp; Tech Costs', 'All 25 technologies with what they unlock, the cost of every tech for your number of cities – and a free star planner for your next turn.',
+  const body = hero('Polytopia Tech Tree &amp; Tech Costs', 'The full tech tree: hover a tech to see what it unlocks, set your number of cities to see every price, and pick your tribe to see its starting tech.',
     'cost', 'Open the Star &amp; Tech Planner') + `
-<section id="tree"><h2>Polytopia tech tree</h2><p class="muted">Five branches, from tier 1 (left / top) to tier 3. Under each tech: the units, buildings and bonuses it unlocks.</p>
-<div class="ttree">${tree}</div></section>
+<section id="tree" class="ttwrap"><h2>Interactive Polytopia tech tree</h2>
+<p class="muted">Hover or tap a tech for its units, buildings and abilities. Click to mark it as researched – the prices and the total follow your number of cities.</p>
+<div class="ttgrid"><div class="ttstage">${techSvg()}<div class="tip" id="ttTip" hidden></div></div>
+<aside class="ttside">
+<div class="ttctl"><label>Cities <span class="step"><button type="button" data-d="-1" aria-label="fewer cities">−</button><output id="ttN">1</output><button type="button" data-d="1" aria-label="more cities">+</button></span></label>
+<label>Tribe <select id="ttTribe">${tribeOpts}</select></label>
+<label class="chk"><input type="checkbox" id="ttLit"> Literacy (Philosophy) <small>−33 %</small></label></div>
+<div class="ttsum" id="ttSum"></div>
+<div class="ttinfo" id="ttInfo"><p class="muted">Hover a tech in the tree.</p></div>
+<button type="button" class="ttreset" id="ttReset">Reset</button>
+</aside></div>
+<details class="ttlist"><summary>The tech tree as a list</summary><ul>${list}</ul></details>
+</section>
+<script>window.TT = ${JSON.stringify({ techs: data, tribes: TRIBES16 }).replace(/</g, '\\u003c')};</script>
 <section id="costs"><h2>Tech cost formula</h2>
-<pre>tech cost = tier × number of cities + 4      (after Philosophy: about −33 %)</pre>
+<pre>tech cost = tier × number of cities + 4      (with Literacy from Philosophy: −33 %, rounded up)</pre>
 <div class="tw"><table><thead><tr><th>Cities</th>${N.map(n => `<th class="n">${n}</th>`).join('')}</tr></thead><tbody>
 ${[1, 2, 3].map(t => `<tr><td><b>Tier ${t}</b></td>${N.map(n => `<td class="n">${tc(t, n)} ★</td>`).join('')}</tr>`).join('')}
-${[1, 2, 3].map(t => `<tr><td class="muted">Tier ${t} + Philosophy</td>${N.map(n => `<td class="n muted">${tc(t, n, 1)} ★</td>`).join('')}</tr>`).join('')}
+${[1, 2, 3].map(t => `<tr><td class="muted">Tier ${t} + Literacy</td>${N.map(n => `<td class="n muted">${tc(t, n, 1)} ★</td>`).join('')}</tr>`).join('')}
 </tbody></table></div></section>
 <section><h2>Unit costs</h2>
 <div class="tw"><table><thead><tr><th>Unit</th><th class="n">Cost</th><th>Needs</th></tr></thead><tbody>
@@ -267,9 +346,10 @@ ${train.map(k => `<tr><td class="u">${icon(k)}${esc(U[k].name)}</td><td class="n
 ${items.map(it => `<tr><td>${esc(it.name)}</td><td class="n">${it.cost < 0 ? '+' + (-it.cost) + ' ★' : it.cost + ' ★'}</td><td class="n">${it.pop ? '+' + it.pop : it.adj ? 'see note' : '–'}</td><td class="sk">${esc((PP.TECH[it.tech] || {}).name || '')}${it.note ? ' · ' + esc(it.note) : ''}</td></tr>`).join('')}
 </tbody></table></div></section>`;
   return layout(p, {
-    title: 'Polytopia Tech Tree & Tech Costs – All 25 Techs, Unlocks & Star Planner',
-    desc: 'The complete Polytopia tech tree: all 25 technologies, what they unlock and how much each tech costs for your number of cities. Plus a free star planner.',
-    appName: 'Polytopia Tech Tree & Star Planner', crumb: 'Tech Tree & Costs', body, faq
+    title: 'Polytopia Tech Tree – Interactive, With Tech Costs & Starting Techs',
+    desc: 'Interactive Polytopia tech tree: all 25 techs with their units, buildings and abilities, the cost of every tech for your number of cities, and the starting tech of every tribe.',
+    appName: 'Polytopia Tech Tree & Star Planner', crumb: 'Tech Tree & Costs', body, faq,
+    css: '/css/techtree.css?v=1', scripts: '<script src="/js/techpage.js?v=1"></script>'
   });
 }
 
@@ -344,7 +424,7 @@ for (const p of PAGES) {
   fs.writeFileSync(path.join(dir, 'index.html'), BUILD[p.slug](p));
 }
 const PAGE_SRC = ['scripts/build-pages.js', 'js/data.js', 'css/pages.css', 'css/sun.css'];
-const SRC = { 'damage-calculator': PAGE_SRC.concat('js/dmgpage.js', 'js/engine.js', 'css/dmg.css'), 'tech-tree': PAGE_SRC, 'market-planner': PAGE_SRC, units: PAGE_SRC };
+const SRC = { 'damage-calculator': PAGE_SRC.concat('js/dmgpage.js', 'js/engine.js', 'css/dmg.css'), 'tech-tree': PAGE_SRC.concat('js/techpage.js', 'css/techtree.css', 'js/art.js'), 'market-planner': PAGE_SRC, units: PAGE_SRC };
 const urls = [['/', '1.0', changed(['index.html'])]].concat(PAGES.map(p => ['/' + p.slug + '/', '0.9', changed(SRC[p.slug])]), [['/privacy.html', '0.2', changed(['privacy.html'])]]);
 fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

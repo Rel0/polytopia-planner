@@ -1,0 +1,66 @@
+/* /tech-tree/: the interactive radial tech tree (js/techpage.js) */
+.ttwrap h2{margin-bottom:4px}
+.ttgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start;margin-top:14px}
+@media (max-width:860px){.ttgrid{grid-template-columns:1fr}}
+.ttstage{position:relative;border-radius:22px;overflow:visible;background:radial-gradient(circle at 50% 50%,#2a3d66 0%,#1a2747 48%,#0f1730 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 10px 30px rgba(15,23,48,.25)}
+.ttsvg{display:block;width:100%;height:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.ttsvg .ring{fill:none;stroke:rgba(255,255,255,.07);stroke-width:1.5;stroke-dasharray:3 7}
+.ttsvg .ln{fill:none;stroke:rgba(160,185,230,.28);stroke-width:4;stroke-linecap:round;transition:stroke .25s}
+.ttsvg .ln.own{stroke:#f5b83d;stroke-width:5}
+.ttsvg .cap circle{fill:#33507f;stroke:#f5b83d;stroke-width:3}
+.ttsvg .cap text{fill:#fff;font:700 11px/1 system-ui,sans-serif;text-anchor:middle;letter-spacing:.04em;text-transform:uppercase}
+.ttsvg .nd{cursor:pointer;outline:none}
+.ttsvg .nd .halo{fill:rgba(143,205,238,.0);transition:fill .2s}
+.ttsvg .nd:hover .halo,.ttsvg .nd:focus .halo{fill:rgba(143,205,238,.28)}
+.ttsvg .nd .disc{fill:#22355c;stroke:#6f8fc4;stroke-width:3;transition:fill .2s,stroke .2s}
+.ttsvg .nd.avail .disc{stroke:#8fcdee}
+.ttsvg .nd.own .disc{fill:#3a4f7a;stroke:#f5b83d;stroke-width:4}
+.ttsvg .nd.start .disc{stroke:#ffd166;stroke-dasharray:5 3}
+.ttsvg .nd.locked{opacity:.55}
+.ttsvg .nd.locked:hover{opacity:.85}
+.ttsvg .nd .nm{fill:#fff;font:600 12.5px/1 system-ui,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#14213d;stroke-width:3px}
+.ttsvg .nd.t1 .nm{font-size:13.5px;font-weight:700}
+.ttsvg .nd .pr rect{fill:#fff;stroke:#14213d;stroke-width:1.5}
+.ttsvg .nd .pr text{fill:#14213d;font:800 11px/1 system-ui,sans-serif;text-anchor:middle}
+.ttsvg .nd.own .pr{display:none}
+.ttsvg .nd .ck{display:none}
+.ttsvg .nd.own .ck{display:inline}
+.ttsvg .nd .ck circle{fill:#f5b83d;stroke:#14213d;stroke-width:1.5}
+.ttsvg .nd .ck path{fill:none;stroke:#14213d;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ttstage .tip{position:absolute;z-index:5;width:290px;max-width:calc(100% - 12px);background:#fff;color:#14213d;border-radius:14px;padding:12px 14px;box-shadow:0 14px 34px rgba(15,23,48,.35);pointer-events:none;font-size:13px;line-height:1.4}
+.ttside{background:#fff;border-radius:18px;padding:14px;box-shadow:0 6px 20px rgba(15,23,48,.08);display:flex;flex-direction:column;gap:12px;font-size:14px}
+.ttctl{display:flex;flex-direction:column;gap:10px}
+.ttctl label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600}
+.ttctl select{flex:1;max-width:180px;padding:7px 8px;border-radius:10px;border:1px solid #c9d3e4;font:inherit;font-weight:500;background:#fff}
+.ttctl .step{display:inline-flex;align-items:center;border:1px solid #c9d3e4;border-radius:12px;overflow:hidden}
+.ttctl .step button{width:38px;height:36px;border:0;background:#f1f5fb;font-size:20px;cursor:pointer;color:#14213d}
+.ttctl .step button:active{background:#dfe8f5}
+.ttctl .step output{min-width:40px;text-align:center;font-weight:800;font-size:17px}
+.ttctl .chk{justify-content:flex-start;font-weight:500}
+.ttctl .chk small{color:#6a7891}
+.ttsum{background:#f4f7fc;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.ttsum div{display:flex;justify-content:space-between;gap:10px}
+.ttsum em{font-style:normal}
+.ttsum span{font-weight:800;white-space:nowrap}
+.ttsum small{font-weight:500;color:#6a7891}
+.ttsum .trb{margin:4px 0 0;font-size:13px;color:#3b4a66}
+.ttinfo h3,.tip h3{margin:0 0 4px;font-size:17px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.ttinfo h3 small,.tip h3 small{font-weight:500;color:#6a7891;font-size:13px}
+.ttinfo h3 em,.tip h3 em{margin-left:auto;font-style:normal;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#6a7891}
+.ttinfo .cst,.tip .cst{margin-bottom:4px}
+.ttinfo .cst b,.tip .cst b{font-size:16px}
+.ttinfo .cst small,.tip .cst small{color:#6a7891}
+.ttinfo .st,.tip .st{margin:0 0 8px;font-size:12.5px;color:#2f7fb8;font-weight:600}
+.ttinfo ul,.tip ul{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:5px}
+.ttinfo li,.tip li{display:flex;flex-direction:column}
+.ttinfo li span,.tip li span{color:#4a5873;font-size:12.5px}
+.ttinfo .ab li,.tip .ab li{flex-direction:row;gap:6px}
+.ttinfo .ab li::before,.tip .ab li::before{content:'◆';color:#f5b83d;font-size:10px;line-height:1.9}
+.ttinfo .sp,.tip .sp{background:#fff6dc;border-radius:8px;padding:6px 8px;margin:0 0 8px;font-size:13px}
+.ttinfo .tb i,.tip .tb i{font-style:normal;background:#e8f1fb;border-radius:6px;padding:1px 6px;margin:2px 2px 0 0;display:inline-block;font-size:12.5px}
+.ttinfo .tb,.tip .tb{margin:0 0 6px;font-size:12.5px;color:#4a5873}
+.ttinfo .ot,.tip .ot{margin:0;font-size:12px;color:#6a7891}
+.ttreset{align-self:flex-start;border:1px solid #c9d3e4;background:#fff;border-radius:10px;padding:6px 12px;font:inherit;cursor:pointer}
+.ttlist{margin-top:14px}
+.ttlist ul{margin:6px 0 6px 18px;padding:0}
+.ttlist summary{cursor:pointer;font-weight:600}
