@@ -154,3 +154,14 @@ body.sun.narrow .sky{padding-bottom:84px;height:auto;min-height:250px;box-sizing
 #calc .os .tgt2.k b,#calc .os .who.k b{color:var(--ink);text-decoration:line-through;text-decoration-thickness:1.5px}
 #calc .os .tgt2.k,#calc .os .who.k{text-decoration:none}
 #calc .os .spx{grid-column:2 / -1;font-size:13px;color:#d58a45;padding:2px 0 0;flex-basis:auto}
+/* v51 the unit picks look like buttons: white, an edge, a "+" in the side's colour, lift on hover, press on click */
+#calc .units button{background:#fff;cursor:pointer;position:relative;padding:8px 22px 7px 8px;box-shadow:inset 0 0 0 1.5px #d3dbe7,0 3px 0 #d3dbe7;transition:transform .12s,box-shadow .12s;margin-bottom:3px}
+#calc .units button::after{content:'+';position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:var(--att);color:#fff;font:700 15px/17px var(--font);text-align:center}
+#calc .units.def button::after{background:var(--def)}
+@media (hover:hover){
+  #calc .units.att button:hover{box-shadow:inset 0 0 0 1.5px var(--att),0 4px 0 var(--att);transform:translateY(-1px)}
+  #calc .units.def button:hover{box-shadow:inset 0 0 0 1.5px var(--def),0 4px 0 var(--def);transform:translateY(-1px)}
+}
+#calc .units button:active{transform:translateY(3px);box-shadow:inset 0 0 0 1.5px #d3dbe7,0 0 0 #d3dbe7}
+#calc .units.att button:active small,#calc .units.def button:active small{color:#fff}
+#calc .units button:focus-visible{outline:3px solid var(--att);outline-offset:2px}

@@ -83,7 +83,7 @@ function layout(p, o) {
 <link rel="apple-touch-icon" href="/icons/icon-180.png">
 <link rel="stylesheet" href="/css/pages.css?v=3">
 <link rel="preload" href="/fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/sun.css?v=1">${o.css ? `\n<link rel="stylesheet" href="${o.css}">` : ''}
+<link rel="stylesheet" href="/css/sun.css?v=2">${o.css ? `\n<link rel="stylesheet" href="${o.css}">` : ''}
 <script type="application/ld+json">${JSON.stringify(ld.length === 1 ? ld[0] : ld)}</script>
 </head>
 <body class="sun${o.bodyClass ? ' ' + o.bodyClass : ''}">
@@ -219,7 +219,7 @@ ${skillRows.map(r => `<tr><td><b>${esc(r[0])}</b></td><td class="sk">${esc(r[1])
   return layout(p, {
     title: 'Polytopia Damage Calculator – Battle Calculator & Best Attack Order',
     desc: 'Free Polytopia damage and battle calculator for all units: any number of attackers and defenders, the best attack order, retaliation, splash, poison, terrain and the tech for the defense bonus – also from your screenshot.',
-    appName: 'Polytopia Damage Calculator', crumb: 'Damage Calculator', body, faq, bodyClass: 'narrow', css: '/css/dmg.css?v=1',
+    appName: 'Polytopia Damage Calculator', crumb: 'Damage Calculator', body, faq, bodyClass: 'narrow', css: '/css/dmg.css?v=91',
     scripts: '<script src="/js/data.js?v=1"></script>\n<script src="/js/engine.js?v=1"></script>\n<script src="/js/dmgpage.js?v=1"></script>'
   });
 }
