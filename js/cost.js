@@ -504,8 +504,10 @@ window.PP = window.PP || {};
   // v51 (issue #2): no new city right next to another one
   function nearCity(c, r) {
     if (cityAt(c, r)) return null;
+    // marked cities and – if the Market tool is there – also the detected ones (name plates), diagonals included
     var n = PP.find && PP.find.cityNear ? PP.find.cityNear(c, r) : null;
-    if (n) toast('Cities are at least 2 tiles apart – ' + (n.name || 'a city') + ' is right next to this tile', 2200);
+    if (!n && PP.market && PP.market.cityNeighbour) { var m = PP.market.cityNeighbour(c, r); if (m) n = { name: '', c: m.c, r: m.r }; }
+    if (n) toast('Cities are at least 2 tiles apart – ' + (n.name || 'a city at ' + n.c + '/' + n.r) + ' is right next to this tile', 2200);
     return n;
   }
   function markCity(c, r, side) {

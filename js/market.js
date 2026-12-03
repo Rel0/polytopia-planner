@@ -2165,13 +2165,25 @@
         list = PP.vision.detectCities(PP.board.image, Object.assign({}, S().grid), tr) || [];
       }
     } catch (e) { list = []; }
-    return list.filter(d => d && Number.isInteger(d.c) && Number.isInteger(d.r) && noCity().indexOf(key(d.c, d.r)) < 0);
+    list = list.filter(d => d && Number.isInteger(d.c) && Number.isInteger(d.r) && noCity().indexOf(key(d.c, d.r)) < 0);
+    // v51 (issue #2): cities are never on neighbouring tiles (diagonals too) – of two detections next to each other the
+    // surer one stays, and none next to a city the user marked (S().cities)
+    const near = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r)) === 1;
+    const known = S().cities.filter(ci => ci && noCity().indexOf(key(ci.c, ci.r)) < 0);
+    const out = [];
+    list.slice().sort((a, b) => (b.conf || 0) - (a.conf || 0)).forEach(d => {
+      if (known.some(ci => near(ci, d) && !(ci.c === d.c && ci.r === d.r))) return;
+      if (out.some(o => near(o, d))) return;
+      out.push(d);
+    });
+    return out;
   }
   const detColor = d => (Array.isArray(d.color) ? d.color.slice(0, 3).map(Math.round) : null);
   // own cities the app knows (city list side 'me', detected name plates of my colour) that are not selected yet
   function knownOwn() {
     const out = [], seen = new Set(M().cities.map(s => key(s.c, s.r)));
-    const add = (c, r) => { const k = key(c, r); if (!seen.has(k)) { seen.add(k); out.push({ c, r }); } };
+    // v51: never two neighbouring cities (an old saved state or two detections) – the first one stays
+    const add = (c, r) => { const k = key(c, r); if (seen.has(k) || out.concat(M().cities).some(o => Math.max(Math.abs(o.c - c), Math.abs(o.r - r)) === 1)) return; seen.add(k); out.push({ c, r }); };
     S().cities.forEach(ci => { if (ci && ci.side === 'me' && noCity().indexOf(key(ci.c, ci.r)) < 0) add(ci.c, ci.r); });
     detectedList().forEach(d => { if (!cityEntry(d.c, d.r) && sideOf(detColor(d)) === 'me') add(d.c, d.r); });
     return out;
@@ -2179,6 +2191,7 @@
   // select a city tile (creates the city entry if the app did not know it)
   function selectCity(c, r, rad) {
     const m = M();
+    if (!selAt(c, r) && !cityEntry(c, r) && cityNeighbour(c, r) && !cityNeighbour(c, r).det) { cityNearHere(c, r); return null; }
     let s = selAt(c, r);
     if (!isCityAt(c, r)) {
       const d = detectedList().find(q => q.c === c && q.r === r);
@@ -2238,18 +2251,30 @@
       if (adj.length === 1) { moveCity(adj[0], c, r); return; }
       if (inArea(c, r)) { toast('Tap the city itself – or ✏️ Edit borders for single tiles'); return; }
     }
-    if (!isCityAt(c, r) && cityNearHere(c, r)) return;
+    if (!isCityAt(c, r)) {
+      const n = cityNeighbour(c, r);
+      if (n && n.det && !cityNeighbour(c, r, n)) { if (noCity().indexOf(key(n.c, n.r)) < 0) noCity().push(key(n.c, n.r)); toast('City moved here – the detection was one tile off', 2200); }
+      else if (n) { cityNearHere(c, r); return; }
+    }
     const was = isCityAt(c, r), n = selectCity(c, r, 1);
     if (n) toast(cityLabel(c, r) + (was ? '' : ' (marked as city)') + ': 3×3 territory · tap again for 5×5');
   }
   // v51 (issue #2): cities are at least 2 tiles apart – no new city next to a known or detected one (says which)
-  function cityNearHere(c, r) {
+  function cityNeighbour(c, r, except) {
+    const ex = except ? key(except.c, except.r) : null, det = detectedList();
     for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
       if (!dc && !dr) continue;
-      const x = c + dc, y = r + dr, ce = cityEntry(x, y);
-      if (ce || isCityAt(x, y)) { toast('Cities are at least 2 tiles apart – ' + cityLabel(x, y) + ' is right next to this tile', 2200); return true; }
+      const x = c + dc, y = r + dr, k = key(x, y);
+      if (k === ex) continue;
+      if (cityEntry(x, y) || isCityAt(x, y) || selAt(x, y) || enemyAt(x, y)) return { c: x, r: y, det: false };
+      if (det.some(d => d.c === x && d.r === y)) return { c: x, r: y, det: true };
     }
-    return false;
+    return null;
+  }
+  function cityNearHere(c, r, except) {
+    const n = cityNeighbour(c, r, except); if (!n) return false;
+    toast('Cities are at least 2 tiles apart – ' + cityLabel(n.c, n.r) + ' is right next to this tile', 2200);
+    return true;
   }
   // v51: an enemy mark taken off → the city is no longer shown as an enemy's (unless its name plate says so)
   function unEnemy(c, r) {
@@ -2258,6 +2283,7 @@
   }
   // the selected city s really is on (c, r): no city on the old tile any more, territory, name and border edits move along
   function moveCity(s, c, r) {
+    if (cityNearHere(c, r, s)) return;
     const m = M(), oldK = key(s.c, s.r), newK = key(c, r), ce = cityEntry(s.c, s.r);
     const keep = ce ? { name: ce.name, side: ce.side, color: ce.color, level: ce.level, pop: ce.pop, capital: ce.capital } : null;
     const d = detectedList().find(q => q.c === c && q.r === r);
@@ -3827,6 +3853,7 @@
 
   if (PP.modes && PP.modes.register) PP.modes.register('market', mode);
   PP.market.ui = ui;
+  PP.market.cityNeighbour = (c, r) => { try { return cityNeighbour(c, r); } catch (e) { return null; } };
   PP.market.plan = () => planResult();
   PP.market.cellAt = cellAt;
   PP.market.territoryOfArea = () => terr();
