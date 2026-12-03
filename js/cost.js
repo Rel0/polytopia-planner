@@ -135,6 +135,13 @@ window.PP = window.PP || {};
     // plan list
     '.cs-pr{display:flex;align-items:center;gap:7px;background:var(--panel2,#252e52);border-radius:10px;padding:3px 3px 3px 9px;margin:4px 0;width:100%;text-align:left;border:0}',
     '.cs-pr .ic{flex:none;font-size:17px;display:flex}',
+    '.cs-builtgo{display:block;margin:10px auto 4px}',
+    '.cs-built .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px}',
+    '.cs-bp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}',
+    '.cs-bp button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:10px;padding:6px 2px 5px;background:var(--panel2,#252e52);color:var(--text,#e8ecf8);font:inherit;cursor:pointer}',
+    '.cs-bp button small{font-size:10.5px;line-height:1.1;text-align:center}',
+    '.cs-bp button.on{box-shadow:inset 0 0 0 2px var(--accent,#4cc9f0)}',
+    '.cs-built .cs-note{margin:8px 0 0;font-size:12.5px}',
     '.cs-pr .cs-no{flex:none;min-width:20px;height:20px;border-radius:10px;background:#ffd166;color:#14213d;font:700 12px/20px system-ui,sans-serif;text-align:center}',
     '.cs-pr .nm{flex:1;min-width:0;line-height:1.2;font-size:12.5px}',
     '.cs-pr .nm small{display:block;color:var(--muted,#9aa5c8);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -201,6 +208,10 @@ window.PP = window.PP || {};
   var sel = null;           // selected tile { c, r } = tile with the open ring
   var ring = null;          // { sub: null | 'home', page: n } while the ring is open
   var showBld = false;      // "existing building" chooser open (panel)
+  // v52 "Already built": a simple marking mode – pick a building (or Road), tap the tiles where it already stands.
+  // Stored in the shared tiles (bld / road), so the Market tool knows them too. The ring is not changed.
+  var built = null;         // null = off, else { pick: item id | null }
+  var BUILT_ITEMS = ['road', 'farm', 'lumber', 'mine', 'windmill', 'forge', 'sawmill', 'market', 'temple', 'port'];
   var panelEl = null, scrollTop0 = false;
 
   // ---------- helpers ----------
@@ -329,7 +340,7 @@ window.PP = window.PP || {};
   }
   function baseTile(c, r) {
     var t = storedTerrain(c, r);
-    if (t) return { terrain: t.terrain, res: Array.isArray(t.res) ? t.res.slice() : [], bld: t.bld || null, stored: true, src: t.src || 'user' };
+    if (t) return { terrain: t.terrain, res: Array.isArray(t.res) ? t.res.slice() : [], bld: t.bld || null, road: !!t.road, stored: true, src: t.src || 'user' };
     return { terrain: 'field', res: [], bld: null, stored: false, src: 'none' };
   }
   // write terrain/res/bld while keeping other fields (MARKET shares `tiles`)
@@ -347,7 +358,7 @@ window.PP = window.PP || {};
   // → { base, terrain, res, occupied (item id | 'existing'), steps: [{ p, it, ok, why }] }
   function tileFlow(c, r) {
     var base = baseTile(c, r), T = base.terrain, res = base.res.slice(), steps = [];
-    var occ = base.bld ? base.bld : null, road = false, pls = placementsAt(c, r);
+    var occ = base.bld ? base.bld : null, road = !!base.road, pls = placementsAt(c, r);
     // nothing is detected: a planned resource action (Harvest Fruit, Farm, Hunt, Mine, Fish) implies that the base
     // tile has that resource
     pls.forEach(function (p) {
@@ -365,7 +376,7 @@ window.PP = window.PP || {};
       // a building (Windmill, Market …) can stand right on Crop; Grow Forest can't, other resources are used first
       else if (it.id === 'plant' && resNow().indexOf('crop') >= 0) why = 'Crop tile – Farm, a building or Road';
       else if (needsFreeTile(it) && resNow().filter(function (x) { return x !== 'crop'; }).length) why = 'tile has ' + resNow().filter(function (x) { return x !== 'crop'; }).map(resName).join(', ') + ' – use it first';
-      else if (it.id === 'road' && road) why = 'duplicate';
+      else if (it.id === 'road' && road) why = base.road ? 'there is a road already' : 'duplicate';
       steps.push({ p: p, it: it, ok: !why, why: why });
       if (why || !it) return;
       // Destroy (planned by the Market tool) frees the tile for the next building
@@ -494,6 +505,33 @@ window.PP = window.PP || {};
     if (i >= 0) res.splice(i, 1); else res.push(id);
     storeTile(c, r, { terrain: bt.terrain, res: res, src: 'user' });
     commit();
+  }
+  // v52: mark / unmark what already stands on a tile (Already built mode and the tile view)
+  var BUILT_TER = { farm: 'field', windmill: 'field', forge: 'field', sawmill: 'field', market: 'field', lumber: 'forest', mine: 'mountain', port: 'water' };
+  function markBuilt(c, r, id) {
+    var bt = baseTile(c, r), ter = bt.stored ? bt.terrain : null;
+    if (cityAt(c, r)) { toast('That is a city'); return; }
+    if (id === 'road') {
+      if (bt.road) { storeTile(c, r, { road: false, src: 'user' }); commit(); return; }
+      if (ter && ter !== 'field' && ter !== 'forest') { toast('Roads are only on fields and forests', 1600); return; }
+      storeTile(c, r, { terrain: ter || 'field', road: true, src: 'user' }); commit(); return;
+    }
+    var want = id === 'temple' ? ({ forest: 'foresttemple', mountain: 'mountaintemple', water: 'watertemple' }[ter] || 'temple') : id;
+    if (bt.bld === want) { storeTile(c, r, { bld: null, src: 'user' }); commit(); return; }
+    var T = BUILT_TER[id] || ter || 'field', res = T === bt.terrain ? bt.res.slice() : [];
+    if (id === 'farm' && res.indexOf('crop') < 0) res.push('crop');
+    if (id === 'mine' && res.indexOf('ore') < 0) res.push('ore');
+    if (id !== 'farm' && id !== 'mine') res = res.filter(function (x) { return x === 'crop' && T === 'field' && (id === 'windmill' || id === 'forge' || id === 'sawmill' || id === 'market'); });
+    storeTile(c, r, { terrain: T, res: res, bld: want, road: T === 'field' || T === 'forest' ? bt.road : false, src: 'user' });
+    commit();
+  }
+  function builtHtml() {
+    var pick = built && built.pick;
+    return '<div class="cs-built" data-peek="built"><div class="hd"><b>🏗️ Already built</b><button class="cs-sm" data-act="builtDone">Done</button></div>' +
+      '<div class="cs-bp">' + BUILT_ITEMS.map(function (id) {
+        var it = item(id) || { icon: '?', name: id };
+        return '<button data-built="' + id + '" class="' + (pick === id ? 'on' : '') + '" title="' + esc(it.name) + '">' + iconHtml(ITEM_ICON[id] || id, it.icon, 22) + '<small>' + esc(it.name.replace(' Hut', '')) + '</small></button>';
+      }).join('') + '</div><p class="cs-note">' + (pick ? 'Tap the tiles where a ' + esc((item(pick) || {}).name || pick) + ' already is – tap again to take it off.' : 'Pick what is already there, then tap its tiles on the map.') + '</p></div>';
   }
   function setBld(c, r, id) {
     var bt = baseTile(c, r);
@@ -932,6 +970,7 @@ window.PP = window.PP || {};
       b.placements.forEach(function (p) { var k = tkey(p.c, p.r); if (keys.indexOf(k) < 0) keys.push(k); });
       var mine = cities().filter(function (x) { return x.side === 'me' && cityAt(x.c, x.r) === x; });
       return '<div class="cs-empty"><big>👆</big><b>Tap a tile or a city on the map</b></div>' +
+        '<button class="cs-sm cs-builtgo" data-act="built">🏗️ Mark what\'s already built</button>' +
         (mine.length ? '<div class="cs-h">Your cities</div><div class="cs-chips">' + mine.map(function (ci) {
           return '<button class="cs-chip sm" data-tile="' + tkey(ci.c, ci.r) + '">🏠 ' + esc(cityLabel(ci)) + '</button>';
         }).join('') + '</div>' : '') +
@@ -961,7 +1000,7 @@ window.PP = window.PP || {};
     var blds = !base.stored ? [] : items().filter(function (it) { return isBuilding(it.id) && it.terrain && it.terrain.indexOf(base.terrain) >= 0; });
     if (blds.length) {
       var cur = base.bld && item(base.bld);
-      html += '<div class="cs-row"><span class="cs-lbl">Building:</span>';
+      html += '<div class="cs-row"><span class="cs-lbl">Already here:</span>' + (base.terrain === 'field' || base.terrain === 'forest' ? '<button class="cs-chip sm' + (base.road ? ' on' : ' ghost') + '" data-act="road">🛣️ Road' + (base.road ? ' ✓' : '') + '</button>' : '');
       if (showBld) {
         html += '<button class="cs-chip sm' + (!cur ? ' on' : '') + '" data-bld="">– none</button>' + blds.map(function (it) {
           return '<button class="cs-chip sm' + (base.bld === it.id ? ' on' : '') + '" data-bld="' + it.id + '" title="' + esc(it.name) + '">' + it.icon + ' ' + esc(it.name) + '</button>';
@@ -1114,9 +1153,9 @@ window.PP = window.PP || {};
     syncCities();
     panelEl = el;
     var e = eco(), sheet = isSheet();
-    var body = tab === 'units' ? renderUnits(e) : tab === 'tech' ? renderTech(e) : tab === 'plan' ? renderPlan(e) : renderTile(e);
+    var body = built ? (sheet ? '' : builtHtml()) : tab === 'units' ? renderUnits(e) : tab === 'tech' ? renderTech(e) : tab === 'plan' ? renderPlan(e) : renderTile(e);
     var sc = scroller(el), top = sc.scrollTop;
-    el.innerHTML = '<div class="cs">' + (sheet ? renderPeek(e) : '') + renderBar(e, sheet) + '<div class="cs-body">' + body + '</div></div>';
+    el.innerHTML = '<div class="cs">' + (sheet ? (built ? builtHtml() : renderPeek(e)) : '') + renderBar(e, sheet) + '<div class="cs-body">' + body + '</div></div>';
     var root = el.firstChild;
     if (!sheet) fitBar(sc, root.firstChild);
     if (scrollTop0) {
@@ -1206,8 +1245,13 @@ window.PP = window.PP || {};
     if (d.act === 'end') { endTurn(); return; }
     if (d.act === 'clear') { clearPlan(); return; }
     if (d.act === 'unsel') { closeRing(); return; }
+    // v52 Already built (works without a selected tile)
+    if (d.act === 'built') { built = { pick: null }; sel = null; ring = null; hideRing(); if (PP.drawer && PP.drawer.setFull) PP.drawer.setFull(false); refresh(); return; }
+    if (d.act === 'builtDone') { built = null; refresh(); return; }
+    if (d.built) { built = { pick: built && built.pick === d.built ? null : d.built }; refresh(); return; }
     if (!sel) return;
     if (d.act === 'bld') { showBld = !showBld; refresh(); return; }
+    if (d.act === 'road' && sel) { markBuilt(sel.c, sel.r, 'road'); return; }
     if (d.bld !== undefined) { setBld(sel.c, sel.r, d.bld); return; }
     if (d.res) { toggleRes(sel.c, sel.r, d.res); return; }
     if (d.rm) { removePlacement(d.rm); }
@@ -1230,6 +1274,7 @@ window.PP = window.PP || {};
   function onTap(t) {
     if (!t || !isFinite(t.c) || !isFinite(t.r)) return;
     syncCities();
+    if (built) { if (built.pick) markBuilt(t.c, t.r, built.pick); else toast('Pick what is already there first', 1400); return; }
     if (sel && ring) {
       // same tile or a tap into the ring's area (between the buttons) → close
       if (sel.c === t.c && sel.r === t.r) { closeRing(); return; }
@@ -1256,9 +1301,31 @@ window.PP = window.PP || {};
 
   function drawOver(ctx) {
     if (!PP.board || !PP.board.tileToScreen) return;
-    try { drawPlacements(ctx); } finally { placeRing(); }
+    try { drawBuilt(ctx); drawPlacements(ctx); } finally { placeRing(); }
   }
   // planned items: small icon chip on the tile (+ cost below when there is room)
+  // v52: what already stands (marked in Costs or the Market tool): a small light disc with its picture at the tile's
+  // lower edge (the plan chips sit in the middle), a road as a short line
+  function drawBuilt(ctx) {
+    var T = tiles(), sz = tsz(), rad = Math.max(7, Math.min(15, sz.h * 0.26));
+    Object.keys(T).forEach(function (k) {
+      var t = T[k]; if (!t || t.src === 'auto' || (!t.bld && !t.road)) return;
+      var cr = k.split(','), c = +cr[0], r = +cr[1], p = PP.board.tileToScreen(c, r);
+      if (t.road) {
+        ctx.save(); ctx.strokeStyle = 'rgba(120,84,44,.9)'; ctx.lineWidth = Math.max(2, rad * 0.35); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p.x - sz.w * 0.22, p.y + sz.h * 0.12); ctx.lineTo(p.x + sz.w * 0.22, p.y - sz.h * 0.12); ctx.stroke(); ctx.restore();
+      }
+      if (!t.bld) return;
+      var it = item(t.bld) || {}, x = p.x, y = p.y + sz.h * 0.28;
+      ctx.save(); ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(20,33,61,.55)'; ctx.stroke();
+      var icn = ITEM_ICON[t.bld] || t.bld;
+      if (!(hasIcon(icn) && PP.icons.draw(ctx, icn, x, y, rad * 1.5, { stroke: 'rgba(0,0,0,.35)' }))) {
+        ctx.font = Math.round(rad * 1.2) + 'px "Apple Color Emoji","Segoe UI Emoji",system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.icon || '?', x, y + 1);
+      }
+      ctx.restore();
+    });
+  }
   function drawPlacements(ctx) {
     var groups = {}, order = [], num = {};
     B().placements.forEach(function (p) {
@@ -1333,6 +1400,7 @@ window.PP = window.PP || {};
   }
 
   function hint() {
+    if (built) return built.pick ? 'Tap the tiles where it already is · Done when finished' : 'Pick what is already there';
     if (!sel || !ring) return 'Tap a tile – a ring shows what you can build there';
     return '';
   }
@@ -1349,7 +1417,7 @@ window.PP = window.PP || {};
       icon: '💰',
       get hint() { return hint(); },
       onEnter: function () { B(); syncCities(); },
-      onExit: function () { sel = null; ring = null; hideRing(); },
+      onExit: function () { sel = null; ring = null; built = null; hideRing(); },
       onTap: onTap,
       onLongPress: onLongPress,
       renderPanel: renderPanel,
