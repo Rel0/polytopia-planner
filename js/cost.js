@@ -507,7 +507,7 @@ window.PP = window.PP || {};
     // marked cities and – if the Market tool is there – also the detected ones (name plates), diagonals included
     var n = PP.find && PP.find.cityNear ? PP.find.cityNear(c, r) : null;
     if (!n && PP.market && PP.market.cityNeighbour) { var m = PP.market.cityNeighbour(c, r); if (m) n = { name: '', c: m.c, r: m.r }; }
-    if (n) toast('Cities are at least 2 tiles apart – ' + (n.name || 'a city at ' + n.c + '/' + n.r) + ' is right next to this tile', 2200);
+    if (n) toast('No city within 2 tiles of another one – ' + (n.name || 'the city at ' + n.c + '/' + n.r) + ' is too close', 2200);
     return n;
   }
   function markCity(c, r, side) {

@@ -2168,12 +2168,12 @@
     list = list.filter(d => d && Number.isInteger(d.c) && Number.isInteger(d.r) && noCity().indexOf(key(d.c, d.r)) < 0);
     // v51 (issue #2): cities are never on neighbouring tiles (diagonals too) – of two detections next to each other the
     // surer one stays, and none next to a city the user marked (S().cities)
-    const near = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r)) === 1;
+    const near = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r)) <= CITY_GAP; // same tile: handled below
     const known = S().cities.filter(ci => ci && noCity().indexOf(key(ci.c, ci.r)) < 0);
     const out = [];
     list.slice().sort((a, b) => (b.conf || 0) - (a.conf || 0)).forEach(d => {
       if (known.some(ci => near(ci, d) && !(ci.c === d.c && ci.r === d.r))) return;
-      if (out.some(o => near(o, d))) return;
+      if (out.some(o => near(o, d) && !(o.c === d.c && o.r === d.r))) return;
       out.push(d);
     });
     return out;
@@ -2183,7 +2183,7 @@
   function knownOwn() {
     const out = [], seen = new Set(M().cities.map(s => key(s.c, s.r)));
     // v51: never two neighbouring cities (an old saved state or two detections) – the first one stays
-    const add = (c, r) => { const k = key(c, r); if (seen.has(k) || out.concat(M().cities).some(o => Math.max(Math.abs(o.c - c), Math.abs(o.r - r)) === 1)) return; seen.add(k); out.push({ c, r }); };
+    const add = (c, r) => { const k = key(c, r); if (seen.has(k) || out.concat(M().cities).some(o => { const g = Math.max(Math.abs(o.c - c), Math.abs(o.r - r)); return g > 0 && g <= CITY_GAP; })) return; seen.add(k); out.push({ c, r }); };
     S().cities.forEach(ci => { if (ci && ci.side === 'me' && noCity().indexOf(key(ci.c, ci.r)) < 0) add(ci.c, ci.r); });
     detectedList().forEach(d => { if (!cityEntry(d.c, d.r) && sideOf(detColor(d)) === 'me') add(d.c, d.r); });
     return out;
@@ -2253,27 +2253,29 @@
     }
     if (!isCityAt(c, r)) {
       const n = cityNeighbour(c, r);
-      if (n && n.det && !cityNeighbour(c, r, n)) { if (noCity().indexOf(key(n.c, n.r)) < 0) noCity().push(key(n.c, n.r)); toast('City moved here – the detection was one tile off', 2200); }
+      if (n && n.det && n.d === 1 && !cityNeighbour(c, r, n)) { if (noCity().indexOf(key(n.c, n.r)) < 0) noCity().push(key(n.c, n.r)); toast('City moved here – the detection was one tile off', 2200); }
       else if (n) { cityNearHere(c, r); return; }
     }
     const was = isCityAt(c, r), n = selectCity(c, r, 1);
     if (n) toast(cityLabel(c, r) + (was ? '' : ' (marked as city)') + ': 3×3 territory · tap again for 5×5');
   }
   // v51 (issue #2): cities are at least 2 tiles apart – no new city next to a known or detected one (says which)
+  // v51 (issue #2): no city within CITY_GAP tiles of another one (Chebyshev: the 24 tiles around, diagonals included)
+  const CITY_GAP = 2;
   function cityNeighbour(c, r, except) {
     const ex = except ? key(except.c, except.r) : null, det = detectedList();
-    for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -CITY_GAP; dc <= CITY_GAP; dc++) for (let dr = -CITY_GAP; dr <= CITY_GAP; dr++) {
       if (!dc && !dr) continue;
       const x = c + dc, y = r + dr, k = key(x, y);
       if (k === ex) continue;
       if (cityEntry(x, y) || isCityAt(x, y) || selAt(x, y) || enemyAt(x, y)) return { c: x, r: y, det: false };
-      if (det.some(d => d.c === x && d.r === y)) return { c: x, r: y, det: true };
+      if (det.some(d => d.c === x && d.r === y)) return { c: x, r: y, det: true, d: Math.max(Math.abs(dc), Math.abs(dr)) };
     }
     return null;
   }
   function cityNearHere(c, r, except) {
     const n = cityNeighbour(c, r, except); if (!n) return false;
-    toast('Cities are at least 2 tiles apart – ' + cityLabel(n.c, n.r) + ' is right next to this tile', 2200);
+    toast('No city within 2 tiles of another one – ' + cityLabel(n.c, n.r) + ' is too close', 2200);
     return true;
   }
   // v51: an enemy mark taken off → the city is no longer shown as an enemy's (unless its name plate says so)

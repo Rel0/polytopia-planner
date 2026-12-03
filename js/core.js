@@ -327,8 +327,8 @@ window.PP = window.PP || {};
   PP.find = {
     unitAt: (c, r) => S().units.find(u => u.c === c && u.r === r) || null,
     cityAt: (c, r) => S().cities.find(x => x.c === c && x.r === r) || null,
-    // v51 (issue #2): cities are never next to each other in the game – a known city on one of the 8 tiles around (c, r)
-    cityNear: (c, r) => S().cities.find(x => x && !(x.c === c && x.r === r) && Math.max(Math.abs(x.c - c), Math.abs(x.r - r)) <= 1) || null,
+    // v51 (issue #2): no city within 2 tiles of another one – a known city on one of the 24 tiles around (c, r)
+    cityNear: (c, r) => S().cities.find(x => x && !(x.c === c && x.r === r) && Math.max(Math.abs(x.c - c), Math.abs(x.r - r)) <= 2) || null,
     unit: id => S().units.find(u => u.id === id) || null,
     city: id => S().cities.find(x => x.id === id) || null,
   };
