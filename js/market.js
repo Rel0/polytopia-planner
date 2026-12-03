@@ -981,7 +981,7 @@
     if (m.region !== false) {
       const reg = normRegion(m.region);
       m.cities = []; m.edits = {}; m.done = {}; m.touched = false;
-      m.enemies = []; m.enemyT = []; m.unitT = []; // v51: these belong to the old screenshot too (an old enemy city showed up at a random place)
+      m.enemies = []; m.enemyT = []; m.unitT = []; delete m.growUndo; // v51: these belong to the old screenshot too (an old enemy city showed up at a random place)
       if (reg) {
         st.cities.forEach(ci => { if (ci && inRegion(reg, ci.c, ci.r) && noCity().indexOf(key(ci.c, ci.r)) < 0) m.cities.push({ c: ci.c, r: ci.r, rad: 2 }); });
         m.touched = true;
@@ -1723,7 +1723,12 @@
     return h + '</div>';
   }
   const cfgKeyOf = set => [...set].sort().join('|');
+  // v51 (issue #2): "Plan with 5×5 for …" can be undone with one tap – the cities' 3×3 / 5×5 and order as before
   function growthHtml(res) {
+    const u = M().growUndo, h = growthHtml0(res);
+    return u ? `<button class="mk-btn" data-a="growthUndo" style="width:100%;margin:12px 0 4px">↶ Undo “Plan with 5×5” – back to the cities as before</button>` + h : h;
+  }
+  function growthHtml0(res) {
     if (!res || res.pending || res.tooBig || res.altPending || !res.best) return '';
     const A = area(), small = A.cities.filter(ci => ci.rad === 1), grown = A.cities.filter(ci => ci.rad === 2);
     const box = inner => '<div class="mk-grow"><div class="gw-t">🌱 Border Growth – which cities should take it?</div>' + inner + '</div>';
@@ -2207,6 +2212,7 @@
   // tap in step ①: city → select (3×3) → 5×5 → off; other tiles → snap to a city next to it or mark a new city
   function tapCity(c, r) {
     const s = selAt(c, r), m = M(), en = enemyAt(c, r);
+    delete m.growUndo;
     if (s && isCityAt(c, r)) {
       const nm1 = cityLabel(c, r);
       if (s.rad === 1) { s.rad = 2; delete s.grow; m.touched = true; ui.alt = 0; toast(nm1 + ': 5×5 territory · tap again: enemy city'); }
@@ -2232,8 +2238,18 @@
       if (adj.length === 1) { moveCity(adj[0], c, r); return; }
       if (inArea(c, r)) { toast('Tap the city itself – or ✏️ Edit borders for single tiles'); return; }
     }
+    if (!isCityAt(c, r) && cityNearHere(c, r)) return;
     const was = isCityAt(c, r), n = selectCity(c, r, 1);
     if (n) toast(cityLabel(c, r) + (was ? '' : ' (marked as city)') + ': 3×3 territory · tap again for 5×5');
+  }
+  // v51 (issue #2): cities are at least 2 tiles apart – no new city next to a known or detected one (says which)
+  function cityNearHere(c, r) {
+    for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+      if (!dc && !dr) continue;
+      const x = c + dc, y = r + dr, ce = cityEntry(x, y);
+      if (ce || isCityAt(x, y)) { toast('Cities are at least 2 tiles apart – ' + cityLabel(x, y) + ' is right next to this tile', 2200); return true; }
+    }
+    return false;
   }
   // v51: an enemy mark taken off → the city is no longer shown as an enemy's (unless its name plate says so)
   function unEnemy(c, r) {
@@ -2329,6 +2345,7 @@
     if (id === 'unit') { const m = M(); m.unitT = m.unitT.filter(q => q !== k); if (on) m.unitT.push(k); return; }
     if (id === 'city') {
       // a city inside the area is one of the planned cities (own territory 3×3)
+      if (on && cityNearHere(c, r)) return;
       if (on) { upsertCity(c, r, 'user', { side: 'me' }); storeTile(c, r, { terrain: 'field', res: [], bld: null }); selectCity(c, r); }
       else { unselectCity(c, r); removeCity(c, r); delete S().tiles[k]; }
       return;
@@ -3241,7 +3258,7 @@
     if (a === 'growthAgain') { stopGrowth(); ui.growMenu = true; PP.app.refresh(); return; }
     if (a === 'growth') { ui.growMenu = false; }
     if (a === 'growth') { const r = planResult(); if (r && r.best) { startGrowth(r); PP.app.refresh(); } return; }
-    if (a === 'growthAll') { M().cities.forEach(sc => { sc.rad = 1; delete sc.grow; }); stopGrowth(); growthAuto = true; ui.growMenu = false; M().touched = true; ui.alt = 0; PP.app.commit(); return; }
+    if (a === 'growthAll') { delete M().growUndo; M().cities.forEach(sc => { sc.rad = 1; delete sc.grow; }); stopGrowth(); growthAuto = true; ui.growMenu = false; M().touched = true; ui.alt = 0; PP.app.commit(); return; }
     if (a === 'growthApplyTry') {
       const g = growthNow(); if (!g || !g.custom) return;
       // v49: your own choice – in the order of the check where it had one (the first one gets the tiles between), else together
@@ -3256,8 +3273,15 @@
       const ord = g.order && g.order.length ? g.order.map(o => o.key) : (g.cities || []).filter(c => c.take).map(c => c.key);
       // v49: order doesn't matter → all grow "at the same time" (1) – no numbers shown in ①
       const free = g.order && g.order.length && g.order[0].free;
+      M().growUndo = M().cities.map(sc => ({ k: key(sc.c, sc.r), rad: sc.rad, grow: sc.grow == null ? null : sc.grow }));
       M().cities.forEach(sc => { const i = ord.indexOf(key(sc.c, sc.r)); if (i >= 0) { sc.rad = 2; sc.grow = free ? 1 : i + 1; } });
       M().touched = true; ui.alt = 0; PP.app.commit(); toast(plural(ord.length, 'city', 'cities') + ' now planned with 5×5'); return;
+    }
+    if (a === 'growthUndo') {
+      const u = M().growUndo; if (!u) return;
+      const by = new Map(u.map(x => [x.k, x]));
+      M().cities.forEach(sc => { const x = by.get(key(sc.c, sc.r)); if (!x) return; sc.rad = x.rad; if (x.grow == null) delete sc.grow; else sc.grow = x.grow; });
+      delete M().growUndo; M().touched = true; ui.alt = 0; PP.app.commit(); toast('Back to the cities as before'); return;
     }
     if (a === 'proveMore') { const r = planResult(); if (r && r.best) { startProof(r, cacheSig, COST_MORE_SECS); PP.app.refresh(); } return; }
     if (a === 'clearTiles') {

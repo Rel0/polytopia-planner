@@ -135,6 +135,7 @@ window.PP = window.PP || {};
     // plan list
     '.cs-pr{display:flex;align-items:center;gap:7px;background:var(--panel2,#252e52);border-radius:10px;padding:3px 3px 3px 9px;margin:4px 0;width:100%;text-align:left;border:0}',
     '.cs-pr .ic{flex:none;font-size:17px;display:flex}',
+    '.cs-pr .cs-no{flex:none;min-width:20px;height:20px;border-radius:10px;background:#ffd166;color:#14213d;font:700 12px/20px system-ui,sans-serif;text-align:center}',
     '.cs-pr .nm{flex:1;min-width:0;line-height:1.2;font-size:12.5px}',
     '.cs-pr .nm small{display:block;color:var(--muted,#9aa5c8);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.cs-pr .nm small.bad{color:var(--enemy,#ef476f)}',
@@ -499,6 +500,13 @@ window.PP = window.PP || {};
     storeTile(c, r, { terrain: bt.terrain, bld: bt.bld === id ? null : id || null, src: 'user' });
     showBld = false;
     commit();
+  }
+  // v51 (issue #2): no new city right next to another one
+  function nearCity(c, r) {
+    if (cityAt(c, r)) return null;
+    var n = PP.find && PP.find.cityNear ? PP.find.cityNear(c, r) : null;
+    if (n) toast('Cities are at least 2 tiles apart – ' + (n.name || 'a city') + ' is right next to this tile', 2200);
+    return n;
   }
   function markCity(c, r, side) {
     var b = B(), k = tkey(c, r), ci = cityAt(c, r);
@@ -868,6 +876,7 @@ window.PP = window.PP || {};
       refresh(); return;
     }
     if (pr[0] === 'city') {
+      if (nearCity(c, r)) return;
       var drop = markCity(c, r, pr[1]);
       ring.sub = null; ring.page = 0;
       if (drop) toast(drop + ' tile plan' + (drop > 1 ? 's' : '') + ' removed (city)', 1600);
@@ -1058,11 +1067,12 @@ window.PP = window.PP || {};
     (e.warnings || []).forEach(function (w) { html += '<p class="cs-warn' + (/^Short by/.test(w) ? ' bad' : '') + '">⚠️ ' + esc(w) + '</p>'; });
     if (order.length) {
       html += '<div class="cs-h"><span>Tiles</span></div>';
-      order.forEach(function (k) {
+      order.forEach(function (k, no) {
         var g = groups[k], fl = tileFlow(g.c, g.r), cost = 0, bad = 0;
         var names = fl.steps.map(function (st) { if (!st.it) return ''; cost += st.it.cost; if (!st.ok) bad++; return st.it.icon + ' ' + st.it.name; }).filter(Boolean);
         var T0 = TER(fl.base.terrain), T1 = TER(fl.terrain);
-        html += '<div class="cs-pr"><span class="ic">' + (T0 ? tileIcon(fl.base.terrain, fl.base.res) : '') + '</span><span class="nm">' + esc(names.join(' · ')) +
+        // v51 (issue #2): the same number as on the map
+        html += '<div class="cs-pr"><span class="cs-no">' + (no + 1) + '</span><span class="ic">' + (T0 ? tileIcon(fl.base.terrain, fl.base.res) : '') + '</span><span class="nm">' + esc(names.join(' · ')) +
           '<small' + (bad ? ' class="bad"' : '') + '>' + (T0 ? esc(tileName(fl.base.terrain, fl.base.res)) : '') + (fl.terrain !== fl.base.terrain && T1 ? ' → ' + esc(tileName(fl.terrain, fl.res)) : '') +
           (bad ? ' · ⚠️ ' + bad + '× doesn\'t fit' : '') + '</small></span><span class="pr">' + star(cost) + '</span>' +
           '<button class="go" data-tile="' + k + '" aria-label="Show tile">›</button>' +
@@ -1165,6 +1175,7 @@ window.PP = window.PP || {};
       if (!sel) return;
       var cc = cityAt(sel.c, sel.r);
       if (!cc) return;
+      if (d.cside && nearCity(sel.c, sel.r)) return;
       if (d.cside) { markCity(sel.c, sel.r, d.cside); if (ring) ring.sub = d.cside === 'me' ? null : 'home'; }
       else if (d.act === 'capital') {
         touchCity(cc); cc.capital = !cc.capital;
@@ -1247,10 +1258,10 @@ window.PP = window.PP || {};
   }
   // planned items: small icon chip on the tile (+ cost below when there is room)
   function drawPlacements(ctx) {
-    var groups = {}, order = [];
+    var groups = {}, order = [], num = {};
     B().placements.forEach(function (p) {
       var k = tkey(p.c, p.r);
-      if (!groups[k]) { groups[k] = []; order.push(k); }
+      if (!groups[k]) { groups[k] = []; order.push(k); num[k] = order.length; }
       groups[k].push(p);
     });
     // units planned in a city: chip on the city tile too
@@ -1296,6 +1307,15 @@ window.PP = window.PP || {};
         var icn = it.unit ? it.id : ITEM_ICON[it.id];
         if (!(hasIcon(icn) && PP.icons.draw(ctx, icn, ix, iy, fs * 1.05, { stroke: 'rgba(0,0,0,.45)' }))) ctx.fillText(it.icon, ix, iy + fs * 0.06);
       });
+      // v51 (issue #2): the tile's number in Costs → Plan → Tiles
+      if (num[k]) {
+        var nr = Math.max(8, h * 0.42), nx = x - nr * 0.55, ny = y + h / 2;
+        ctx.beginPath(); ctx.arc(nx, ny, nr, 0, Math.PI * 2); ctx.fillStyle = '#ffd166'; ctx.fill();
+        ctx.lineWidth = Math.max(1, nr * 0.14); ctx.strokeStyle = 'rgba(14,18,36,.85)'; ctx.stroke();
+        ctx.fillStyle = '#14213d'; ctx.font = 'bold ' + Math.round(nr * 1.15) + 'px system-ui,-apple-system,sans-serif';
+        ctx.fillText(String(num[k]), nx, ny + nr * 0.06);
+        ctx.font = Math.round(fs) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui';
+      }
       if (showCost) {
         var label = star(cost), cs = Math.max(8, Math.round(fs * 0.62));
         ctx.font = 'bold ' + cs + 'px system-ui,-apple-system,sans-serif';
