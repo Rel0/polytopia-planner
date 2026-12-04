@@ -368,3 +368,9 @@ header .gname{flex:0 1 auto;min-width:0;max-width:38vw;height:30px;padding:0 11p
 header .gname:hover{background:rgba(255,255,255,.24)}
 @media (max-width:560px){body.has-gname header h1 .h1t{display:none}body.has-gname header h1{flex:none}}
 #mapAct .ma-nx{font-size:24px;font-weight:700;line-height:1}
+/* v52: "Show only" as a dropdown, the options folded under a heading button */
+.mk .mk-only{display:flex;align-items:center;gap:8px;margin:8px 0}
+.mk .mk-only select{flex:1;min-width:0;height:36px;padding:0 10px;font:inherit;font-weight:600;border-radius:8px;border:1px solid rgba(127,140,170,.45);background:rgba(255,255,255,.85);color:#0a1931}
+.mk .mk-foldh{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:14px 0 6px;padding:10px 12px;border:1px solid rgba(127,140,170,.35);border-radius:10px;background:rgba(255,255,255,.55);color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.mk .mk-foldh small{display:block;font-weight:400;font-size:12px;opacity:.7;margin-top:2px}
+.mk .mk-foldh i{font-style:normal;font-size:14px;flex:none}

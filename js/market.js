@@ -2503,7 +2503,7 @@
         return selCities().length ? 'Tap a city: 3×3 → 5×5 → enemy → off · wrong tile? tap the right one' : 'Tap your own cities (the city tile) to plan their Markets';
       }
       if (ui.step === 2 && ui.chk) return '✓ if the framed tile is right · ⋯ all brushes';
-      if (ui.step === 2) return ui.brush ? 'Tap or drag: ' + nm(ui.brush) + ' (tap again = remove)' : 'Pick a brush, then tap tiles';
+      if (ui.step === 2) return ui.brush ? 'Tap tiles: ' + nm(ui.brush) + ' (tap again = remove)' : 'Pick a brush, then tap tiles';
       if (ui.only === 'forest') return '🪓 Only the forests to cut down (🔥 = burn), in the order of the plan';
       if (ui.only === 'destroy') return '💥 Only the buildings to destroy, in the order of the plan';
       if (ui.only === 'plant') return '🌲 Only the forests to grow, in the order of the plan';
@@ -2529,7 +2529,8 @@
         if (!ci) return false;
         return A.ownerOf(t.c, t.r) === ci.k || Math.max(Math.abs(t.c - ci.c), Math.abs(t.r - ci.r)) <= ci.rad || NB.some(([dc, dr]) => A.ownerOf(t.c + dc, t.r + dr) === ci.k);
       }
-      return ui.step === 2 && !!ui.brush && inPaint(t.c, t.r);
+      // v52 (user, B8): no painting by dragging any more – a brush sets one tile per tap, dragging always moves the map
+      return false;
     },
     onDrag(phase, t) {
       if (ui.step === 1 || !selCities().length) {
@@ -2779,11 +2780,13 @@
     if (res && res.tooBig) return '<b>Too many possibilities</b> <small>– see below</small>';
     if (!p) return '<b>No income possible</b> <small>– check the tiles and the options below</small>';
     // v49: what the Markets could earn at most (8 each) – shows how close the plan gets
-    const mk = plural(p.marketCount, 'market', 'markets') + (p.marketCount ? ` <small>(max ${p.marketCount * CAP})</small>` : '');
+    // v52 (user): with the share of the maximum and how much is built (the "Building" block is gone)
+    const mk = plural(p.marketCount, 'market', 'markets') + (p.marketCount ? ` · <b>${p.income}/${p.marketCount * CAP} ★ = ${Math.round(100 * p.income / (p.marketCount * CAP))} %</b>` : '');
+    const nDone = p.steps.filter(isDone).length, built = nDone ? ` · <b>${nDone}/${p.steps.length} built</b>` : '';
     // Daylight: the result as one big number, the details as a quiet line below
     const hero = `<span class="kh"><b>${p.income}</b><i>★</i><em>per turn</em><small class="kt">${TAG[p.tag]}</small></span>`;
     if (!p.actions) return hero + `<span class="km">${mk} · all built already</span>`;
-    return hero + `<span class="km">cost <b>${p.cost} ★</b> · ${plural(p.actions, 'step', 'steps')} · ${mk}</span>`;
+    return hero + `<span class="km">cost <b>${p.cost} ★</b> · ${plural(p.actions, 'step', 'steps')}${built} · ${mk}${p.payback ? ' · pays off in ' + plural(p.payback, 'turn', 'turns') : ''}</span>`;
   }
 
   function renderPanel(el) {
@@ -2818,16 +2821,15 @@
       const act = ui.brush ? palTabOf(ui.brush) : null;
       h += `<div data-peek="tiles:${tab}">${stepsHtml()}<div class="mk-ptabs" role="tablist">` + PAL_TABS.map(t => `<button data-paltab="${t[0]}" role="tab" aria-selected="${t[0] === tab}" class="${t[0] === tab ? 'on' : ''}">${t[1]} ${t[2]}${act === t[0] && t[0] !== tab ? '<i></i>' : ''}</button>`).join('') + '</div>' +
         `<div class="mk-pal">` + row.map(bt).join('') + '<i></i>'.repeat(Math.max(0, 7 - row.length)) + '</div>' +
+        // v52 (user): the "… too?" switch sits right above "Show the plan"
+        `<button class="mk-opt wide ${M().noSpread ? '' : 'on'}" data-a="spread" style="margin:8px 0 0"><span class="bx">${M().noSpread ? '' : '✓'}</span><span>🪄 Offer similar-looking tiles<small>after you change a tile: “… too?”</small></span></button>` +
         '<button class="mk-btn pri mk-plan" data-step="3">Show the plan</button></div>' +
         // v37: the explanation is below the collapsed panel (Less shows only up to "Show the plan")
         chkPanelHtml();
-      h += citiesHtml();
-      h += countsHtml();
+      h += countsHtml(); // v52 (user): the city name fields are gone from ② (names are set in ①)
       // v49: the detection always runs (unmarked tiles take it) – no button that froze its guesses as your own marks
       // (that dropped the detected resources, hid the ? warnings and sent guesses as checked labels to the training)
-      h += `<div class="mk-note" style="margin:6px 0">🪄 Tiles you haven't marked are filled in from your screenshot automatically (lighter, dashed edge). Tap a brush and fix the wrong ones – <b style="color:#ffb703">?</b> means the detection is unsure.</div>`;
-      // v52 (tester): the "… too?" offer of look-alike tiles can be switched off
-      h += `<button class="mk-opt wide ${M().noSpread ? '' : 'on'}" data-a="spread" style="margin:0 0 8px"><span class="bx">${M().noSpread ? '' : '✓'}</span><span>🪄 Offer similar-looking tiles<small>after you change a tile: “… too?”</small></span></button>`;
+      // v52 (user): no explanation text here any more
       h += '<button class="mk-btn sm" data-a="clearTiles">Clear marks in territories</button>';
     } else {
       const res = planResult(), p = curPlan(res), vp = viewedPlan();
@@ -2842,21 +2844,29 @@
       if (pu) h += `<div class="mk-warn-u">The plan builds on <b>${plural(pu, 'tile', 'tiles')}</b> the detection is unsure about (<b>?</b> on the map) – <button class="lnk" data-step="2">check them in ②</button></div>`;
       // v49: "show only …" (forests to cut down, buildings to destroy, forests to grow, Border Growth) – also on the map bar
       const av = onlyAvail(p), of = onlyOn(p);
-      if (av.length) h += '<div class="mk-only"><span>Show only:</span>' + av.map(f => `<button class="${of === f ? 'on' : ''}" data-only="${f}" aria-pressed="${of === f}">${ONLY[f].on}</button>`).join('') + '</div>';
+      // v52 (user): a dropdown – the buttons wrapped untidily
+      if (av.length) h += '<label class="mk-only"><span>Show only:</span><select data-onlysel>' + `<option value="">Whole plan</option>` + av.map(f => `<option value="${f}" ${of === f ? 'selected' : ''}>${ONLY[f].on}</option>`).join('') + '</select></label>';
       if (p && !vp) h += altsHtml(res);
       if (p && !vp && !(res && (res.pending || res.altPending))) { const tw = savedTwin(curPlanRaw(res));
         h += tw ? `<div class="mk-note" style="margin:6px 0 0">📌 This plan is saved as <b>${esc(tw.name)}</b></div>` : `<button class="mk-btn sm" data-a="savePlan" style="margin:6px 0 0">Save this plan to compare</button>`; }
       h += plansHtml(vp ? (curPlanRaw(res)) : p);
       h += (ui.sel && p ? selLine(p, ui.sel.c, ui.sel.r) : '') + '</div>';
-      h += '<h3>Allowed actions</h3><div class="mk-opts">' + OPT_KEYS.map(k => {
+      // v52 (user): the options are folded away (tap the heading)
+      const fold = (id, title, sub) => { const on = !!(S().ui && S().ui.fold && S().ui.fold[id]); return { on, h: `<button class="mk-foldh ${on ? 'on' : ''}" data-fold="${id}" aria-expanded="${on}"><span>${title}${sub ? `<small>${sub}</small>` : ''}</span><i>${on ? '▴' : '▾'}</i></button>` }; };
+      const offN = OPT_KEYS.filter(k => !m.opts[k]).length, wsOn = WS_KEYS.filter(k => m.opts[k]).map(k => nm(k));
+      const fa = fold('acts', 'Allowed actions', offN ? offN + ' switched off' : 'all allowed');
+      h += fa.h;
+      if (fa.on) h += '<div class="mk-opts">' + OPT_KEYS.map(k => {
         const [ic, lab, sub] = OPT_LABEL[k];
         return `<button class="mk-opt ${m.opts[k] ? 'on' : ''} ${k === 'produce' ? 'wide' : ''}" data-opt="${k}"><span class="bx">${m.opts[k] ? '✓' : ''}</span><span>${lab}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
       }).join('') + '</div>';
-      h += '<h3>Workshops you can build</h3><div class="mk-opts">' + WS_KEYS.map(k => {
+      const fw = fold('ws', 'Workshops you can build', wsOn.length === WS_KEYS.length ? 'all' : wsOn.length ? wsOn.join(', ') : 'none');
+      h += fw.h;
+      if (fw.on) h += '<div class="mk-opts">' + WS_KEYS.map(k => {
         const it = ITEM(k) || {}, tech = it.tech && PP.TECH && PP.TECH[it.tech] ? PP.TECH[it.tech].name : TECH_OF_WS[k];
         return `<button class="mk-opt ${m.opts[k] ? 'on' : ''}" data-opt="${k}" title="Uncheck if you don't have ${esc(tech)} – existing ${esc(nm(k))}s still count"><span class="bx">${m.opts[k] ? '✓' : ''}</span><span>${iconHtml(k, 16)} ${esc(nm(k))}<small>${esc(tech)}</small></span></button>`;
       }).join('') + '</div>';
-      if (!WS_KEYS.some(k => m.opts[k])) h += '<p class="mk-note" style="margin-top:2px">No new workshops</p>';
+      if (fw.on && !WS_KEYS.some(k => m.opts[k])) h += '<p class="mk-note" style="margin-top:2px">No new workshops</p>';
       if (p) h += growthHtml(res);
       if (p) h += techHtml(res);
       const au = autoStats();
@@ -2903,6 +2913,8 @@
     }).join('') + '</div>';
   }
   function onChange(ev) {
+    const os = ev.target.closest('select[data-onlysel]');
+    if (os) { ui.only = os.value || null; ui.sel = null; PP.app.refresh(); requestAnimationFrame(fitPlan); return; }
     const inp = ev.target.closest('input[data-city]'); if (!inp) return;
     const [c, r] = inp.dataset.city.split(',').map(Number);
     const ci = upsertCity(c, r, 'user');
@@ -3215,37 +3227,15 @@
     if (t.tile && !all) ui.sel = null; // back to "Next step"
     PP.app.commit();
   }
+  // v52 (user): the per-city Market list and the "Building" block are gone – the % and the progress are in the key card,
+  // "Cost plan" is there too; only "needs tech" and clearing the ✓ marks stay here
   function planHtml(p, res) {
-    const multi = p.groups.length > 1;
-    let h = '<h3>Markets</h3>';
-    for (const g of p.groups) {
-      const col = pCol(p, g.k);
-      if (multi || !g.city.implicit) h += `<div class="mk-city" style="--cc:${col}"><span class="dot"></span><span class="nmx">${esc(cityName(g.city, pk(p, g.k)))} <small style="color:var(--muted,#9aa5c8);font-weight:400">${g.city.implicit ? '' : g.city.c + '/' + g.city.r}</small></span><span class="inc">${g.income} ★/turn</span></div>`;
-      h += '<ol class="mk-list">';
-      const list = g.markets.concat(g.workshops);
-      if (!list.length) h += '<li class="none">No Market here – nothing with a level fits into this city’s territory.</li>';
-      h += list.map(b => `<li data-go="${b.c},${b.r}" class="${ui.sel && ui.sel.c === b.c && ui.sel.r === b.r ? 'sel' : ''}"><span class="ic">${iconHtml(b.item, 19)}</span><span class="tx">${bldText(b, p)} <small>· ${b.c}/${b.r}${b.isNew ? ' · new' : ''}</small></span></li>`).join('');
-      if (g.steps.length) h += `<li class="none">${plural(g.steps.length, 'step', 'steps')} in this territory · ${g.cost} ★</li>`;
-      h += '</ol>';
-    }
-    if (p.steps.length) {
-      const nDone = p.steps.filter(isDone).length, left = p.steps.filter(s => !isDone(s)).reduce((a, s) => a + s.cost, 0);
-      // v32: no step list any more – progress here, ticking happens in the bar on the map
-      h += '<h3>Building</h3>';
-      h += nDone === p.steps.length
-        ? '<div class="mk-prog all">🎉 All steps built – the Markets earn ' + p.income + ' ★/turn.</div>'
-        : `<div class="mk-prog"><div class="bar"><i style="width:${Math.round(100 * nDone / p.steps.length)}%"></i></div><span>${nDone ? `<b>${nDone}</b> of ${p.steps.length} built · ${left} ★ to go` : `0 of ${p.steps.length} built`}</span></div>`;
-      if (nDone) h += '<button class="mk-btn" data-a="clearDone" style="margin:0 0 6px">Clear all ✓ marks</button>';
-    }
-    h += `<ol class="mk-list"><li class="tot"><span class="tx">Total: ${p.marketCount ? `${p.income}/${p.marketCount * CAP} ★/turn – <b>${Math.round(100 * p.income / (p.marketCount * CAP))} %</b>` : p.income + ' ★/turn'} · ${plural(p.actions, 'step', 'steps')}${p.payback ? ' · pays off in ' + plural(p.payback, 'turn', 'turns') : ''}${p.firstInc != null && p.firstInc < p.cost ? ' · first ★/turn after ' + p.firstInc + ' ★' : ''}</span><span class="co">${p.cost} ★</span></li></ol>`;
+    let h = '';
     const owned = (S().build && Array.isArray(S().build.owned)) ? S().build.owned : [];
     const techs = [];
     p.steps.forEach(s => { const t = (ITEM(s.item) || {}).tech; if (t && owned.indexOf(t) < 0 && techs.indexOf(t) < 0) techs.push(t); });
     if (techs.length) h += '<p class="mk-note">Needs tech: ' + techs.map(t => '<b>' + esc((PP.TECH && PP.TECH[t] ? PP.TECH[t].name : t)) + '</b>').join(', ') + '</p>';
-    if (p.actions) {
-      const added = planAdded(p);
-      h += `<button class="mk-btn ${added ? 'ok' : 'pri'}" data-a="${added ? 'fromPlan' : 'toPlan'}">${added ? '✓ In the cost plan – tap to remove' : '➕ Add all ' + p.actions + ' steps to the cost plan'}</button>`;
-    } else h += '<p class="mk-note">Everything is already built – the Markets earn this now.</p>';
+    if (p.steps.some(isDone)) h += '<button class="mk-btn sm" data-a="clearDone" style="margin:6px 0 0">Clear all ✓ marks</button>';
     return h;
   }
   const sameStep = (q, s) => q.c === s.c && q.r === s.r && q.item === s.item && q.src === 'market';
@@ -3346,6 +3336,7 @@
     if (a === 'tech') { ui.techMenu = false; startTech(); PP.app.refresh(); return; }
     if (a === 'barShow') { S().ui.barMin = false; PP.app.commit(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
+    if (d.fold) { const u = S().ui || (S().ui = {}); u.fold = Object.assign({}, u.fold, { [d.fold]: !(u.fold && u.fold[d.fold]) }); PP.app.commit(); return; }
     if (a === 'spread') { M().noSpread = !M().noSpread; if (M().noSpread) ui.sim = null; PP.app.commit(); return; }
     if (a === 'chkStart') { ui.chkSkip = new Set(); chkGo(); return; }
     if (a === 'growthMenu') { ui.growMenu = !ui.growMenu; PP.app.refresh(); return; }
