@@ -827,12 +827,17 @@ window.PP = window.PP || {};
 
   // ---------------------------------------------------------------- refresh / commit
   let domReady = false, panelScrollReset = false;
+  const hintSeen = { t: null, gone: false, tm: 0 };
   function updateHint() {
     const el = $('#hint'); if (!el) return;
     let h = curMode().hint;
     if (typeof h === 'function') { try { h = h(); } catch (e) { h = ''; } }
     if (el.textContent !== (h || '')) el.textContent = h || '';
-    el.hidden = !h || !S().board;
+    // v52 (tester): an info hint (mode.hintFade) goes away after ~5 s or the first tap on the map; a new text shows again
+    let fade = curMode().hintFade; if (typeof fade === 'function') { try { fade = fade(); } catch (e) { fade = false; } }
+    if (!fade || !h) { hintSeen.t = null; clearTimeout(hintSeen.tm); }
+    else if (hintSeen.t !== h) { hintSeen.t = h; hintSeen.gone = false; clearTimeout(hintSeen.tm); hintSeen.tm = setTimeout(() => { hintSeen.gone = true; updateHint(); }, 5000); }
+    el.hidden = !h || !S().board || (!!fade && hintSeen.gone);
     // v30: a mode may show an action bar on the map (always at the same spot, usable with the panel collapsed)
     const ma = $('#mapAct');
     if (ma) {
@@ -973,6 +978,9 @@ window.PP = window.PP || {};
   }
   // header budget chip (★ stars · +income) – tap opens the cost tool
   function updateHeader() {
+    // v52 (tester): the name of the game in the header (tap = Games)
+    const gb = $('#gameBtn');
+    if (gb) { const n = S().board ? curGameName() || 'Game 1' : ''; if (gb.textContent !== n) gb.textContent = n; gb.hidden = !n; document.body.classList.toggle('has-gname', !!n); }
     const b = $('#budget'); if (!b) return;
     const bd = S().build || {}, show = !!S().board && Number.isFinite(+bd.stars);
     b.hidden = !show;
@@ -1801,15 +1809,18 @@ window.PP = window.PP || {};
   function newScreenshot(file, force) {
     if (!file || (!force && !(file.type || '').startsWith('image/'))) { if (file) toast('Please choose an image file'); return Promise.resolve(null); }
     if (S().board === 'image' && img && hasMarks()) {
+      // v52 (tester): a new game asks whether the saved plans of the old one stay
+      const nPlans = S().market && Array.isArray(S().market.plans) ? S().market.plans.length : 0;
       return new Promise(resolve => {
         PP.ui.openSheet(`<div class="sheethead"><b>New screenshot</b><button class="x" data-m="x" aria-label="Close">✕</button></div>
           <div class="menu"><button data-m="upd">🔄 Update this game <span>keep my marks</span></button>
-          <button data-m="new">🆕 New game <span>start over</span></button></div>
+          ${nPlans ? `<button data-m="new">🆕 New game, delete the saved plans <span>start over (${nPlans} saved plan${nPlans > 1 ? 's' : ''})</span></button>
+          <button data-m="newkeep">🆕 New game, keep the saved plans <span>to look at them again</span></button>` : '<button data-m="new">🆕 New game <span>start over</span></button>'}</div>
 `,
         (ev, b) => {
           if (!b) return;
           const m = b.dataset.m; PP.ui.closeSheet();
-          if (m === 'upd') { startAlign(file); resolve(null); } else if (m === 'new') { clearBoardItems(); resolve(loadImageBlob(file, true)); }
+          if (m === 'upd') { startAlign(file); resolve(null); } else if (m === 'new' || m === 'newkeep') { clearBoardItems(); if (m === 'new' && S().market) S().market.plans = []; resolve(loadImageBlob(file, true)); }
           else resolve(null);
         });
       });
@@ -1896,6 +1907,7 @@ window.PP = window.PP || {};
   function bindDom() {
     cv = $('#cv'); ctx = cv.getContext('2d'); stage = $('#stage');
     cv.addEventListener('pointerdown', onDown);
+    cv.addEventListener('pointerdown', () => { if (hintSeen.t && !hintSeen.gone) { hintSeen.gone = true; const el = $('#hint'); if (el) el.hidden = true; } });
     const ma = $('#mapAct');
     if (ma) ma.addEventListener('click', e => { const m = curMode(); if (m && m.mapActClick) try { m.mapActClick(e); } catch (er) { reportError(er, 'mapAct'); } });
     cv.addEventListener('pointermove', onMove);
@@ -1923,6 +1935,7 @@ window.PP = window.PP || {};
     $('#undoBtn').onclick = () => { if (undo()) toast('Undone'); else toast('Nothing to undo'); };
     clearUndo();
     $('#budget').onclick = () => { if (registry.cost) railClick('cost'); };
+    $('#gameBtn').onclick = () => openGames();
     $('#drawerClose').onclick = () => PP.drawer.close();
     bindDrawerTab($('#drawerTab'));
     // v8: expand/shrink button at the top-right edge of the bottom sheet (peek ↔ full)

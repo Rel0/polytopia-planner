@@ -944,14 +944,33 @@
   const BUILT_COL = '#16a34a', BUILT_FILL = 'rgba(22,163,74,.5)', BUILT_DARK = 'rgba(8,60,28,.95)';
   // v49: already there before the plan (painted in ②): same green, but paler and hatched the other way (\\\)
   const PRE_COL = 'rgba(22,163,74,.75)', PRE_FILL = 'rgba(22,163,74,.22)', PRE_DARK = 'rgba(8,40,22,.85)';
-  const cityCol = k => CITY_COL[(k >= 0 ? k : 0) % CITY_COL.length];
+  // v52 (tester): neighbouring cities never get look-alike colours – each city keeps its usual colour unless a city
+  // within 5 tiles (territories can touch) already has a similar one; then it takes the colour farthest from its neighbours
+  const colRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const colDist = (a, b) => { const x = colRGB(a), y = colRGB(b), rm = (x[0] + y[0]) / 2, dr = x[0] - y[0], dg = x[1] - y[1], db = x[2] - y[2]; return Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db); };
+  let colMap = null, colSig = '';
+  function cityColMap() {
+    const l = selCities(), sig = l.map(s => s.c + ',' + s.r).join(';');
+    if (colMap && sig === colSig) return colMap;
+    colSig = sig; colMap = [];
+    l.forEach((s, k) => {
+      const nb = []; l.forEach((o, j) => { if (j < k && Math.max(Math.abs(o.c - s.c), Math.abs(o.r - s.r)) <= 5) nb.push(colMap[j]); });
+      const minD = col => nb.reduce((v, n) => Math.min(v, colDist(col, n)), 1e9);
+      let col = CITY_COL[k % CITY_COL.length];
+      if (minD(col) < 150) col = CITY_COL.slice().sort((a, b) => minD(b) - minD(a))[0];
+      colMap.push(col);
+    });
+    return colMap;
+  }
+  const cityCol = k => { const kk = k >= 0 ? k : 0, m = cityColMap(); return m[kk] || CITY_COL[kk % CITY_COL.length]; };
   const TER_B = ['field', 'forest', 'mountain', 'water', 'space', 'cloud', 'city'];
   const RES_B = ['crop', 'ore', 'fruit'];
   const BLD_B = ['farm', 'mine', 'lumber', 'windmill', 'forge', 'sawmill', 'market'];
   const BRUSH = TER_B.concat(RES_B, BLD_B, ['monument', 'enemy', 'unit']);
   // v50 three rows: what the tile is · what is built on it · the rest (as suggested by a player)
-  const PAL_ROWS = [['field', 'forest', 'crop', 'fruit', 'mountain', 'ore', 'water'], ['lumber', 'sawmill', 'farm', 'windmill', 'mine', 'forge', 'market'],
-    ['city', 'enemy', 'unit', 'space', 'cloud', 'monument']];
+  // v52 (tester feedback): Cloud, Space and Monument are used all the time → three own tiles in Terrain
+  const PAL_ROWS = [['field', 'forest', 'crop', 'fruit', 'mountain', 'ore', 'water', 'cloud', 'space', 'monument'], ['lumber', 'sawmill', 'farm', 'windmill', 'mine', 'forge', 'market'],
+    ['city', 'enemy', 'unit']];
   // v50 the brushes behind three tabs – only one group open at a time
   const PAL_TABS = [['ter', '', 'Terrain'], ['bld', '', 'Buildings'], ['oth', '', 'Other']];
   const palTabOf = id => (PAL_ROWS[1].indexOf(id) >= 0 ? 'bld' : PAL_ROWS[2].indexOf(id) >= 0 ? 'oth' : 'ter');
@@ -2442,6 +2461,8 @@
     PP.board.setView({ s, x: vr.x + vr.w / 2 - cx * s, y: vr.y + vr.h / 2 - cy * s });
     refitOnPeek = vr.h < fr.h - 1 ? { list, maxTile, view: PP.board.view } : null;
   }
+  // v52 (tester): checking tiles one by one – bigger on a large screen (a tile was at most 110 px, small on a PC)
+  const chkTile = () => { const fr = PP.board && PP.board.fitRect ? PP.board.fitRect() : { h: 600 }; return Math.max(110, Math.min(240, fr.h / 4)); };
   let refitOnPeek = null;
   // core: the bottom sheet switched between peek and expanded
   function onSheet(peek) {
@@ -2475,6 +2496,7 @@
     sheetExtra: () => (ui.step === 3 && S().ui && S().ui.barMin ? '<button type="button" data-sx="bar" title="Show the step bar on the map" aria-label="Show the step bar on the map">▭</button>' : ''),
     sheetExtraClick(ev) { const b = ev.target.closest('[data-sx]'); if (b && b.dataset.sx === 'bar') { S().ui.barMin = false; PP.app.commit(); } },
     mapActClick,
+    hintFade: () => ui.step === 3 && !ui.only,
     hint() {
       if (ui.step === 1 || !selCities().length) {
         if (ui.borders) { const A = area(), ek = editCityK(A), ci = A.cities.find(x => key(x.c, x.r) === ek); return ci ? 'Editing ' + cityName(ci, ci.k) + ': tap a tile to give it to ' + cityName(ci, ci.k) + ' · tap one of its tiles to remove it' : ''; }
@@ -2789,7 +2811,7 @@
     } else if (ui.step === 2) {
       // v49: while checking a tile the palette shows what that tile has (and its brushes change it)
       const chkX = ui.chk ? cellAt(ui.chk.c, ui.chk.r) : null, bOn = id => (chkX ? (chkX.stored || id === 'unit' || id === 'enemy' ? brushOn(id, chkX) : id === (chkX.cloud ? 'cloud' : chkX.terrain) || chkX.res.indexOf(id) >= 0 || chkX.bld === id) : ui.brush === id);
-      const bt = id => `<button data-brush="${id}" class="${bOn(id) ? 'on' : ''} ${PAL_ROWS[2].indexOf(id) >= 0 ? 'o' + (id === 'enemy' ? ' en' : '') : TER_B.indexOf(id) >= 0 ? 't' : RES_B.indexOf(id) >= 0 ? 'rs' : 'b'}" title="${esc(nm(id))}"><span>${PP.look === 'lagoon' && PP.art && PP.art.has(id) ? PP.art.svg(id, 46) : iconHtml(id, 21)}</span>${BRUSH_LABEL[id]}</button>`;
+      const bt = id => `<button data-brush="${id}" class="${bOn(id) ? 'on' : ''} ${PAL_ROWS[2].indexOf(id) >= 0 ? 'o' + (id === 'enemy' ? ' en' : '') : TER_B.indexOf(id) >= 0 || id === 'monument' ? 't' : RES_B.indexOf(id) >= 0 ? 'rs' : 'b'}" title="${esc(nm(id))}"><span>${PP.look === 'lagoon' && PP.art && PP.art.has(id) ? PP.art.svg(id, 46) : iconHtml(id, 21)}</span>${BRUSH_LABEL[id]}</button>`;
       // v33: brushes grouped by what belongs together (16 = two rows of 8), the Plan button as a wide row below
       const su = S().ui || (S().ui = {}), tab = PAL_TABS.some(t => t[0] === su.palTab) ? su.palTab : palTabOf(ui.brush), row = PAL_ROWS[PAL_TABS.findIndex(t => t[0] === tab)];
       // which tab has the active brush (a dot when it is not the open one)
@@ -2804,6 +2826,8 @@
       // v49: the detection always runs (unmarked tiles take it) – no button that froze its guesses as your own marks
       // (that dropped the detected resources, hid the ? warnings and sent guesses as checked labels to the training)
       h += `<div class="mk-note" style="margin:6px 0">🪄 Tiles you haven't marked are filled in from your screenshot automatically (lighter, dashed edge). Tap a brush and fix the wrong ones – <b style="color:#ffb703">?</b> means the detection is unsure.</div>`;
+      // v52 (tester): the "… too?" offer of look-alike tiles can be switched off
+      h += `<button class="mk-opt wide ${M().noSpread ? '' : 'on'}" data-a="spread" style="margin:0 0 8px"><span class="bx">${M().noSpread ? '' : '✓'}</span><span>🪄 Offer similar-looking tiles<small>after you change a tile: “… too?”</small></span></button>`;
       h += '<button class="mk-btn sm" data-a="clearTiles">Clear marks in territories</button>';
     } else {
       const res = planResult(), p = curPlan(res), vp = viewedPlan();
@@ -2939,6 +2963,26 @@
   }
   const doneKey = s => s.c + ',' + s.r + ':' + s.item;
   const isDone = s => !!M().done[doneKey(s)];
+  // v52: ★/turn of a planned Market with only what is there now (buildings before the plan + steps marked built)
+  function nowBlds(p) {
+    const sig = p.steps.map(s => (isDone(s) ? 1 : 0)).join('');
+    if (p._now && p._now.sig === sig) return p._now.map;
+    const map = new Map();
+    (p.final || []).forEach(f => map.set(key(f.c, f.r), f.bld));
+    (p.tiles || []).forEach(t => { if (!t.steps.every(isDone)) { if (t.from) map.set(key(t.c, t.r), t.from); else map.delete(key(t.c, t.r)); } });
+    p._now = { sig, map };
+    return map;
+  }
+  function nowInc(p, b) {
+    const now = nowBlds(p), at = (c, r) => now.get(key(c, r)) || null;
+    let raw = 0;
+    for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+      if (!dc && !dr) continue;
+      const wc = b.c + dc, wr = b.r + dr, W = at(wc, wr); if (!PROD[W]) continue;
+      for (let ec = -1; ec <= 1; ec++) for (let er = -1; er <= 1; er++) if ((ec || er) && at(wc + ec, wr + er) === PROD[W]) raw++;
+    }
+    return Math.min(CAP, raw);
+  }
   let doneSeq = Date.now(); // marks store when they were set → "undo" takes back the latest
   // what the ✓ Built bar on the map acts on: the tapped tile (all its steps), else the next step that is not built yet
   function actTarget(p) {
@@ -2981,7 +3025,7 @@
     if (!keepEdit && PP.drawer && PP.drawer.isOverlay() && PP.drawer.isOpen() && !PP.drawer.isPeek()) PP.drawer.close();
     PP.app.refresh();
     // v49: the tile and its neighbours in the free part of the map (above the bar / the panel)
-    requestAnimationFrame(() => fitTiles([[x.c - 1, x.r - 1], [x.c + 1, x.r + 1]], 110));
+    requestAnimationFrame(() => fitTiles([[x.c - 1, x.r - 1], [x.c + 1, x.r + 1]], chkTile()));
   }
   // confirm / correct tiles (bulk = confirmed in a group without looking at each: not sent as training data)
   function chkStore(x, terrain, bulk) {
@@ -3009,7 +3053,10 @@
       else add(t, [], null, pt);
     }
     const now = (x.cloud ? 'cloud' : x.terrain) + '|' + (x.res || []).join() + '|' + (x.bld || '');
-    return out.filter(q => q.t + '|' + q.res.join() + '|' + (q.bld || '') !== now).sort((u, v) => v.p - u.p).slice(0, 3);
+    const top = out.filter(q => q.t + '|' + q.res.join() + '|' + (q.bld || '') !== now).sort((u, v) => v.p - u.p).slice(0, 3);
+    // v52 (tester): "Empty" is needed often and rarely among the top 3 – always offer it (unless it is Empty already)
+    if (now !== 'field||' && !top.some(q => q.t === 'field' && !q.res.length && !q.bld)) top.push({ t: 'field', res: [], bld: null, p: out.filter(q => q.t === 'field' && !q.res.length && !q.bld).reduce((a, q) => a + q.p, 0) });
+    return top;
   }
   const candText = q => [nm(q.t)].concat(q.res.filter(r => !(r === 'crop' && q.bld === 'farm')).map(nm), q.bld ? [nm(q.bld)] : []).join(' + ');
   function chkActHtml() {
@@ -3017,12 +3064,13 @@
     // ⋯ opens the panel with all brushes (they change only this tile), ✕ stops checking
     const more = '<button class="ma-alt" data-ma="chkedit" title="All brushes (resources, buildings …)">⋯</button>', end = '<button class="ma-alt" data-ma="chkend" title="Stop checking">✕</button>';
     // you changed it: what it is now, ✓ goes on to the next tile
-    if (x.stored) return `<span class="ma-tx"><b>${cellText(x)}</b><br>${sub}</span><button class="ma-ok" data-ma="chkdone" title="Done – next tile">✓ Next</button>` + (ui.chk.edit ? '' : more) + end;
+    if (x.stored) return `<div class="chkbar"><button class="ma-ok" data-ma="chkdone" title="Done – next tile">✓ Next</button><span class="ma-tx"><b>${cellText(x)}</b><br>${sub}</span>` + (ui.chk.edit ? '' : more) + end + '</div>';
     const cands = ui.chk.edit ? null : chkCands(x);
     const alt = ui.chk.edit ? '' : cands && cands.length
       ? cands.map(q => `<button class="ma-alt" data-ma="chkset" data-t="${q.t}" data-res="${q.res.join()}" data-bld="${q.bld || ''}" data-full="1" title="It is ${esc(candText(q))} (${Math.round(q.p * 100)} %)">${iconHtml(q.bld || q.res[0] || q.t, 20)}</button>`).join('')
       : CHK_T.filter(t => t !== x.terrain).map(t => `<button class="ma-alt" data-ma="chkset" data-t="${t}" title="It is ${esc(nm(t))}">${iconHtml(t, 20)}</button>`).join('');
-    return `<span class="ma-tx"><b>${cellText(x)}?</b><br>${sub}</span><button class="ma-ok" data-ma="chkok" title="Yes, that's right">✓</button>${alt}` + (ui.chk.edit ? '' : more) + end;
+    // v52 (tester): ✓ first and the bar always as wide → the ✓ never moves, several tiles can be accepted in a row
+    return `<div class="chkbar"><button class="ma-ok" data-ma="chkok" title="Yes, that's right">✓</button><span class="ma-tx"><b>${cellText(x)}?</b><br>${sub}</span><span class="chkalt">${alt}</span>` + (ui.chk.edit ? '' : more) + end + '</div>';
   }
   // v49 "similar tiles follow", v51 "mark one, the look-alikes follow": after you mark a tile with a terrain brush, the
   // unmarked tiles that still need work (the model says something else or is unsure) and that the model gives at least
@@ -3034,7 +3082,7 @@
   const SIM_P = 0.4, SIM_T = ['field', 'forest', 'mountain', 'water'];
   function simPropose(c, r, ter) {
     ui.sim = null;
-    if (SIM_T.indexOf(ter) < 0) return;
+    if (SIM_T.indexOf(ter) < 0 || M().noSpread) return;
     const keys = new Set(), seen = new Set(c == null ? [] : [key(c, r)]);
     for (const x of areaCells().concat(ringCells())) {
       const k = key(x.c, x.r); if (seen.has(k)) continue; seen.add(k);
@@ -3078,15 +3126,18 @@
     if (ui.step === 2 && (ui.sim || ui.chk)) return stepActHtml(); // checking tiles: always open
     const h = mapActOpen(); if (!h) return '';
     if (ui.step !== 3) return h; // ① / ②: only shown with the panel folded – that one stays
-    if (S().ui && S().ui.barMin) return ''; // hidden – step ③ in the panel has "Show the step bar on the map" 
+    if (S().ui && S().ui.barMin) return progHtml(); // hidden – step ③ in the panel has "Show the step bar on the map"; v52 (tester): the search progress stays
     return h + '<button class="ma-alt ma-fold" data-ma="barmin" title="Hide this bar (show it again in the panel)" aria-label="Hide this bar">✕</button>';
+  }
+  function progHtml() {
+    const pr = ui.step === 3 ? bgProg() : null;
+    return pr ? `<button class="ma-prog" data-ma="open" title="Open the panel"><span><span class="mk-spin"></span>${pr.tx}</span>` +
+      (pr.pct != null ? `<span class="bar"><i style="width:${pr.pct}%"></i></span>` : '') + '</button>' : '';
   }
   function mapActOpen() {
     if (ui.step === 1 || ui.step === 2) return stepActHtml();
     if (ui.step !== 3) return '';
-    const pr = bgProg(), ph = pr ? `<button class="ma-prog" data-ma="open" title="Open the panel"><span><span class="mk-spin"></span>${pr.tx}</span>` +
-      (pr.pct != null ? `<span class="bar"><i style="width:${pr.pct}%"></i></span>` : '') + '</button>' : '';
-    const h = mapActInner();
+    const ph = progHtml(), h = mapActInner();
     return h || ph ? ph + h : '';
   }
   function mapActInner() {
@@ -3110,12 +3161,28 @@
     const nos = t.steps.map(s => `<span class="no" style="background:${pCol(p, s.city)}">${s.no}</span>`).join('');
     const what = t.steps.map(s => esc(stepName(s))).join(' → ');
     const inc = t.steps.reduce((v, s) => s.incAfter || v, 0);
+    // v52 (tester): › steps through the tiles that still have open steps (wraps around)
+    const openT = openTiles(list), nxB = openT.length > 1 || (openT.length === 1 && t.tile && !(openT[0].c === t.c && openT[0].r === t.r))
+      ? '<button class="ma-alt ma-nx" data-ma="nextopen" title="Next open step" aria-label="Next open step">›</button>' : '';
     return undo + `<span class="ma-tx">${t.tile ? '' : '<small>Next:</small> '}${nos}${what}<br><small>${s0.c}/${s0.r} · ${cnt}${inc ? ` · <b style="color:#ffd166">💰 then ${inc} ★/turn</b>` : ''}</small></span>` +
-      (all ? '<button class="ma-un" data-ma="toggle">Not built</button>' : '<button class="ma-ok" data-ma="toggle">✓ Built</button>');
+      nxB + (all ? '<button class="ma-un" data-ma="toggle">Not built</button>' : '<button class="ma-ok" data-ma="toggle">✓ Built</button>');
+  }
+  // tiles with open steps, in the order of the plan (one entry per tile)
+  function openTiles(list) {
+    const seen = new Set(), out = [];
+    list.forEach(s => { const k = key(s.c, s.r); if (isDone(s) || seen.has(k)) return; seen.add(k); out.push({ c: s.c, r: s.r }); });
+    return out;
   }
   function mapActClick(ev) {
     const b = ev.target.closest('button[data-ma]'); if (!b || b.disabled) return;
     const m = M(), p = curPlan(planResult());
+    if (b.dataset.ma === 'nextopen' && p) {
+      const of = onlyOn(p), l = openTiles(of && of !== 'grow' ? onlySteps(p, of) : p.steps); if (!l.length) return;
+      const t = actTarget(p), i = t ? l.findIndex(q => q.c === t.c && q.r === t.r) : -1;
+      const nx = l[(i + 1) % l.length]; ui.sel = { c: nx.c, r: nx.r };
+      if (PP.board.centerOn) PP.board.centerOn(nx.c, nx.r);
+      PP.app.refresh(); return;
+    }
     if (b.dataset.ma === 'barmin' || b.dataset.ma === 'barmax') { S().ui.barMin = b.dataset.ma === 'barmin'; PP.app.commit(); return; }
     if (b.dataset.ma === 'simok' && ui.sim) {
       const S0 = ui.sim; S0.keys.forEach(k => { const [c, r] = k.split(',').map(Number), a = autoTerrain(c, r), keep = a && a.terrain === S0.ter; storeTile(c, r, { terrain: S0.ter, res: keep ? a.res || [] : [], bld: keep ? a.bld || null : null, bulk: true }); });
@@ -3128,7 +3195,7 @@
     if (b.dataset.ma === 'chkend') { ui.chk = null; ui.sel = null; PP.app.refresh(); return; }
     if (b.dataset.ma === 'chkdone' && ui.chk) { chkGo(); return; }
     // all brushes: the panel opens (its brushes then change the tile being checked)
-    if (b.dataset.ma === 'chkedit' && ui.chk) { ui.chk.edit = true; if (PP.drawer) { PP.drawer.open(); if (PP.drawer.setFull) PP.drawer.setFull(false); } PP.app.refresh(); requestAnimationFrame(() => fitTiles([[ui.chk.c - 1, ui.chk.r - 1], [ui.chk.c + 1, ui.chk.r + 1]], 110)); return; }
+    if (b.dataset.ma === 'chkedit' && ui.chk) { ui.chk.edit = true; if (PP.drawer) { PP.drawer.open(); if (PP.drawer.setFull) PP.drawer.setFull(false); } PP.app.refresh(); requestAnimationFrame(() => fitTiles([[ui.chk.c - 1, ui.chk.r - 1], [ui.chk.c + 1, ui.chk.r + 1]], chkTile())); return; }
     if (b.dataset.ma === 'chkskip' && ui.chk) { (ui.chkSkip || (ui.chkSkip = new Set())).add(key(ui.chk.c, ui.chk.r)); chkGo(); return; }
     if ((b.dataset.ma === 'chkok' || b.dataset.ma === 'chkset') && ui.chk) {
       const x = cellAt(ui.chk.c, ui.chk.r), nt = b.dataset.ma === 'chkok' ? x.terrain : b.dataset.t;
@@ -3170,7 +3237,7 @@
         : `<div class="mk-prog"><div class="bar"><i style="width:${Math.round(100 * nDone / p.steps.length)}%"></i></div><span>${nDone ? `<b>${nDone}</b> of ${p.steps.length} built · ${left} ★ to go` : `0 of ${p.steps.length} built`}</span></div>`;
       if (nDone) h += '<button class="mk-btn" data-a="clearDone" style="margin:0 0 6px">Clear all ✓ marks</button>';
     }
-    h += `<ol class="mk-list"><li class="tot"><span class="tx">Total: ${p.income} ★/turn${p.marketCount ? ' <small>(max ' + p.marketCount * CAP + ')</small>' : ''} · ${plural(p.actions, 'step', 'steps')}${p.payback ? ' · pays off in ' + plural(p.payback, 'turn', 'turns') : ''}${p.firstInc != null && p.firstInc < p.cost ? ' · first ★/turn after ' + p.firstInc + ' ★' : ''}</span><span class="co">${p.cost} ★</span></li></ol>`;
+    h += `<ol class="mk-list"><li class="tot"><span class="tx">Total: ${p.marketCount ? `${p.income}/${p.marketCount * CAP} ★/turn – <b>${Math.round(100 * p.income / (p.marketCount * CAP))} %</b>` : p.income + ' ★/turn'} · ${plural(p.actions, 'step', 'steps')}${p.payback ? ' · pays off in ' + plural(p.payback, 'turn', 'turns') : ''}${p.firstInc != null && p.firstInc < p.cost ? ' · first ★/turn after ' + p.firstInc + ' ★' : ''}</span><span class="co">${p.cost} ★</span></li></ol>`;
     const owned = (S().build && Array.isArray(S().build.owned)) ? S().build.owned : [];
     const techs = [];
     p.steps.forEach(s => { const t = (ITEM(s.item) || {}).tech; if (t && owned.indexOf(t) < 0 && techs.indexOf(t) < 0) techs.push(t); });
@@ -3279,6 +3346,7 @@
     if (a === 'tech') { ui.techMenu = false; startTech(); PP.app.refresh(); return; }
     if (a === 'barShow') { S().ui.barMin = false; PP.app.commit(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
+    if (a === 'spread') { M().noSpread = !M().noSpread; if (M().noSpread) ui.sim = null; PP.app.commit(); return; }
     if (a === 'chkStart') { ui.chkSkip = new Set(); chkGo(); return; }
     if (a === 'growthMenu') { ui.growMenu = !ui.growMenu; PP.app.refresh(); return; }
     if (a === 'growQuick') { M().growQuick = M().growQuick !== true; PP.app.commit(); return; }
@@ -3819,12 +3887,29 @@
         if (a === 1) later.push(() => numBadge(ctx, '✓', q.x - R * 0.8, q.y - R * 0.9, rad * 1.1, PRE_COL, '#fff'));
       }
       if (a < 1) continue;
-      if (b.item === 'market') pills.push(() => pill(q.x, q.y + R + fs * 0.7, b.income + '/' + CAP + ' ★/turn', 'rgba(150,100,0,.97)', fs));
+      // v52 (tester): "3/6" = what it earns with what is built now / what the plan brings it to (not x/8)
+      if (b.item === 'market') pills.push(() => pill(q.x, q.y + R + fs * 0.7, (nowInc(p, b) < b.income ? nowInc(p, b) + '/' : '') + b.income + ' ★/turn', 'rgba(150,100,0,.97)', fs));
       else pills.push(() => pill(q.x, q.y + R + fs * 0.55, 'Lv' + b.level, 'rgba(6,120,90,.95)', fs * 0.92));
     }
     // the focused Market and everything that feeds it: glowing outlines on top
     if (foc) {
       ctx.save();
+      // v52 (tester): a tapped city – its whole border glows in the city colour too, not only what the plan builds
+      if (foc.city != null) {
+        const A = area(), col = cityCol(foc.city);
+        ctx.shadowColor = col; ctx.shadowBlur = clamp(u * 0.3, 6, 16); ctx.lineCap = 'round';
+        for (const [k, own] of A.owner) {
+          if (own !== foc.city) continue;
+          const [c, r] = k.split(',').map(Number), pts = PP.grid.corners(c, r).map(q => scr(q.x, q.y));
+          for (const [a, b, dc, dr] of EDGES) {
+            if (A.ownerOf(c + dc, r + dr) === own) continue;
+            ctx.beginPath(); ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y);
+            ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.stroke();
+            ctx.lineWidth = 3.5; ctx.strokeStyle = col; ctx.stroke();
+          }
+        }
+        ctx.shadowBlur = 0;
+      }
       for (const k of foc.F) {
         const [c, r] = k.split(',').map(Number), isM = foc.m ? c === foc.m.c && r === foc.m.r : c === ui.sel.c && r === ui.sel.r;
         diamondPath(ctx, c, r, isM ? 1.02 : 0.96);

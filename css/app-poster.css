@@ -288,3 +288,6 @@
 :root.look-poster .cs-bp button.on{background:var(--ice)!important;box-shadow:inset 0 0 0 2px var(--ink)!important}
 :root.look-poster .cs-bp button small{font:700 9.5px var(--mono);letter-spacing:.04em;text-transform:uppercase}
 :root.look-poster .cs-built .hd b{font:700 18px var(--disp);letter-spacing:-.03em;text-transform:uppercase;color:var(--navy)}
+/* v52: game name chip in the masthead */
+:root.look-poster header .gname{order:1;background:transparent;color:var(--navy);border-radius:0;box-shadow:inset 0 0 0 1.5px var(--ink);font:700 12px var(--mono);letter-spacing:.04em;text-transform:uppercase}
+:root.look-poster header .gname:hover{background:var(--ice)}

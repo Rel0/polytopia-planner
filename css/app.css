@@ -359,3 +359,12 @@ html,body,header,main,#rail,#drawer,#sheet,#float,#empty,button,input,select,lab
 .tools-now{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:440px;margin:14px auto 0;font-size:13px}
 .tools-now span{flex-basis:100%;text-align:center;color:var(--muted);margin-bottom:2px}
 .tools-now a{padding:6px 11px;border-radius:999px;background:var(--panel2);color:var(--text);text-decoration:none;font-weight:600}
+/* v52 checking tiles one by one: the bar keeps its width and the ✓ is always first → it never moves */
+#mapAct .chkbar{display:flex;align-items:center;gap:8px;width:min(520px,calc(100vw - 40px));box-sizing:border-box}
+#mapAct .chkbar .ma-tx{flex:1;min-width:0}
+#mapAct .chkbar .chkalt{display:flex;gap:6px;flex:none}
+/* v52: game name in the header (tap = Games) */
+header .gname{flex:0 1 auto;min-width:0;max-width:38vw;height:30px;padding:0 11px;border:0;border-radius:999px;background:rgba(255,255,255,.14);color:inherit;font:inherit;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+header .gname:hover{background:rgba(255,255,255,.24)}
+@media (max-width:560px){body.has-gname header h1 .h1t{display:none}body.has-gname header h1{flex:none}}
+#mapAct .ma-nx{font-size:24px;font-weight:700;line-height:1}
