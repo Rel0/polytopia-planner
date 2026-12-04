@@ -25,6 +25,7 @@ window.PP = window.PP || {};
       const ter = t.city ? 'city' : T[t.terrain]; if (!ter) return;
       const parts = [ter].concat(ter === 'city' ? [] : (t.res || []).map(x => (x === 'ore' ? 'metal' : x)));
       if (t.bld && ter !== 'city') parts.push(t.bld);
+      if (ter !== 'city' && st.market && Array.isArray(st.market.ruinT) && st.market.ruinT.indexOf(k) >= 0) parts.push('ruin'); // v52 ② Ruin brush
       out.push(Object.assign({ c, r, label: parts.join('+') }, ctr(c, r)));
     });
     (st.cities || []).forEach(ci => {

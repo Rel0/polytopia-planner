@@ -924,14 +924,14 @@
   const toast = m => PP.ui && PP.ui.toast && PP.ui.toast(m);
   const NAME = { field: 'Empty', forest: 'Forest', mountain: 'Mountain', water: 'Water', city: 'City', crop: 'Crop (for Farm)', ore: 'Metal', fruit: 'Fruit',
     lumber: 'Lumber Hut', plant: 'Grow Forest', fruitH: 'Harvest Fruit', other: 'Other building' };
-  const nm = id => NAME[id] || (ITEM(id) || {}).name || ({ cloud: 'Cloud', space: 'Space', monument: 'Monument', enemy: 'Enemy territory', unit: 'Unit on it' })[id] || id;
+  const nm = id => NAME[id] || (ITEM(id) || {}).name || ({ cloud: 'Cloud', space: 'Space', monument: 'Monument', enemy: 'Enemy territory', unit: 'Unit on it', ruin: 'Ruin' })[id] || id;
   const stepName = s => (s.item === 'destroy' ? 'Destroy ' + nm(s.what || 'building') : s.item === 'fruit' ? 'Harvest Fruit' : UNIQUE.indexOf(s.item) >= 0 || PRODS.indexOf(s.item) >= 0 ? 'Build ' + nm(s.item) : nm(s.item));
   const ICON = {
     field: '🟩', forest: '🌲', mountain: '⛰️', water: '🌊', city: '🏠', crop: '🌾', ore: '💎', fruit: '🍒',
     farm: '🌾', mine: '⛏️', lumber: '🪵', windmill: '🌬️', forge: '🔨', sawmill: '🪚', market: '🏪',
-    destroy: '💥', clear: '🪓', burn: '🔥', plant: '🌱', other: '🏛️', space: '🌌', cloud: '☁️', monument: '🗽', enemy: '🚩', unit: '🧍',
+    destroy: '💥', clear: '🪓', burn: '🔥', plant: '🌱', other: '🏛️', space: '🌌', cloud: '☁️', monument: '🗽', enemy: '🚩', unit: '🧍', ruin: '🏛️',
   };
-  const ICON_NAME = { ore: 'metal', plant: 'forest', destroy: null, clear: null, burn: null, other: null, enemy: null, unit: null };
+  const ICON_NAME = { ore: 'metal', plant: 'forest', destroy: null, clear: null, burn: null, other: null, enemy: null, unit: null, ruin: null };
   const iconName = id => (id in ICON_NAME ? ICON_NAME[id] : id);
   const hasIcon = id => { const n = iconName(id); return !!(n && PP.icons && PP.icons.has && PP.icons.has(n)); };
   function iconHtml(id, size) {
@@ -966,15 +966,15 @@
   const TER_B = ['field', 'forest', 'mountain', 'water', 'space', 'cloud', 'city'];
   const RES_B = ['crop', 'ore', 'fruit'];
   const BLD_B = ['farm', 'mine', 'lumber', 'windmill', 'forge', 'sawmill', 'market'];
-  const BRUSH = TER_B.concat(RES_B, BLD_B, ['monument', 'enemy', 'unit']);
+  const BRUSH = TER_B.concat(RES_B, BLD_B, ['monument', 'enemy', 'unit', 'ruin']);
   // v50 three rows: what the tile is · what is built on it · the rest (as suggested by a player)
   // v52 (tester feedback): Cloud, Space and Monument are used all the time → three own tiles in Terrain
   const PAL_ROWS = [['field', 'forest', 'crop', 'fruit', 'mountain', 'ore', 'water', 'cloud', 'space', 'monument'], ['lumber', 'sawmill', 'farm', 'windmill', 'mine', 'forge', 'market'],
-    ['city', 'enemy', 'unit']];
+    ['city', 'enemy', 'unit', 'ruin']];
   // v50 the brushes behind three tabs – only one group open at a time
   const PAL_TABS = [['ter', '', 'Terrain'], ['bld', '', 'Buildings'], ['oth', '', 'Other']];
   const palTabOf = id => (PAL_ROWS[1].indexOf(id) >= 0 ? 'bld' : PAL_ROWS[2].indexOf(id) >= 0 ? 'oth' : 'ter');
-  const BRUSH_LABEL = { field: 'Empty', forest: 'Forest', mountain: 'Mountain', water: 'Water', space: 'Space', cloud: 'Cloud', monument: 'Monument', city: 'City', crop: 'Crop', ore: 'Metal', fruit: 'Fruit', enemy: 'Enemy', unit: 'Unit',
+  const BRUSH_LABEL = { field: 'Empty', forest: 'Forest', mountain: 'Mountain', water: 'Water', space: 'Space', cloud: 'Cloud', monument: 'Monument', city: 'City', crop: 'Crop', ore: 'Metal', fruit: 'Fruit', enemy: 'Enemy', unit: 'Unit', ruin: 'Ruin',
     farm: 'Farm', mine: 'Mine', lumber: 'Lumber', windmill: 'Windmill', forge: 'Forge', sawmill: 'Sawmill', market: 'Market' };
   const RES_TER = { crop: 'field', fruit: 'field', ore: 'mountain' };
   const OPT_LABEL = { clear: ['🪓', 'Clear Forest', '+1 ★'], burn: ['🔥', 'Burn Forest', '→ Crop'], grow: ['🌱', 'Grow Forest', 'Empty → Forest'],
@@ -1000,7 +1000,7 @@
     if (m.region !== false) {
       const reg = normRegion(m.region);
       m.cities = []; m.edits = {}; m.done = {}; m.touched = false;
-      m.enemies = []; m.enemyT = []; m.unitT = []; delete m.growUndo; // v51: these belong to the old screenshot too (an old enemy city showed up at a random place)
+      m.enemies = []; m.enemyT = []; m.unitT = []; m.ruinT = []; m.noRuin = []; delete m.growUndo; // v51: these belong to the old screenshot too (an old enemy city showed up at a random place)
       if (reg) {
         st.cities.forEach(ci => { if (ci && inRegion(reg, ci.c, ci.r) && noCity().indexOf(key(ci.c, ci.r)) < 0) m.cities.push({ c: ci.c, r: ci.r, rad: 2 }); });
         m.touched = true;
@@ -1020,6 +1020,8 @@
     // v50 "a unit stands here" (② Unit brush) – only the mark; used for the resources under it and sent for training
     if (!Array.isArray(m.unitT)) m.unitT = [];
     m.unitT = m.unitT.filter(k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k));
+    // v52 ② "Ruin" brush: ruinT = a ruin marked by hand, noRuin = a detected ruin that isn't one
+    ['ruinT', 'noRuin'].forEach(f => { if (!Array.isArray(m[f])) m[f] = []; m[f] = m[f].filter(k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k)); });
     return m;
   }
   const enemyAt = (c, r) => M().enemies.find(e => e.c === c && e.r === r) || null;
@@ -1069,11 +1071,13 @@
       // v52: a ruin on the tile (template match, js/ruinmodel.js) – the terrain under it is often guessed wrong and the
       // rubble looks like fruit, so the tile is "please check" and gets no resource / building from the detection
       const RM = PP.ruinmodel;
-      if (out && RM && /^(field|forest|mountain)$/.test(out.terrain)) { const rs = RM.score(P, ctr.x, ctr.y, w); out.ruinScore = rs; if (rs >= RM.SURE) Object.assign(out, { ruin: true, sure: false, res: [], bld: null }); }
+      if (out && RM && /^(field|forest|mountain)$/.test(out.terrain)) { const rs = RM.score(P, ctr.x, ctr.y, w); out.ruinScore = rs; if (rs >= RM.SURE) out.ruin = true; }
     } catch (e) { out = null; }
     autoMemo.m.set(k, out);
     return out;
   }
+  // v52: a ruin on the tile – marked by hand (② Ruin brush) or detected and not removed by hand
+  const ruinAt = (c, r, a) => { const m = S().market, k = key(c, r); if (!m) return !!(a && a.ruin); if (Array.isArray(m.ruinT) && m.ruinT.indexOf(k) >= 0) return true; return !!(a && a.ruin) && !(Array.isArray(m.noRuin) && m.noRuin.indexOf(k) >= 0); };
   const unitMarked = (c, r) => { const m = S().market; return !!(m && Array.isArray(m.unitT) && m.unitT.indexOf(key(c, r)) >= 0); };
   function cellAt(c, r) {
     const k = key(c, r), t = S().tiles[k], ce = cityEntry(c, r);
@@ -1088,13 +1092,15 @@
       if (t.mk === 'blocked' && ter === 'field') ter = 'water'; // v13 "Blocked"
       const res = (Array.isArray(t.res) ? t.res : []).filter(q => RES_TER[q] === ter);
       const bld = t.bld ? (BLDS.indexOf(t.bld) >= 0 ? t.bld : 'other') : null;
-      return { c, r, terrain: ter, res, bld, other: bld === 'other' ? t.bld : null, stored: true, cloud };
+      return { c, r, terrain: ter, res, bld, other: bld === 'other' ? t.bld : null, stored: true, cloud, ruin: ruinAt(c, r, null) };
     }
     const a = autoTerrain(c, r);
     // v49: a unit on the tile is often taken for fruit (10 % of the fields with a unit vs 1 % without, 52 labelled
     // screenshots) – where a unit stands (Units tool), a fruit / crop needs ≥ 0.8 (then 0 of 30 wrong)
     const unitHere = a && a.res && a.res.length && a.resConf < 0.8 && ((Array.isArray(S().units) && S().units.some(u => u && u.c === c && u.r === r)) || unitMarked(c, r));
-    if (a) return { c, r, terrain: a.terrain, res: a.bld === 'farm' ? ['crop'] : unitHere ? a.res.filter(q => q === 'ore') : a.res || [], bld: a.bld || null, stored: false, auto: true, unsure: !a.sure, conf: a.conf, cloud: !!(a.cloud && a.sure), ruin: !!a.ruin };
+    // v52: under a ruin the terrain is often guessed wrong and the rubble looks like fruit → "please check", no resource / building
+    if (a && ruinAt(c, r, a)) return { c, r, terrain: a.terrain, res: [], bld: null, stored: false, auto: true, unsure: true, conf: a.conf, cloud: false, ruin: true };
+    if (a) return { c, r, terrain: a.terrain, res: a.bld === 'farm' ? ['crop'] : unitHere ? a.res.filter(q => q === 'ore') : a.res || [], bld: a.bld || null, stored: false, auto: true, unsure: !a.sure, conf: a.conf, cloud: !!(a.cloud && a.sure) };
     return { c, r, terrain: 'field', res: [], bld: null, stored: false };
   }
   // ------------------------------------------------------------------ planning area = territories of the selected cities
@@ -2375,6 +2381,7 @@
   function brushOn(id, x) {
     if (id === 'enemy') return M().enemyT.indexOf(key(x.c, x.r)) >= 0;
     if (id === 'unit') return M().unitT.indexOf(key(x.c, x.r)) >= 0;
+    if (id === 'ruin') return !!x.ruin;
     if (id === 'city') return x.terrain === 'city';
     if (id === 'cloud') return x.stored && !!x.cloud;
     if (id === 'monument') return !!x.monument;
@@ -2394,6 +2401,13 @@
     }
     // v50 a unit stands on the tile (also on a city): only the mark – what the tile is stays as it is
     if (id === 'unit') { const m = M(); m.unitT = m.unitT.filter(q => q !== k); if (on) m.unitT.push(k); return; }
+    // v52 a ruin: only the mark (what the tile is stays) – off also removes a detected ruin
+    if (id === 'ruin') {
+      if (x.terrain === 'city') return;
+      const m = M(); m.ruinT = m.ruinT.filter(q => q !== k); m.noRuin = m.noRuin.filter(q => q !== k);
+      if (on) m.ruinT.push(k); else { const a = autoTerrain(c, r); if (a && a.ruin) m.noRuin.push(k); }
+      return;
+    }
     if (id === 'city') {
       // a city inside the area is one of the planned cities (own territory 3×3)
       if (on && cityNearHere(c, r)) return;
@@ -2817,7 +2831,7 @@
       h += '</div>';
     } else if (ui.step === 2) {
       // v49: while checking a tile the palette shows what that tile has (and its brushes change it)
-      const chkX = ui.chk ? cellAt(ui.chk.c, ui.chk.r) : null, bOn = id => (chkX ? (chkX.stored || id === 'unit' || id === 'enemy' ? brushOn(id, chkX) : id === (chkX.cloud ? 'cloud' : chkX.terrain) || chkX.res.indexOf(id) >= 0 || chkX.bld === id) : ui.brush === id);
+      const chkX = ui.chk ? cellAt(ui.chk.c, ui.chk.r) : null, bOn = id => (chkX ? (chkX.stored || id === 'unit' || id === 'enemy' || id === 'ruin' ? brushOn(id, chkX) : id === (chkX.cloud ? 'cloud' : chkX.terrain) || chkX.res.indexOf(id) >= 0 || chkX.bld === id) : ui.brush === id);
       const bt = id => `<button data-brush="${id}" class="${bOn(id) ? 'on' : ''} ${PAL_ROWS[2].indexOf(id) >= 0 ? 'o' + (id === 'enemy' ? ' en' : '') : TER_B.indexOf(id) >= 0 || id === 'monument' ? 't' : RES_B.indexOf(id) >= 0 ? 'rs' : 'b'}" title="${esc(nm(id))}"><span>${PP.look === 'lagoon' && PP.art && PP.art.has(id) ? PP.art.svg(id, 46) : iconHtml(id, 21)}</span>${BRUSH_LABEL[id]}</button>`;
       // v33: brushes grouped by what belongs together (16 = two rows of 8), the Plan button as a wide row below
       const su = S().ui || (S().ui = {}), tab = PAL_TABS.some(t => t[0] === su.palTab) ? su.palTab : palTabOf(ui.brush), row = PAL_ROWS[PAL_TABS.findIndex(t => t[0] === tab)];
@@ -3627,12 +3641,6 @@
             disc(ctx, q.x, q.y, big * 0.42, 'rgba(40,28,0,.82)', '#ffb703', 1.5);
             ctx.save(); ctx.font = `bold ${Math.round(big * 0.58)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillStyle = '#ffd166'; ctx.fillText('?', q.x, q.y + 1); ctx.restore();
-            // v52: a ruin was found here – small 🏛️ badge next to the ?
-            if (x.ruin) {
-              const bx = q.x + big * 0.55, by = q.y - big * 0.45, br = big * 0.3;
-              disc(ctx, bx, by, br, 'rgba(255,255,255,.92)', '#6b7280', 1.2);
-              ctx.save(); ctx.font = `${Math.round(br * 1.25)}px ${EMOJI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🏛️', bx, by + 1); ctx.restore();
-            }
           } else if (x.auto && x.bld) {
             // v49: a building the detection found (Farm / Lumber Hut) – dashed ring like the detected resources
             disc(ctx, q.x, q.y, big * 0.5, 'rgba(10,14,30,.6)', 'rgba(255,255,255,.6)', 1.2, [3, 2]);
@@ -3658,6 +3666,14 @@
           disc(ctx, rx, ry, big * 0.3, 'rgba(10,14,30,.75)', 'rgba(255,255,255,.7)', 1);
           drawIcon(ctx, rs, rx, ry, big * 0.48);
         });
+      }
+      // v52 ruins (marked or detected): a small 🏛️ badge top right
+      if (ui.step === 2) for (const x of areaCells().concat(ringCells())) {
+        if (!x.ruin) continue;
+        const q = PP.board.tileToScreen(x.c, x.r); if (!vis(q)) continue;
+        const R = clamp(big * 0.36, 7, 12), bx = q.x + big * 0.62, by = q.y - big * 0.42;
+        disc(ctx, bx, by, R, 'rgba(255,255,255,.94)', '#6b7280', 1.3);
+        ctx.save(); ctx.font = `${Math.round(R * 1.3)}px ${EMOJI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🏛️', bx, by + 1); ctx.restore();
       }
       // v50 unit marks: a small figure on the tile (top left, so the terrain / resource icons stay readable)
       if (ui.step === 2) for (const k of M().unitT) {
