@@ -2855,8 +2855,8 @@
         h += tw ? `<div class="mk-note" style="margin:6px 0 0">📌 This plan is saved as <b>${esc(tw.name)}</b></div>` : `<button class="mk-btn sm" data-a="savePlan" style="margin:6px 0 0">Save this plan to compare</button>`; }
       h += plansHtml(vp ? (curPlanRaw(res)) : p);
       h += (ui.sel && p ? selLine(p, ui.sel.c, ui.sel.r) : '') + '</div>';
-      // v52 (user): the options are folded away (tap the heading)
-      const fold = (id, title, sub) => { const on = !!(S().ui && S().ui.fold && S().ui.fold[id]); return { on, h: `<button class="mk-foldh ${on ? 'on' : ''}" data-fold="${id}" aria-expanded="${on}"><span>${title}${sub ? `<small>${sub}</small>` : ''}</span><i>${on ? '▴' : '▾'}</i></button>` }; };
+      // v52 (user): the options can be folded away (tap the heading) – open by default
+      const fold = (id, title, sub) => { const on = !(S().ui && S().ui.fold && S().ui.fold[id] === false); /* v52: open unless folded by hand */ return { on, h: `<button class="mk-foldh ${on ? 'on' : ''}" data-fold="${id}" aria-expanded="${on}"><span>${title}${sub ? `<small>${sub}</small>` : ''}</span><i>${on ? '▴' : '▾'}</i></button>` }; };
       const offN = OPT_KEYS.filter(k => !m.opts[k]).length, wsOn = WS_KEYS.filter(k => m.opts[k]).map(k => nm(k));
       const fa = fold('acts', 'Allowed actions', offN ? offN + ' switched off' : 'all allowed');
       h += fa.h;
@@ -3340,7 +3340,7 @@
     if (a === 'tech') { ui.techMenu = false; startTech(); PP.app.refresh(); return; }
     if (a === 'barShow') { S().ui.barMin = false; PP.app.commit(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
-    if (d.fold) { const u = S().ui || (S().ui = {}); u.fold = Object.assign({}, u.fold, { [d.fold]: !(u.fold && u.fold[d.fold]) }); PP.app.commit(); return; }
+    if (d.fold) { const u = S().ui || (S().ui = {}); u.fold = Object.assign({}, u.fold, { [d.fold]: !!(u.fold && u.fold[d.fold] === false) }); PP.app.commit(); return; }
     if (a === 'spread') { M().noSpread = !M().noSpread; if (M().noSpread) ui.sim = null; PP.app.commit(); return; }
     if (a === 'chkStart') { ui.chkSkip = new Set(); chkGo(); return; }
     if (a === 'growthMenu') { ui.growMenu = !ui.growMenu; PP.app.refresh(); return; }
