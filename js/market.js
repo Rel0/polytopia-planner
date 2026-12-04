@@ -1066,6 +1066,10 @@
         const bld = p.bld && p.bldProb >= (TM.BLD_SURE || 0.5) && ((p.bld === 'farm' && t === 'field') || (p.bld === 'lumber' && t === 'forest')) ? p.bld : null;
         out = { terrain: t, model: p.terrain, conf: p.conf, probs: p.probs || null, bld, leaves: p.leaves || null, resConf: p.resConf || 0, sure: p.conf >= (t === 'forest' ? TM.FOREST_SURE || TM.SURE : TM.SURE), res: rs && RES_TER[rs] === t ? [rs] : [], cloud: p.terrain === 'cloud' };
       }
+      // v52: a ruin on the tile (template match, js/ruinmodel.js) – the terrain under it is often guessed wrong and the
+      // rubble looks like fruit, so the tile is "please check" and gets no resource / building from the detection
+      const RM = PP.ruinmodel;
+      if (out && RM && /^(field|forest|mountain)$/.test(out.terrain)) { const rs = RM.score(P, ctr.x, ctr.y, w); out.ruinScore = rs; if (rs >= RM.SURE) Object.assign(out, { ruin: true, sure: false, res: [], bld: null }); }
     } catch (e) { out = null; }
     autoMemo.m.set(k, out);
     return out;
@@ -1090,7 +1094,7 @@
     // v49: a unit on the tile is often taken for fruit (10 % of the fields with a unit vs 1 % without, 52 labelled
     // screenshots) – where a unit stands (Units tool), a fruit / crop needs ≥ 0.8 (then 0 of 30 wrong)
     const unitHere = a && a.res && a.res.length && a.resConf < 0.8 && ((Array.isArray(S().units) && S().units.some(u => u && u.c === c && u.r === r)) || unitMarked(c, r));
-    if (a) return { c, r, terrain: a.terrain, res: a.bld === 'farm' ? ['crop'] : unitHere ? a.res.filter(q => q === 'ore') : a.res || [], bld: a.bld || null, stored: false, auto: true, unsure: !a.sure, conf: a.conf, cloud: !!(a.cloud && a.sure) };
+    if (a) return { c, r, terrain: a.terrain, res: a.bld === 'farm' ? ['crop'] : unitHere ? a.res.filter(q => q === 'ore') : a.res || [], bld: a.bld || null, stored: false, auto: true, unsure: !a.sure, conf: a.conf, cloud: !!(a.cloud && a.sure), ruin: !!a.ruin };
     return { c, r, terrain: 'field', res: [], bld: null, stored: false };
   }
   // ------------------------------------------------------------------ planning area = territories of the selected cities
@@ -3072,7 +3076,7 @@
   }
   const candText = q => [nm(q.t)].concat(q.res.filter(r => !(r === 'crop' && q.bld === 'farm')).map(nm), q.bld ? [nm(q.bld)] : []).join(' + ');
   function chkActHtml() {
-    const x = cellAt(ui.chk.c, ui.chk.r), sub = `<small>${ui.chk.n} to check · ${x.c}/${x.r}${x.inPlan ? ' · used by the plan' : ''}</small>`;
+    const x = cellAt(ui.chk.c, ui.chk.r), sub = `<small>${x.ruin ? '🏛️ <b>Ruin</b> – what is under it? · ' : ''}${ui.chk.n} to check · ${x.c}/${x.r}${x.inPlan ? ' · used by the plan' : ''}</small>`;
     // ⋯ opens the panel with all brushes (they change only this tile), ✕ stops checking
     const more = '<button class="ma-alt" data-ma="chkedit" title="All brushes (resources, buildings …)">⋯</button>', end = '<button class="ma-alt" data-ma="chkend" title="Stop checking">✕</button>';
     // you changed it: what it is now, ✓ goes on to the next tile
@@ -3623,6 +3627,12 @@
             disc(ctx, q.x, q.y, big * 0.42, 'rgba(40,28,0,.82)', '#ffb703', 1.5);
             ctx.save(); ctx.font = `bold ${Math.round(big * 0.58)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillStyle = '#ffd166'; ctx.fillText('?', q.x, q.y + 1); ctx.restore();
+            // v52: a ruin was found here – small 🏛️ badge next to the ?
+            if (x.ruin) {
+              const bx = q.x + big * 0.55, by = q.y - big * 0.45, br = big * 0.3;
+              disc(ctx, bx, by, br, 'rgba(255,255,255,.92)', '#6b7280', 1.2);
+              ctx.save(); ctx.font = `${Math.round(br * 1.25)}px ${EMOJI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🏛️', bx, by + 1); ctx.restore();
+            }
           } else if (x.auto && x.bld) {
             // v49: a building the detection found (Farm / Lumber Hut) – dashed ring like the detected resources
             disc(ctx, q.x, q.y, big * 0.5, 'rgba(10,14,30,.6)', 'rgba(255,255,255,.6)', 1.2, [3, 2]);

@@ -227,3 +227,28 @@ the row smoothing in the same order.
 
 Terrain on land tiles, leave-one-screenshot-out: old screenshots 80.8 % → 83.5 %; the 11 new ones 81 % (shipped v3
 model) → 82 %, and 93 % of the sure ones are right (520 of 776 tiles are sure).
+
+## Ruins (Dec 2026)
+
+Ruins look the same for every tribe: grey walls with pillars and light rubble. The tile features couldn't learn them
+(29 marked ruins; at best 11 found, with many false alarms). `ruin.py` uses template matching instead, ported 1:1 to
+`js/ruinmodel.js`:
+- a 32 × 32 patch over the tile, made of point samples averaged 2 × 2
+- three channels: grey, saturation, gradient
+- normalised cross-correlation with the mean ruin, at 25 small shifts
+
+The score is the best mean over the three channels. Browser and Python agree to 4 decimals.
+
+The marked ruins were not complete, because contributed screenshots had no ruin brush. The first round found 63 more
+ruins; every one of the 40 strongest was checked by eye. The template is the mean of all 92. Leave-one-screenshot-out
+at the threshold of **0.40** (`PP.ruinmodel.SURE`), 85 of the 92 ruins are found. Among the other 9,500 tiles, 22 are
+hits; looked at by eye, nearly all of these are ruins too, most with a unit standing on them. Ruins under a unit are
+the ones that get missed.
+
+In the Market planner a detected ruin makes the tile "please check" (?) with a 🏛️ badge. The detection fills in no
+resource or building there, because the rubble was often taken for fruit and the terrain under a ruin is often guessed
+wrong.
+
+```sh
+PP_WORK=~/polytopia-work PP_OUT=/tmp python3 tools/tilemodel/ruin.py   # dataset_v7.json → $PP_OUT/tmpl.json
+```
