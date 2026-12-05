@@ -1501,7 +1501,7 @@ window.PP = window.PP || {};
         el.innerHTML = `
           <div class="row between"><b>📐 Adjust grid</b><span class="muted small">Tile <b id="calW">${fmt(p.w, 1)} px</b></span></div>
           <div class="seg" role="group" aria-label="Fingers move"><button data-cal="fg" class="${gm ? 'on' : ''}">▦ Move grid</button><button data-cal="fm" class="${gm ? '' : 'on'}">🗺 Move map</button></div>
-          <div class="calmove">${padHtml(`<button type="button" data-cal="anchor" class="pin ${cal.anchor || cal.pick ? 'on' : ''}" title="Pin a tile – it stays put when you resize the grid" aria-label="Pin a tile">📌</button>`)}<div class="calanc"><span>${cal.pick ? 'Tap a tile' : cal.anchor ? 'Pinned: ' + cal.anchor.c + '/' + cal.anchor.r : 'Pin a tile'}</span>${cal.anchor ? '<button data-cal="anchor0" title="Unpin">✕</button>' : ''}</div></div>
+          <div class="calmove">${padHtml(`<button type="button" data-cal="anchor" class="pin ${cal.anchor || cal.pick ? 'on' : ''}" title="Pin a tile – it stays put when you resize the grid" aria-label="Pin a tile"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z" fill="currentColor"/><path d="M12 14v7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>`)}<div class="calanc"><span class="pintx">${cal.pick ? 'Tap a tile' : cal.anchor ? 'Pinned: ' + cal.anchor.c + '/' + cal.anchor.r : 'Pin a tile'}</span>${cal.anchor ? '<button data-cal="anchor0" title="Unpin">✕</button>' : ''}</div></div>
           <div class="lbl">Tile size (fine)</div>
           <div class="hprow"><button data-cal="w-" aria-label="smaller">−</button><input id="calWR" type="range" min="${minW}" max="${maxW}" step="${(maxW - minW) / 2000}" value="${clamp(p.w, minW, maxW)}"><button data-cal="w+" aria-label="larger">+</button></div>
           <div class="btnrow">${isImg ? '<button data-cal="auto">↺ Reset to auto</button>' : '<button data-cal="restart">📏 2 Taps</button>'}<button class="primary" data-cal="done">✓ Done</button></div>`;
@@ -1965,7 +1965,7 @@ window.PP = window.PP || {};
     drawerEl = $('#drawer');
     $('#railTools').addEventListener('click', ev => { const b = ev.target.closest('[data-tool]'); if (b) railClick(b.dataset.tool); });
     $('#menuBtn').onclick = openMenu;
-    $('#fitBtn').onclick = () => { if (S().board) fit(); };
+    // v52 (user): no "show whole image" button any more (pinch / scroll zooms)
     $('#undoBtn').onclick = () => { if (undo()) toast('Undone'); else toast('Nothing to undo'); };
     clearUndo();
     $('#budget').onclick = () => { if (registry.cost) railClick('cost'); };

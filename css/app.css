@@ -390,3 +390,10 @@ header .gname:hover{background:rgba(255,255,255,.24)}
 .dpad button.pin{font-size:16px}
 .dpad button.pin.on{background:#ffd166;border-color:#e0b23f}
 .calanc{font-size:13px;font-weight:600}
+/* v52 (user): arrows + pin centred, the caption below; the pin and its text in their own quiet blue */
+.calmove{flex-direction:column;justify-content:center;gap:6px}
+.calanc{justify-content:center}
+.dpad button.pin{color:#3a7cb8}
+.dpad button.pin.on{background:#dbeaf7;border-color:#3a7cb8}
+.calanc .pintx{color:#3a7cb8}
+.hbtn svg{display:block}

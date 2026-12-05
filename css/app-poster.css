@@ -302,3 +302,5 @@
 :root.look-poster .calanc button.on{background:var(--gold,#ffd166);color:var(--ink)}
 :root.look-poster .dpad button{color:var(--ink)}
 :root.look-poster .dpad button.pin.on{background:#ffd166}
+:root.look-poster .dpad button.pin{color:#3a7cb8}
+:root.look-poster .dpad button.pin.on{background:#dbeaf7;box-shadow:inset 0 0 0 1.5px #3a7cb8}
