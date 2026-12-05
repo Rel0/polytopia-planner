@@ -374,3 +374,13 @@ header .gname:hover{background:rgba(255,255,255,.24)}
 .mk .mk-foldh{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:14px 0 6px;padding:10px 12px;border:1px solid rgba(127,140,170,.35);border-radius:10px;background:rgba(255,255,255,.55);color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}
 .mk .mk-foldh small{display:block;font-weight:400;font-size:12px;opacity:.7;margin-top:2px}
 .mk .mk-foldh i{font-style:normal;font-size:14px;flex:none}
+/* v52 (B16/B17): 8 arrows to nudge the grid / the new screenshot, anchor tile button */
+.dpad{display:grid;grid-template-columns:repeat(3,34px);grid-template-rows:repeat(3,34px);gap:3px;flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
+.dpad button{margin:0;padding:0;min-width:0;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1;border-radius:8px;border:1px solid rgba(127,140,170,.4);background:rgba(255,255,255,.12);color:inherit;cursor:pointer}
+.dpad button:active{background:rgba(76,201,240,.35)}
+.dpad i{display:block}
+.calmove,.almove{display:flex;align-items:center;gap:12px;margin:8px 0}
+.calanc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.calanc button{margin:0}
+.calanc button.on{background:#ffd166;color:#1a1200;border-color:#ffd166}
+.calanc small{flex-basis:100%;opacity:.75;font-size:12px}

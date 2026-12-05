@@ -296,3 +296,7 @@
 :root.look-poster .mk .mk-foldh small{font:500 11px var(--mono);text-transform:none;letter-spacing:.02em;color:var(--steel)}
 :root.look-poster .mk .mk-foldh.on{background:var(--ice)}
 :root.look-poster .mk .mk-only select{border-radius:0;border:1.5px solid var(--ink);background:#fff;font:600 13px var(--mono);text-transform:uppercase;letter-spacing:.04em}
+/* v52 d-pad in the poster look */
+:root.look-poster .dpad button{border-radius:0;border:1.5px solid var(--ink);background:#fff;color:var(--navy);font-weight:700}
+:root.look-poster .dpad button:active{background:var(--ice)}
+:root.look-poster .calanc button.on{background:var(--gold,#ffd166);color:var(--ink)}

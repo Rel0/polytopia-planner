@@ -1312,10 +1312,32 @@ window.PP = window.PP || {};
   PP.ui.quickUnit = quickUnit;
 
   // ---------------------------------------------------------------- core modes
+  // v52 (tester, B16): 8 arrows that nudge the grid / the new screenshot – a tap moves 1 screen pixel, holding repeats faster.
+  // padHtml() → the buttons (data-pad="dx,dy"); bindPad(el, move(dx, dy) in image px, done()) wires them up.
+  const PAD = [[-1, -1, '↖'], [0, -1, '↑'], [1, -1, '↗'], [-1, 0, '←'], null, [1, 0, '→'], [-1, 1, '↙'], [0, 1, '↓'], [1, 1, '↘']];
+  const padHtml = (mid) => '<div class="dpad" role="group" aria-label="Move by a few pixels">' +
+    PAD.map(d => (d ? `<button type="button" data-pad="${d[0]},${d[1]}" aria-label="Move ${d[2]}">${d[2]}</button>` : (mid || '<i></i>'))).join('') + '</div>';
+  function bindPad(el, move, done) {
+    let tm = 0, n = 0;
+    const stop = () => { if (!tm) return; clearTimeout(tm); tm = 0; done(); };
+    el.onpointerdown = ev => {
+      const b = ev.target.closest('button[data-pad]'); if (!b) return;
+      ev.preventDefault();
+      const [dx, dy] = b.dataset.pad.split(',').map(Number);
+      n = 0;
+      const step = () => { const k = (n < 6 ? 1 : n < 20 ? 3 : 8) / view.s; move(dx * k, dy * k); PP.board.redraw(); n++; tm = setTimeout(step, n === 1 ? 350 : 45); };
+      stop(); step();
+      try { b.setPointerCapture(ev.pointerId); } catch (e) { /* old browsers */ }
+    };
+    el.onpointerup = el.onpointercancel = el.onlostpointercapture = stop;
+  }
   // calibrate mode – steps: 'auto' (confirm detected grid), 'tune' (fine-tune), 1/2 (manual 2-tap measurement)
   const RATIO = 0.6; // Polytopia: tile height/width, rotation 0 (fixed camera)
-  const cal = { step: 'tune', p1: null, drag: null, pinch: null, next: null, adv: false, fingers: 'grid' };
+  const cal = { step: 'tune', p1: null, drag: null, pinch: null, next: null, adv: false, fingers: 'grid', anchor: null, pick: false };
+  // v52 (tester, B17): the tile that stays put when the grid gets bigger / smaller – chosen by the user (📌), else the
+  // tile in the middle of the screen
   function calAnchorTile() {
+    if (cal.anchor) return { c: cal.anchor.c, r: cal.anchor.r };
     const p = toImage(cw / 2, ch / 2);
     return PP.grid.toTile(p.x, p.y);
   }
@@ -1366,7 +1388,8 @@ window.PP = window.PP || {};
     const w = PP.grid.params().w * f, lim = calWLimits();
     if (w < lim.min || w > lim.max) { toast(f > 1 ? 'Tiles can\'t get bigger' : 'Tiles can\'t get smaller'); return; }
     let det = null;
-    if (img && PP.vision && PP.vision.detectGrid) { try { det = PP.vision.detectGrid(img, { wMin: w * 0.97, wMax: w * 1.03 }); } catch (e) { det = null; } }
+    // v52: with an anchor tile (📌) no snapping to the detected grid – the anchor tile stays exactly where it is
+    if (img && !cal.anchor && PP.vision && PP.vision.detectGrid) { try { det = PP.vision.detectGrid(img, { wMin: w * 0.97, wMax: w * 1.03 }); } catch (e) { det = null; } }
     if (det && det.w > 0) applyDetected(det);
     else {
       const at = calAnchorTile(), keep = PP.grid.center(at.c, at.r), g = S().grid;
@@ -1385,9 +1408,10 @@ window.PP = window.PP || {};
     hint: () => (cal.step === 'auto' ? 'Do the lines sit on the tile edges?'
       : cal.step === 1 ? '① Tap exactly on the center of a tile'
         : cal.step === 2 ? '② Now the center of the tile to its right'
+          : cal.pick ? '📌 Tap the tile that should stay put when you resize the grid'
           : cal.fingers === 'map' ? 'Drag/pinch: move & zoom the map · Tap: center a tile'
             : 'Drag: move grid · Pinch: resize grid · Tap: center a tile'),
-    onEnter() { calReset(cal.next || 'tune'); cal.next = null; cal.fingers = 'grid'; },
+    onEnter() { calReset(cal.next || 'tune'); cal.next = null; cal.fingers = 'grid'; cal.anchor = null; cal.pick = false; },
     wantsDrag() { return cal.step === 'tune' && cal.fingers === 'grid'; },
     wantsPinch() { return cal.step === 'tune' && cal.fingers === 'grid'; },
     // two fingers scale the grid around the pinch center (and move it with the fingers' midpoint):
@@ -1400,6 +1424,8 @@ window.PP = window.PP || {};
         const lim = calWLimits(), f = clamp(q.f, lim.min / z.w, lim.max / z.w);
         g.ux = z.ux * f; g.uy = z.uy * f; g.vx = z.vx * f; g.vy = z.vy * f;
         g.ox = q.p.x + f * (z.ox - q.p0.x); g.oy = q.p.y + f * (z.oy - q.p0.y);
+        // v52: with an anchor tile the pinch only resizes – the anchor tile's centre stays where it was
+        if (cal.anchor) { const a = cal.anchor, ax = z.ox + a.c * z.ux + a.r * z.vx, ay = z.oy + a.c * z.uy + a.r * z.vy; g.ox = ax - a.c * g.ux - a.r * g.vx; g.oy = ay - a.c * g.uy - a.r * g.vy; }
         calShowW();
       } else if (phase === 'end') { cal.pinch = null; commit(); }
       else { Object.assign(g, { ox: z.ox, oy: z.oy, ux: z.ux, uy: z.uy, vx: z.vx, vy: z.vy }); cal.pinch = null; PP.board.redraw(); }
@@ -1418,6 +1444,7 @@ window.PP = window.PP || {};
         toast('Grid set – now fine-tune it');
         return;
       }
+      if (cal.pick) { cal.anchor = { c: t.c, r: t.r }; cal.pick = false; refresh(); PP.board.redraw(); toast('📌 This tile stays put when you resize the grid'); return; }
       // tune: snap the tapped tile's center to the tap position
       const g = S().grid, c0 = PP.grid.center(t.c, t.r);
       g.ox += t.x - c0.x; g.oy += t.y - c0.y; commit();
@@ -1431,6 +1458,13 @@ window.PP = window.PP || {};
       else { g.ox = cal.drag.ox; g.oy = cal.drag.oy; cal.drag = null; PP.board.redraw(); }
     },
     drawOver(c) {
+      if (cal.step === 'tune' && cal.anchor) {
+        const a = cal.anchor, pts = PP.grid.corners(a.c, a.r).map(q => toScreen(q.x, q.y)), m = toScreen(PP.grid.center(a.c, a.r).x, PP.grid.center(a.c, a.r).y);
+        c.save(); c.beginPath(); pts.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath();
+        c.fillStyle = 'rgba(255,209,102,.28)'; c.fill(); c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.55)'; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = '#ffd166'; c.stroke();
+        c.font = '18px "Apple Color Emoji","Segoe UI Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('📌', m.x, m.y);
+        c.restore();
+      }
       if (cal.step !== 2 || !cal.p1) return;
       const p = toScreen(cal.p1.x, cal.p1.y);
       c.save();
@@ -1468,6 +1502,7 @@ window.PP = window.PP || {};
         el.innerHTML = `
           <div class="row between"><b>📐 Adjust grid</b><span class="muted small">Tile <b id="calW">${fmt(p.w, 1)} px</b></span></div>
           <div class="seg" role="group" aria-label="Fingers move"><button data-cal="fg" class="${gm ? 'on' : ''}">▦ Move grid</button><button data-cal="fm" class="${gm ? '' : 'on'}">🗺 Move map</button></div>
+          <div class="calmove">${padHtml()}<div class="calanc"><button data-cal="anchor" class="${cal.anchor || cal.pick ? 'on' : ''}" title="Pick a tile that stays put when you resize the grid">📌 ${cal.pick ? 'Tap a tile…' : cal.anchor ? 'Anchor ' + cal.anchor.c + '/' + cal.anchor.r : 'Anchor tile'}</button>${cal.anchor ? '<button data-cal="anchor0" title="No anchor (the middle of the screen stays put)">✕</button>' : ''}<small>${cal.anchor ? 'stays put when you resize' : 'the tile that stays put when you resize'}</small></div></div>
           ${SCALE_ROW}
           <div class="lbl">Tile size (fine)</div>
           <div class="hprow"><button data-cal="w-" aria-label="smaller">−</button><input id="calWR" type="range" min="${minW}" max="${maxW}" step="${(maxW - minW) / 2000}" value="${clamp(p.w, minW, maxW)}"><button data-cal="w+" aria-label="larger">+</button></div>
@@ -1479,6 +1514,8 @@ window.PP = window.PP || {};
           <div class="btnrow">${isImg ? '<button data-cal="auto">↺ Reset to auto</button>' : '<button data-cal="restart">📏 2 Taps</button>'}<button class="primary" data-cal="done">✓ Done</button></div>`;
         const det = el.querySelector('details');
         if (det) det.ontoggle = () => { cal.adv = det.open; };
+        const pad = el.querySelector('.dpad');
+        if (pad) bindPad(pad, (dx, dy) => { const g = S().grid; g.ox += dx; g.oy += dy; }, () => commit());
       }
       el.onclick = ev => {
         const b = ev.target.closest('button'); if (!b || !b.dataset.cal) return;
@@ -1494,6 +1531,8 @@ window.PP = window.PP || {};
           else toast('No grid detected – please adjust it by hand');
         }
         else if (a === 'fg' || a === 'fm') { cal.fingers = a === 'fg' ? 'grid' : 'map'; refresh(); }
+        else if (a === 'anchor') { cal.pick = !cal.pick; refresh(); }
+        else if (a === 'anchor0') { cal.anchor = null; cal.pick = false; refresh(); PP.board.redraw(); }
         else if (a === 'w-' || a === 'w+') { PP.grid.setParams(p.w * (a === 'w+' ? 1.002 : 1 / 1.002), p.ratio, 0, at.c, at.r); commit(); }
         else if (a === 'r0') { PP.grid.setParams(p.w, RATIO, 0, at.c, at.r); commit(); }
       };
@@ -1780,11 +1819,13 @@ window.PP = window.PP || {};
       if (!al) { el.innerHTML = ''; return; }
       // collapsed (default): only ✓ Fits and a handle to open the options – the pictures get the screen
       if (!al.open) {
-        el.innerHTML = `<div class="btnrow big" style="margin-top:0"><button data-al="open" style="flex:0 0 auto;padding:9px 12px">⌃ Options</button>` +
-          `<button class="primary" data-al="ok">✓ Fits – use the new screenshot</button></div>`;
+        el.innerHTML = `<div class="almove">${padHtml()}<div class="btnrow big" style="margin-top:0;flex:1;flex-direction:column"><button data-al="open" style="padding:9px 12px">⌃ Options</button>` +
+          `<button class="primary" data-al="ok">✓ Fits – use the new screenshot</button></div></div>`;
       } else el.innerHTML = `<div class="btnrow" style="margin-top:0"><button data-al="open">⌄ Hide options</button></div><div class="calok"${al.sure ? '' : ' style="background:rgba(255,170,0,.14)"'}><b>${al.sure ? 'New screenshot laid over the old one – check it' : 'Please lay the new screenshot onto the old one'}</b></div>
         <div class="lbl">Fingers move:</div>
         <div class="btnrow"><button data-al="f" data-v="shot" class="${al.fingers !== 'map' ? 'primary' : ''}">🖼️ New screenshot</button><button data-al="f" data-v="map" class="${al.fingers === 'map' ? 'primary' : ''}">🗺️ Map (zoom to check)</button></div>
+        <div class="lbl">Move the new screenshot a little:</div>
+        <div class="almove">${padHtml()}</div>
         <div class="lbl">Size: ${Math.round(al.s * 100)} %</div>
         <div class="btnrow"><button data-al="s" data-v="0.95">−5 %</button><button data-al="s" data-v="0.99">−1 %</button><button data-al="s" data-v="1.01">+1 %</button><button data-al="s" data-v="1.05">+5 %</button></div>
         <div class="lbl">See more of: old ← → new</div>
@@ -1804,6 +1845,8 @@ window.PP = window.PP || {};
         }
       };
       el.oninput = ev => { if (ev.target.id === 'alA' && al) { al.alpha = +ev.target.value; PP.board.redraw(); } };
+      const pad = el.querySelector('.dpad');
+      if (pad) bindPad(pad, (dx, dy) => { if (al) { al.tx += dx; al.ty += dy; } }, () => {});
     },
   });
   function newScreenshot(file, force) {
