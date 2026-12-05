@@ -313,3 +313,9 @@
 :root.look-poster header .hbtn.undo,:root.look-poster header .hbtn.undo:disabled{opacity:1;color:var(--ink);transform:translateY(-2px);box-shadow:0 10px 22px rgba(10,25,49,.28),0 3px 6px rgba(10,25,49,.22),0 0 0 1px rgba(10,25,49,.08),inset 0 1px 0 #fff}
 :root.look-poster header .hbtn.undo:active{transform:translateY(0);box-shadow:0 3px 8px rgba(10,25,49,.22),0 0 0 1px rgba(10,25,49,.08)}
 :root.look-poster header .hbtn.undo:disabled svg{opacity:.55}
+:root.look-poster header .hbtn.undo,:root.look-poster header .hbtn.undo:disabled{transform:translateY(-1px);box-shadow:0 6px 14px rgba(10,25,49,.2),0 2px 4px rgba(10,25,49,.16),0 0 0 1px rgba(10,25,49,.06),inset 0 1px 0 #fff}
+:root.look-poster header .gname{border-radius:12px!important;background:#fbfbfa;box-shadow:0 6px 14px rgba(10,25,49,.2),0 2px 4px rgba(10,25,49,.16),0 0 0 1px rgba(10,25,49,.06)!important;transform:translateY(-1px)}
+:root.look-poster header .budget{border-radius:12px!important;box-shadow:0 6px 14px rgba(10,25,49,.24),0 2px 4px rgba(10,25,49,.18)!important;transform:translateY(-1px)}
+:root.look-poster header .gname:active,:root.look-poster header .budget:active{transform:translateY(0)}
+:root.look-poster .dpad button.pin{color:#3a7cb8}
+:root.look-poster .dpad button.pin.on{background:#dbeaf7;box-shadow:inset 0 0 0 1.5px #3a7cb8}

@@ -410,3 +410,9 @@ header .hbtn.undo{color:#0a1931;box-shadow:0 10px 22px rgba(10,25,49,.28),0 3px 
 header .hbtn.undo:active{transform:translateY(0);box-shadow:0 3px 8px rgba(10,25,49,.22),0 0 0 1px rgba(10,25,49,.08)}
 header .hbtn.undo:disabled{opacity:1;box-shadow:0 10px 22px rgba(10,25,49,.28),0 3px 6px rgba(10,25,49,.22),0 0 0 1px rgba(10,25,49,.08),inset 0 1px 0 #fff}
 header .hbtn.undo:disabled svg{opacity:.55}
+/* v52 (user): header keys raised a little less, the game name and the stars raised the same way; pin back to the first blue */
+header .hbtn.undo,header .hbtn.undo:disabled{transform:translateY(-1px);box-shadow:0 6px 14px rgba(10,25,49,.2),0 2px 4px rgba(10,25,49,.16),0 0 0 1px rgba(10,25,49,.06),inset 0 1px 0 #fff}
+header .gname,header .budget{border-radius:12px;transform:translateY(-1px);box-shadow:0 6px 14px rgba(10,25,49,.2),0 2px 4px rgba(10,25,49,.16),0 0 0 1px rgba(10,25,49,.06);transition:transform .08s,box-shadow .08s}
+header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 2px 6px rgba(10,25,49,.18)}
+.dpad button.pin,.calanc .pintx{color:#3a7cb8}
+.dpad button.pin.on{background:#dbeaf7;border-color:#3a7cb8}
