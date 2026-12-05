@@ -403,3 +403,10 @@ header .hbtn.undo:active{transform:translateY(1px);box-shadow:0 2px 6px rgba(15,
 header .hbtn.undo:disabled{opacity:.45;box-shadow:0 3px 8px rgba(15,30,50,.1)}
 .dpad button.pin,.calanc .pintx{color:#1f6b3a}
 .dpad button.pin.on{background:#e3f1e7;border-color:#1f6b3a}
+/* v52 (user): pin + its text in a deep red; undo key stands out more, its arrow in the text colour */
+.dpad button.pin,.calanc .pintx{color:#8b1a1a}
+.dpad button.pin.on{background:#f6e3e3;border-color:#8b1a1a}
+header .hbtn.undo{color:#0a1931;box-shadow:0 10px 22px rgba(10,25,49,.28),0 3px 6px rgba(10,25,49,.22),0 0 0 1px rgba(10,25,49,.08),inset 0 1px 0 #fff;transform:translateY(-2px)}
+header .hbtn.undo:active{transform:translateY(0);box-shadow:0 3px 8px rgba(10,25,49,.22),0 0 0 1px rgba(10,25,49,.08)}
+header .hbtn.undo:disabled{opacity:1;box-shadow:0 10px 22px rgba(10,25,49,.28),0 3px 6px rgba(10,25,49,.22),0 0 0 1px rgba(10,25,49,.08),inset 0 1px 0 #fff}
+header .hbtn.undo:disabled svg{opacity:.55}
