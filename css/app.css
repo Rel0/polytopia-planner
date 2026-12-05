@@ -384,3 +384,9 @@ header .gname:hover{background:rgba(255,255,255,.24)}
 .calanc button{margin:0}
 .calanc button.on{background:#ffd166;color:#1a1200;border-color:#ffd166}
 .calanc small{flex-basis:100%;opacity:.75;font-size:12px}
+/* v52 (user): dark rounded pointer arrows, the pin in the middle */
+.dpad button{color:#1f2937;background:rgba(255,255,255,.85)}
+.dpad button svg{display:block}
+.dpad button.pin{font-size:16px}
+.dpad button.pin.on{background:#ffd166;border-color:#e0b23f}
+.calanc{font-size:13px;font-weight:600}

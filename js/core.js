@@ -1314,9 +1314,11 @@ window.PP = window.PP || {};
   // ---------------------------------------------------------------- core modes
   // v52 (tester, B16): 8 arrows that nudge the grid / the new screenshot – a tap moves 1 screen pixel, holding repeats faster.
   // padHtml() → the buttons (data-pad="dx,dy"); bindPad(el, move(dx, dy) in image px, done()) wires them up.
-  const PAD = [[-1, -1, '↖'], [0, -1, '↑'], [1, -1, '↗'], [-1, 0, '←'], null, [1, 0, '→'], [-1, 1, '↙'], [0, 1, '↓'], [1, 1, '↘']];
+  const PAD = [[-1, -1, 'up left'], [0, -1, 'up'], [1, -1, 'up right'], [-1, 0, 'left'], null, [1, 0, 'right'], [-1, 1, 'down left'], [0, 1, 'down'], [1, 1, 'down right']];
+  // v52 (user): a rounded pointer arrow (pointing up, turned per direction)
+  const padArrow = (dx, dy) => `<svg viewBox="-12 -12 24 24" width="18" height="18" aria-hidden="true" style="transform:rotate(${Math.round(Math.atan2(dx, -dy) * 180 / Math.PI)}deg)"><path d="M0 -8.5 L7 7.5 L0 3.5 L-7 7.5 Z" fill="currentColor" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
   const padHtml = (mid) => '<div class="dpad" role="group" aria-label="Move by a few pixels">' +
-    PAD.map(d => (d ? `<button type="button" data-pad="${d[0]},${d[1]}" aria-label="Move ${d[2]}">${d[2]}</button>` : (mid || '<i></i>'))).join('') + '</div>';
+    PAD.map(d => (d ? `<button type="button" data-pad="${d[0]},${d[1]}" aria-label="Move ${d[2]}" title="Move ${d[2]}">${padArrow(d[0], d[1])}</button>` : (mid || '<i></i>'))).join('') + '</div>';
   function bindPad(el, move, done) {
     let tm = 0, n = 0;
     const stop = () => { if (!tm) return; clearTimeout(tm); tm = 0; done(); };
@@ -1399,8 +1401,6 @@ window.PP = window.PP || {};
     commit(); calShowW();
     toast(f > 1 ? 'Tiles 2× bigger' : 'Tiles half the size');
   }
-  const SCALE_ROW = '<div class="lbl">Wrong size?</div>' +
-    '<div class="btnrow"><button data-cal="half" title="Each diamond covers several tiles">½ Diamonds too big</button><button data-cal="dbl" title="A tile is split into several diamonds">2× Diamonds too small</button></div>';
   const fmt = (v, d) => v.toFixed(d);
   PP.modes.register('calibrate', {
     label: 'Grid',
@@ -1478,7 +1478,6 @@ window.PP = window.PP || {};
         const unsure = lastDetect && lastDetect.conf != null && lastDetect.conf < 0.6;
         el.innerHTML = `
           <div class="calok"${unsure ? ' style="background:rgba(255,170,0,.14)"' : ''}><b${unsure ? ' style="color:#ffb703"' : ''}>${unsure ? 'Grid detected – not quite sure, please check' : 'Grid detected automatically ✓ – does it fit?'}</b></div>
-          ${SCALE_ROW}
           <div class="btnrow big"><button data-cal="tune">✏️ Adjust</button><button class="primary" data-cal="done">✓ Looks good</button></div>`;
       } else if (cal.step === 1 || cal.step === 2) {
         const st = n => (cal.step === n ? 'cur' : cal.step > n ? 'done' : '');
@@ -1502,18 +1501,10 @@ window.PP = window.PP || {};
         el.innerHTML = `
           <div class="row between"><b>📐 Adjust grid</b><span class="muted small">Tile <b id="calW">${fmt(p.w, 1)} px</b></span></div>
           <div class="seg" role="group" aria-label="Fingers move"><button data-cal="fg" class="${gm ? 'on' : ''}">▦ Move grid</button><button data-cal="fm" class="${gm ? '' : 'on'}">🗺 Move map</button></div>
-          <div class="calmove">${padHtml()}<div class="calanc"><button data-cal="anchor" class="${cal.anchor || cal.pick ? 'on' : ''}" title="Pick a tile that stays put when you resize the grid">📌 ${cal.pick ? 'Tap a tile…' : cal.anchor ? 'Anchor ' + cal.anchor.c + '/' + cal.anchor.r : 'Anchor tile'}</button>${cal.anchor ? '<button data-cal="anchor0" title="No anchor (the middle of the screen stays put)">✕</button>' : ''}<small>${cal.anchor ? 'stays put when you resize' : 'the tile that stays put when you resize'}</small></div></div>
-          ${SCALE_ROW}
+          <div class="calmove">${padHtml(`<button type="button" data-cal="anchor" class="pin ${cal.anchor || cal.pick ? 'on' : ''}" title="Pin a tile – it stays put when you resize the grid" aria-label="Pin a tile">📌</button>`)}<div class="calanc"><span>${cal.pick ? 'Tap a tile' : cal.anchor ? 'Pinned: ' + cal.anchor.c + '/' + cal.anchor.r : 'Pin a tile'}</span>${cal.anchor ? '<button data-cal="anchor0" title="Unpin">✕</button>' : ''}</div></div>
           <div class="lbl">Tile size (fine)</div>
           <div class="hprow"><button data-cal="w-" aria-label="smaller">−</button><input id="calWR" type="range" min="${minW}" max="${maxW}" step="${(maxW - minW) / 2000}" value="${clamp(p.w, minW, maxW)}"><button data-cal="w+" aria-label="larger">+</button></div>
-          <details class="adv" ${cal.adv ? 'open' : ''}><summary>Advanced</summary>
-            <div class="lbl">Height/width ratio <b id="calR">${fmt(p.ratio, 3)}</b></div>
-            <div class="hprow"><input id="calRR" type="range" min="0.45" max="0.8" step="0.005" value="${clamp(p.ratio, 0.45, 0.8)}"><button data-cal="r0">0.6</button></div>
-            <div class="btnrow"><button data-cal="restart">📏 Measure with 2 taps</button></div>
-          </details>
           <div class="btnrow">${isImg ? '<button data-cal="auto">↺ Reset to auto</button>' : '<button data-cal="restart">📏 2 Taps</button>'}<button class="primary" data-cal="done">✓ Done</button></div>`;
-        const det = el.querySelector('details');
-        if (det) det.ontoggle = () => { cal.adv = det.open; };
         const pad = el.querySelector('.dpad');
         if (pad) bindPad(pad, (dx, dy) => { const g = S().grid; g.ox += dx; g.oy += dy; }, () => commit());
       }
