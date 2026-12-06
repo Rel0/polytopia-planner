@@ -1371,7 +1371,10 @@
   // already chosen), then every left-out city again on top of the result, then left-out NEIGHBOURS in pairs (only
   // neighbours can help each other). Result per city: take it or not, the ★ it adds, its cost, synergy partners.
   const GROW_ALL_MAX = 5;
-  const growSolves = n => (n <= GROW_ALL_MAX ? 2 ** n : 3 * n + 4);
+  // v52 (A6: "plan 40 of ≈45" kept rising): an upper bound over all phases – the sets (all of them up to GROW_ALL_MAX
+  // cities; else base + alone + adding one by one + local search (capped at 6 n) + each city left out), and the growth
+  // order (at most n(n+1)/2 plans). The search may finish earlier; it never counts past it.
+  const growSolves = n => (n <= GROW_ALL_MAX ? 2 ** n : 1 + 2 * n + 6 * n + n) + n * (n + 1) / 2;
   function startGrowth(res) {
     if (!res || !res.best) return;
     const skip = growSkip(), A = area(), cand = A.cities.filter(ci => ci.rad === 1 && !skip.has(key(ci.c, ci.r))).map(ci => ({ key: key(ci.c, ci.r), name: cityName(ci, ci.k), k: ci.k, c: ci.c, r: ci.r }));
@@ -1416,7 +1419,6 @@
         }
         return out;
       }
-      if (keys.length > 1) g.total = Math.max(g.total, g.done + keys.length * (keys.length - 1) / 2);
       while (ord.length < keys.length) {
         let best = null;
         const left = keys.filter(k => ord.indexOf(k) < 0);
@@ -1470,7 +1472,6 @@
         const rs = await parMap(masks, m => solve(setOf(m))); if (!rs) return;
         masks.forEach((m, i) => { const set = setOf(m); if (better(rs[i], set, bestR, bestSet)) { bestR = rs[i]; bestSet = set; } });
       } else {
-        g.total = 3 * n + 4;
         if (!(await parMap(cand, c => solve(new Set([c.key]))))) return;
         const aloneOf = c => got(new Set([c.key])).income - base.income;
         const order = cand.slice().sort((a, b) => aloneOf(b) - aloneOf(a));
@@ -1499,6 +1500,8 @@
           }
         }
       }
+      // v52 (A6): the sets are done – from here only "each city left out" and the order of the chosen ones are left
+      { const k = bestSet.size; g.total = Math.max(g.done + 1, Math.min(g.total, g.done + k + k * (k + 1) / 2)); }
       // what each chosen city adds on top of the others (exact: the choice without it)
       if (bestSet.size && !(await parMap([...bestSet], k => solve(new Set([...bestSet].filter(x => x !== k)))))) return;
       // v49: Border Growth only where it adds ★/turn – a plan that is just cheaper is not worth the +3 population the
@@ -1793,7 +1796,7 @@
     }
     if (g.state === 'running') {
       const pct = Math.min(100, Math.round(100 * g.done / Math.max(1, g.total)));
-      return box(`<div class="mk-prog"><div class="bar"><i style="width:${pct}%;background:#7bd389"></i></div><span><span class="mk-spin"></span>checking plan ${Math.min(g.done + 1, g.total)} of ${g.exhaustive ? '' : '≈'}${g.total}…</span></div>`);
+      return box(`<div class="mk-prog"><div class="bar"><i style="width:${pct}%;background:#7bd389"></i></div><span><span class="mk-spin"></span>checking plan ${Math.min(g.done + 1, g.total)} of max. ${g.total}…</span></div>`);
     }
     const nm = (k, name) => `<b class="cn" style="color:${cityCol(k)};--cc:${cityCol(k)}">${esc(name)}</b>`;
     const take = g.cities.filter(c => c.take).sort((a, b) => b.gain - a.gain), noTake = g.cities.filter(c => !c.take).sort((a, b) => b.alone - a.alone);
@@ -3048,7 +3051,7 @@
   // v49: a check running in the background (Border Growth, techs) – also visible on the map with the panel collapsed
   function bgProg() {
     const g = growthNow(), t = techNow(), pc = x => Math.min(100, Math.round(100 * x.done / Math.max(1, x.total)));
-    if (g && g.state === 'running') return { pct: pc(g), tx: `🌱 Border Growth · plan ${Math.min(g.done + 1, g.total)} of ${g.exhaustive ? '' : '≈'}${g.total}` };
+    if (g && g.state === 'running') return { pct: pc(g), tx: `🌱 Border Growth · plan ${Math.min(g.done + 1, g.total)} of max. ${g.total}` };
     if (g && g.ordering) return { pct: null, tx: '🌱 Border Growth · working out the order…' };
     if (t && t.state === 'running') return { pct: pc(t), tx: `🔬 Techs · plan ${Math.min(t.done + 1, t.total)} of ≈${t.total}` };
     return null;
