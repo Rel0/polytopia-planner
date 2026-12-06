@@ -346,7 +346,8 @@ window.PP = window.PP || {};
     unitAt: (c, r) => S().units.find(u => u.c === c && u.r === r) || null,
     cityAt: (c, r) => S().cities.find(x => x.c === c && x.r === r) || null,
     // v51 (issue #2): no city within 2 tiles of another one – a known city on one of the 24 tiles around (c, r)
-    cityNear: (c, r) => S().cities.find(x => x && !(x.c === c && x.r === r) && Math.max(Math.abs(x.c - c), Math.abs(x.r - r)) <= 2) || null,
+    // v52: only cities the user set count (not the detection's suggestions, not ones taken away)
+    cityNear: (c, r) => { const nc = (S().build && S().build.noCity) || []; return S().cities.find(x => x && x.src !== 'auto' && !(x.c === c && x.r === r) && nc.indexOf(x.c + ',' + x.r) < 0 && Math.max(Math.abs(x.c - c), Math.abs(x.r - r)) <= 2) || null; },
     unit: id => S().units.find(u => u.id === id) || null,
     city: id => S().cities.find(x => x.id === id) || null,
   };

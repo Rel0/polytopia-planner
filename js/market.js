@@ -2356,7 +2356,8 @@
     }
     if (!isCityAt(c, r)) {
       const n = cityNeighbour(c, r);
-      if (n && n.det && n.d === 1 && !cityNeighbour(c, r, n)) { if (noCity().indexOf(key(n.c, n.r)) < 0) noCity().push(key(n.c, n.r)); toast('City moved here – the detection was one tile off', 2200); }
+      // v52: a suggestion close by never blocks – it is replaced by the city you set
+      if (n && n.det) { const k = dropSuggestions(c, r); toast(k ? 'City set here – the suggestion next to it is gone' : 'City set here', 2200); }
       else if (n) { cityNearHere(c, r); return; }
     }
     const was = isCityAt(c, r), n = selectCity(c, r, 1);
@@ -2365,19 +2366,37 @@
   // v51 (issue #2): cities are at least 2 tiles apart – no new city next to a known or detected one (says which)
   // v51 (issue #2): no city within CITY_GAP tiles of another one (Chebyshev: the 24 tiles around, diagonals included)
   const CITY_GAP = 2;
+  // v52 (user): only cities YOU set count for the 2-tile rule (chosen in ①, marked enemy, marked by hand / in Costs);
+  // the detection's suggestions (dashed rings, cities the app found itself) never block – a city next to one replaces it.
+  // → the nearest user city ({ det: false }) if there is one, else the nearest suggestion ({ det: true, d })
   function cityNeighbour(c, r, except) {
     const ex = except ? key(except.c, except.r) : null, det = detectedList();
+    let sug = null;
+    for (let dc = -CITY_GAP; dc <= CITY_GAP; dc++) for (let dr = -CITY_GAP; dr <= CITY_GAP; dr++) {
+      if (!dc && !dr) continue;
+      const x = c + dc, y = r + dr, k = key(x, y), d = Math.max(Math.abs(dc), Math.abs(dr));
+      if (k === ex || noCity().indexOf(k) >= 0) continue;
+      const ce = cityEntry(x, y), t = S().tiles[k];
+      if (selAt(x, y) || enemyAt(x, y) || (ce && ce.src !== 'auto') || (t && t.city && t.src !== 'auto')) return { c: x, r: y, det: false };
+      if (!sug || d < sug.d) { if (ce || isCityAt(x, y) || det.some(q => q.c === x && q.r === y)) sug = { c: x, r: y, det: true, d }; }
+    }
+    return sug;
+  }
+  // the suggestions within 2 tiles of (c, r) go away (a city is set there)
+  function dropSuggestions(c, r) {
+    let n = 0;
     for (let dc = -CITY_GAP; dc <= CITY_GAP; dc++) for (let dr = -CITY_GAP; dr <= CITY_GAP; dr++) {
       if (!dc && !dr) continue;
       const x = c + dc, y = r + dr, k = key(x, y);
-      if (k === ex || noCity().indexOf(k) >= 0) continue;
-      if (cityEntry(x, y) || isCityAt(x, y) || selAt(x, y) || enemyAt(x, y)) return { c: x, r: y, det: false };
-      if (det.some(d => d.c === x && d.r === y)) return { c: x, r: y, det: true, d: Math.max(Math.abs(dc), Math.abs(dr)) };
+      if (noCity().indexOf(k) >= 0 || selAt(x, y) || enemyAt(x, y)) continue;
+      const ce = cityEntry(x, y), t = S().tiles[k];
+      if ((ce && ce.src !== 'auto') || (t && t.city && t.src !== 'auto')) continue;
+      if (ce || isCityAt(x, y) || detectedList().some(q => q.c === x && q.r === y)) { noCity().push(k); n++; }
     }
-    return null;
+    return n;
   }
   function cityNearHere(c, r, except) {
-    const n = cityNeighbour(c, r, except); if (!n) return false;
+    const n = cityNeighbour(c, r, except); if (!n || n.det) return false; // v52: suggestions never block
     toast('No city within 2 tiles of another one – ' + cityLabel(n.c, n.r) + ' is too close', 2200);
     return true;
   }
@@ -2485,6 +2504,7 @@
     if (id === 'city') {
       // a city inside the area is one of the planned cities (own territory 3×3)
       if (on && cityNearHere(c, r)) return;
+      if (on) dropSuggestions(c, r);
       if (on) { upsertCity(c, r, 'user', { side: 'me' }); storeTile(c, r, { terrain: 'field', res: [], bld: null }); selectCity(c, r); }
       else { unselectCity(c, r); removeCity(c, r); delete S().tiles[k]; }
       return;

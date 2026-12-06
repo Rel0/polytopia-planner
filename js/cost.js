@@ -544,7 +544,7 @@ window.PP = window.PP || {};
     if (cityAt(c, r)) return null;
     // marked cities and – if the Market tool is there – also the detected ones (name plates), diagonals included
     var n = PP.find && PP.find.cityNear ? PP.find.cityNear(c, r) : null;
-    if (!n && PP.market && PP.market.cityNeighbour) { var m = PP.market.cityNeighbour(c, r); if (m) n = { name: '', c: m.c, r: m.r }; }
+    if (!n && PP.market && PP.market.cityNeighbour) { var m = PP.market.cityNeighbour(c, r); if (m && !m.det) n = { name: '', c: m.c, r: m.r }; } // v52: suggestions never block
     if (n) toast('No city within 2 tiles of another one – ' + (n.name || 'the city at ' + n.c + '/' + n.r) + ' is too close', 2200);
     return n;
   }
