@@ -1753,13 +1753,34 @@
     for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) if (!same(area([keys[i], keys[j]]), area([keys[j], keys[i]]))) return false;
     return true;
   }
+  // v52 (tester D3): the order only matters between cities that compete for the same tiles. Pairwise: A before B and B before
+  // A give other owners → they compete (the tiles that change hands are the contested ones). Competing cities form
+  // groups; each group has its own order (numbered 1, 2 … inside it), every other growing city grows any time.
+  // keys: growing cities in the planned order → { of: key → { grp, n } (only cities in a group), groups: [[keys]], tiles: Set }
+  let grpMemo = { sig: '', v: null };
+  function growGroups(keys) {
+    const sig = keys.join('|') + '#' + JSON.stringify(M().edits || {}) + '#' + selCities().map(s => s.c + ',' + s.r + ',' + s.rad).join(';');
+    if (grpMemo.sig === sig) return grpMemo.v;
+    const par = keys.map((k, i) => i), find = i => (par[i] === i ? i : (par[i] = find(par[i]))), tiles = new Set();
+    for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
+      const A = area([keys[i], keys[j]]), B = area([keys[j], keys[i]]); let hit = false;
+      for (const [k, v] of A.owner) if (B.owner.get(k) !== v) { tiles.add(k); hit = true; }
+      for (const [k, v] of B.owner) if (A.owner.get(k) !== v) { tiles.add(k); hit = true; }
+      if (hit) par[find(j)] = find(i);
+    }
+    const by = new Map(); keys.forEach((k, i) => { const r = find(i); (by.get(r) || by.set(r, []).get(r)).push(k); });
+    const groups = [...by.values()].filter(g => g.length > 1), of = new Map();
+    groups.forEach((g, gi) => g.forEach((k, n) => of.set(k, { grp: gi, n: n + 1 })));
+    return (grpMemo = { sig, v: { of, groups, tiles } }).v;
+  }
   // v47 the order to take Border Growth in (the one that grows first gets the free tiles between growing cities)
   function orderHtml(g) {
     if (g.ordering) return '<div class="mk-note" style="margin:0 0 8px"><span class="mk-spin"></span>working out the order…</div>';
     const o = g.order; if (!o || o.length < 2) return '';
     if (o[0].free) return '<div class="mk-note" style="margin:0 0 8px">🌱 <b>Order doesn\'t matter</b> – no tile between these cities that two of them could take, so grow them in any order.</div>';
     const nm = s => `<b class="cn" style="color:${cityCol(s.k)};--cc:${cityCol(s.k)}">${esc(s.name)}</b>`;
-    let h = '<div class="gw-ord"><div class="gw-oh">🌱 Order</div>' + o.map((s, i) => `<div class="gw-os"><span class="n">${i + 1}</span>${nm(s)}<span class="v">${s.gain > 0 ? '+' + s.gain + ' ★/turn' : s.gain < 0 ? s.gain + ' ★/turn' : '±0'}</span></div>`).join('');
+    const G = growGroups(o.map(s => s.key));
+    let h = '<div class="gw-ord"><div class="gw-oh">🌱 Order' + (G.groups.length ? ` <small style="font-weight:400;opacity:.75">${G.groups.length > 1 ? 'only inside each group – the groups are independent' : 'only where cities compete for tiles (orange on the map)'}</small>` : '') + '</div>' + o.map((s, i) => `<div class="gw-os"><span class="n" title="${G.of.has(s.key) ? 'group ' + (G.of.get(s.key).grp + 1) : 'any time'}">${G.of.has(s.key) ? (G.groups.length > 1 ? String.fromCharCode(65 + G.of.get(s.key).grp) : '') + G.of.get(s.key).n : '·'}</span>${nm(s)}<span class="v">${s.gain > 0 ? '+' + s.gain + ' ★/turn' : s.gain < 0 ? s.gain + ' ★/turn' : '±0'}</span></div>`).join('');
     const last = o[o.length - 1];
     if (last.income !== g.best.income) h += `<div class="mk-note" style="margin:4px 0 0">In this order: ${g.base.income} → <b>${last.income} ★/turn</b></div>`;
     return h + '</div>';
@@ -1949,7 +1970,7 @@
     const left = () => (until - Date.now()) / 1000;
     const queue = pr.queue = [];
     pr.costSecs = costSecs;
-    if (res.proof.fast === 'waiting') queue.push('fast');
+    // v52: no Fastest payback any more – nothing to prove for it
     if (res.proof.inc === 'waiting') queue.push('inc');
     if (res.proof.cost === 'waiting') queue.push('cost');
     let dk = null; // Dinkelbach state { tag, minInc, plan, D }
@@ -2037,11 +2058,8 @@
       else if (q.cost === 'running') lines.push(`${spin}Checking for a cheaper plan…`);
       else if (q.cost === 'open') lines.push('Cheapest not proven');
     }
-    if (q.fast === 'proven') lines.push(`${ok} Fastest payback proven`);
-    else if (q.fast === 'running') lines.push(`${spin}Checking the fastest payback…`);
-    else if (q.fast === 'open') lines.push('Fastest payback not proven');
     if (q.noSolver) lines.push('<small>Check not available in this browser</small>');
-    else if ((q.cost === 'open' || q.fast === 'open') && !(q.costSecs >= COST_MORE_SECS) && !prover)
+    else if (q.cost === 'open' && !(q.costSecs >= COST_MORE_SECS) && !prover)
       lines.push(`<button class="mk-btn sm" data-a="proveMore">🔎 Keep checking (up to ${Math.round(COST_MORE_SECS / 60)} min)</button>`);
     return `<p class="mk-note">${lines.join('<br>')}${q.secs && prover ? ` <small>· ${q.secs} s</small>` : ''}</p>`;
   }
@@ -2114,8 +2132,8 @@
     return job.partial ? withSeed(Object.assign({}, job.partial, { altPending: true, etaMs: job.eta ? job.eta() : null })) : seed ? { best: Object.assign({}, seed.plan, { tag: 'best' }), alts: [], altPending: true, decision: seed.D } : { pending: true, job };
   }
   // v29: the plan options are fixed (ui.alt = tag); a missing one falls back to Best
-  const ALT_TAGS = ['best', 'fast']; // v29: Cheaper / Fewer steps removed on request
-  const altOf = (res, tag) => (!tag || tag === 'best' ? res.best
+  const ALT_TAGS = ['best']; // v29: Cheaper / Fewer steps removed on request; v52 (user): Fastest payback (ROI) removed too
+  const altOf = (res, tag) => (!tag || tag === 'best' || ALT_TAGS.indexOf(tag) < 0 ? res.best
     : (res.alts || []).find(q => q.tag === tag && (tag !== 'fewer' || q.income >= res.best.income)) || null);
   const curPlan = res => { const v = viewedPlan(); if (v) return v.plan; return res && !res.pending ? altOf(res, ui.alt) || res.best : null; };
   // v49 saved plans (per game): compare plans (e.g. with / without Border Growth) and look at one on the map
@@ -2915,7 +2933,7 @@
       const av = onlyAvail(p), of = onlyOn(p);
       // v52 (user): a dropdown – the buttons wrapped untidily
       if (av.length) h += '<label class="mk-only"><span>Show only:</span><select data-onlysel>' + `<option value="">Whole plan</option>` + av.map(f => `<option value="${f}" ${of === f ? 'selected' : ''}>${ONLY[f].on}</option>`).join('') + '</select></label>';
-      if (p && !vp) h += altsHtml(res);
+      // v52: with Fastest payback gone there is only one plan – no option cards any more
       if (p && !vp && !(res && (res.pending || res.altPending))) { const tw = savedTwin(curPlanRaw(res));
         h += tw ? `<div class="mk-note" style="margin:6px 0 0">📌 This plan is saved as <b>${esc(tw.name)}</b></div>` : `<button class="mk-btn sm" data-a="savePlan" style="margin:6px 0 0">Save this plan to compare</button>`; }
       h += plansHtml(vp ? (curPlanRaw(res)) : p);
@@ -2968,7 +2986,8 @@
       const gi = ci.rad === 1 ? growVerdict(at) : null;
       const gtxt = gi ? (gi.take ? ` · <b style="color:#7bd389">🌱 Grow: +${gi.gain} ★</b>` : ' · 👥 Pop. Growth') : '';
       // v47 planned Border Growth (from the check): its place in the order
-      const sc = selAt(ci.c, ci.r), gord = sc && sc.grow > 0 ? ` · <b style="color:#7bd389">🌱 grows${planNo() > 1 ? ' ' + sc.grow + '.' : ''} (planned)</b>` : '';
+      const sc = selAt(ci.c, ci.r), GG = sc && sc.grow > 0 ? growGroups(M().cities.filter(x => x.grow > 0).sort((a, b) => a.grow - b.grow).map(x => key(x.c, x.r))) : null, gk = GG ? GG.of.get(key(ci.c, ci.r)) : null;
+      const gord = sc && sc.grow > 0 ? ` · <b style="color:#7bd389">🌱 grows${gk ? ' ' + (GG.groups.length > 1 ? String.fromCharCode(65 + gk.grp) : '') + gk.n + '.' : ''} (planned)</b>` : '';
       return `<div class="mk-chip" style="--cc:${cityCol(k)}"><span class="dot"></span><span class="nmx">${esc(cityName(ci, k))}<small>${ci.c}/${ci.r} · ${n} tiles${gtxt}${gord}</small></span>` +
         `<span class="seg"><button data-rad="${at},1" class="${ci.rad === 1 || ci.seq ? 'on' : ''}">3×3</button><button data-rad="${at},2" class="${ci.rad === 2 && !ci.seq ? 'on' : ''}">5×5</button></span>` +
         `<button class="x" data-unsel="${at}" title="Remove" aria-label="Remove ${esc(cityName(ci, k))}">✕</button></div>`;
@@ -3228,8 +3247,10 @@
     const tip = nxt ? 'Show only: ' + ONLY[nxt].on : 'Show the whole plan again';
     const undo = av.length ? `<button class="ma-undo ${only ? 'on' : ''}" data-ma="only" title="${tip}" aria-label="${tip}" aria-pressed="${only}">${O ? O.ic : ONLY[av[0]].ic}</button>` : '';
     if (of === 'grow') {
-      const gc = growCities(), free = new Set(gc.map(g => g.no)).size < 2;
-      return undo + `<span class="ma-tx">🌱 <b>Border Growth</b>: ${gc.map(g => `<b class="cn" style="color:${cityCol(g.k)};--cc:${cityCol(g.k)}">${esc(cityName(g.ci, g.k))}</b>`).join(free ? ', ' : ' → ')}<br><small>${free ? 'any order' : 'in this order – the first one gets the tiles between them'}</small></span>`;
+      const gc = growCities(), G = growGroups(gc.map(g => key(g.ci.c, g.ci.r))), nmG = g => `<b class="cn" style="color:${cityCol(g.k)};--cc:${cityCol(g.k)}">${esc(cityName(g.ci, g.k))}</b>`;
+      const byK = new Map(gc.map(g => [key(g.ci.c, g.ci.r), g])), loose = gc.filter(g => !G.of.has(key(g.ci.c, g.ci.r)));
+      const parts = G.groups.map(gr => gr.map(k => nmG(byK.get(k))).join(' → ')).concat(loose.length ? [loose.map(nmG).join(', ') + (G.groups.length ? ' <small>(any time)</small>' : '')] : []);
+      return undo + `<span class="ma-tx">🌱 <b>Border Growth</b>: ${parts.join(' · ')}<br><small>${G.groups.length ? 'arrows: the first one gets the contested tiles (orange) · the rest any order' : 'any order – no tile two of them could take'}</small></span>`;
     }
     const t = actTarget(p), cnt = only ? `${nDone}/${plural(n, O.unit[0], O.unit[1])}` : `${nDone}/${n} built`;
     if (!t) return undo + (only ? `<span class="ma-tx">🎉 <b>All ${plural(n, O.unit[0], O.unit[1])} done</b><br><small>Tap ${O.ic} for the next view / the whole plan</small></span>`
@@ -3843,11 +3864,16 @@
   }
   // v49 "only Border Growth": the growing cities with their order number, the tiles they get dashed
   function drawGrowOnly(ctx, D, u, big) {
-    const A = area(), gc = growCities(), num = new Set(gc.map(g => g.no)).size > 1, rad = clamp(u * 0.17, 7, 12);
+    const A = area(), gc = growCities(), G = growGroups(gc.map(g => key(g.ci.c, g.ci.r))), rad = clamp(u * 0.17, 7, 12);
     for (const k of A.ring) {
       const [c, r] = k.split(',').map(Number), o = A.owner.get(k);
       diamondPath(ctx, c, r, 0.94); ctx.fillStyle = hexA(cityCol(o), 0.22); ctx.fill();
       diamondPath(ctx, c, r, 0.86); ctx.lineWidth = 2; ctx.strokeStyle = RING_COL; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // v52 (D3): the contested tiles – two growing cities could take them, the order decides
+    for (const k of G.tiles) {
+      const [c, r] = k.split(',').map(Number);
+      diamondPath(ctx, c, r, 0.8); ctx.fillStyle = 'rgba(255,159,67,.28)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ff9f43'; ctx.stroke();
     }
     for (const g of gc) {
       // the city tile with a strong green edge, a 🌱 badge (and its place in the order) – the city name stays readable
@@ -3855,7 +3881,8 @@
       diamondPath(ctx, g.ci.c, g.ci.r, 0.96); ctx.lineWidth = clamp(u * 0.07, 2.5, 5); ctx.strokeStyle = RING_COL; ctx.stroke();
       disc(ctx, q.x + R * 1.1, q.y - R * 1.0, rad * 1.15, 'rgba(10,14,30,.9)', RING_COL, 2);
       emoji(ctx, '🌱', q.x + R * 1.1, q.y - R * 1.0, rad * 1.4, 1);
-      if (num) numBadge(ctx, String(g.no), q.x - R * 1.1, q.y - R * 1.0, rad, cityCol(g.k), '#0b0f1f');
+      const gi = G.of.get(key(g.ci.c, g.ci.r)); // only cities whose order matters get a number (inside their group)
+      if (gi) numBadge(ctx, (G.groups.length > 1 ? String.fromCharCode(65 + gi.grp) : '') + gi.n, q.x - R * 1.1, q.y - R * 1.0, rad, cityCol(g.k), '#0b0f1f');
     }
   }
   const ACT_GLYPH = { destroy: '💥', fruit: '🍒', plant: '🌱', clear: '🪓', burn: '🔥' };
