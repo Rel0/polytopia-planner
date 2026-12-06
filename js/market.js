@@ -2527,7 +2527,7 @@
         if (ui.borders) { const A = area(), ek = editCityK(A), ci = A.cities.find(x => key(x.c, x.r) === ek); return ci ? 'Editing ' + cityName(ci, ci.k) + ': tap a tile to give it to ' + cityName(ci, ci.k) + ' · tap one of its tiles to remove it' : ''; }
         return selCities().length ? 'Tap a city: 3×3 → 5×5 → enemy → off · wrong tile? tap the right one' : 'Tap your own cities (the city tile) to plan their Markets';
       }
-      if (ui.step === 2 && ui.chk) return '✓ if the framed tile is right · ⋯ all brushes';
+      if (ui.step === 2 && ui.chk) return ui.chk.edit ? 'Pick what the framed tile is – tap a brush in the panel' : '✓ if the framed tile is what it says · ✗ if not';
       if (ui.step === 2) return ui.brush ? 'Tap tiles: ' + nm(ui.brush) + ' (tap again = remove)' : 'Pick a brush, then tap tiles';
       if (ui.only === 'forest') return '🪓 Only the forests to cut down (🔥 = burn), in the order of the plan';
       if (ui.only === 'destroy') return '💥 Only the buildings to destroy, in the order of the plan';
@@ -3055,11 +3055,11 @@
   }
   function chkGo() {
     const l = unsureList();
-    if (!l.length) { ui.chk = null; ui.sel = null; toast(ui.chkSkip && ui.chkSkip.size ? 'No more tiles with ? (skipped ones stay)' : '✓ All tiles with ? checked'); PP.app.refresh(); return; }
+    if (!l.length) { ui.chk = null; ui.sel = null; if (PP.drawer && PP.drawer.open) PP.drawer.open(); toast(ui.chkSkip && ui.chkSkip.size ? 'No more tiles with ? (skipped ones stay)' : '✓ All tiles with ? checked'); PP.app.refresh(); return; }
     // v51: while "… too?" is offered, the next tile is one of the offered look-alikes (not some crop elsewhere)
     const simK = ui.sim && ui.sim.keys.size ? ui.sim.keys : null, simX = simK && (l.find(q => simK.has(key(q.c, q.r))) || (() => { const [c, r] = simK.values().next().value.split(',').map(Number); return cellAt(c, r); })());
-    const x = simX || l[0], keepEdit = ui.chk && ui.chk.edit; ui.chk = { c: x.c, r: x.r, n: l.length, edit: keepEdit }; ui.sel = null; ui.hl = null;
-    if (!keepEdit && PP.drawer && PP.drawer.isOverlay() && PP.drawer.isOpen() && !PP.drawer.isPeek()) PP.drawer.close();
+    const x = simX || l[0]; ui.chk = { c: x.c, r: x.r, n: l.length, edit: false }; ui.sel = null; ui.hl = null;
+    if (PP.drawer && PP.drawer.isOverlay() && PP.drawer.isOpen() && !PP.drawer.isPeek()) PP.drawer.close();
     PP.app.refresh();
     // v49: the tile and its neighbours in the free part of the map (above the bar / the panel)
     requestAnimationFrame(() => fitTiles([[x.c - 1, x.r - 1], [x.c + 1, x.r + 1]], chkTile()));
@@ -3096,18 +3096,14 @@
     return top;
   }
   const candText = q => [nm(q.t)].concat(q.res.filter(r => !(r === 'crop' && q.bld === 'farm')).map(nm), q.bld ? [nm(q.bld)] : []).join(' + ');
+  // v52 (user): checking one by one – the guess is written under the tile on the map; the bar only asks ✓ (right) or
+  // ✗ (wrong → the panel opens with all brushes, you set it, then "Next tile"); a small ✕ in the corner stops checking
   function chkActHtml() {
     const x = cellAt(ui.chk.c, ui.chk.r), sub = `<small>${x.ruin ? '🏛️ <b>Ruin</b> – what is under it? · ' : ''}${ui.chk.n} to check · ${x.c}/${x.r}${x.inPlan ? ' · used by the plan' : ''}</small>`;
-    // ⋯ opens the panel with all brushes (they change only this tile), ✕ stops checking
-    const more = '<button class="ma-alt" data-ma="chkedit" title="All brushes (resources, buildings …)">⋯</button>', end = '<button class="ma-alt" data-ma="chkend" title="Stop checking">✕</button>';
-    // you changed it: what it is now, ✓ goes on to the next tile
-    if (x.stored) return `<div class="chkbar"><button class="ma-ok" data-ma="chkdone" title="Done – next tile">✓ Next</button><span class="ma-tx"><b>${cellText(x)}</b><br>${sub}</span>` + (ui.chk.edit ? '' : more) + end + '</div>';
-    const cands = ui.chk.edit ? null : chkCands(x);
-    const alt = ui.chk.edit ? '' : cands && cands.length
-      ? cands.map(q => `<button class="ma-alt" data-ma="chkset" data-t="${q.t}" data-res="${q.res.join()}" data-bld="${q.bld || ''}" data-full="1" title="It is ${esc(candText(q))} (${Math.round(q.p * 100)} %)">${iconHtml(q.bld || q.res[0] || q.t, 20)}</button>`).join('')
-      : CHK_T.filter(t => t !== x.terrain).map(t => `<button class="ma-alt" data-ma="chkset" data-t="${t}" title="It is ${esc(nm(t))}">${iconHtml(t, 20)}</button>`).join('');
-    // v52 (tester): ✓ first and the bar always as wide → the ✓ never moves, several tiles can be accepted in a row
-    return `<div class="chkbar"><button class="ma-ok" data-ma="chkok" title="Yes, that's right">✓</button><span class="ma-tx"><b>${cellText(x)}?</b><br>${sub}</span><span class="chkalt">${alt}</span>` + (ui.chk.edit ? '' : more) + end + '</div>';
+    const close = '<button class="chkx" data-ma="chkend" title="Stop checking" aria-label="Stop checking">✕</button>';
+    if (x.stored) return `<div class="chkbar">${close}<span class="ma-tx"><b>${cellText(x)}</b><br>${sub}</span><button class="ma-ok wide" data-ma="chkdone" title="Next tile">Next tile ›</button></div>`;
+    if (ui.chk.edit) return `<div class="chkbar">${close}<span class="ma-tx"><b>What is it?</b><br><small>Tap a brush in the panel · ${ui.chk.n} to check · ${x.c}/${x.r}</small></span><button class="ma-alt" data-ma="chkskip" title="Leave this tile for later">Skip</button></div>`;
+    return `<div class="chkbar">${close}<button class="ma-ok" data-ma="chkok" title="Yes, that's right" aria-label="Yes, that's right">✓</button><span class="ma-tx"><b>${cellText(x)}?</b><br>${sub}</span><button class="ma-no" data-ma="chkedit" title="No – pick what it is" aria-label="No – pick what it is">✗</button></div>`;
   }
   // v49 "similar tiles follow", v51 "mark one, the look-alikes follow": after you mark a tile with a terrain brush, the
   // unmarked tiles that still need work (the model says something else or is unsure) and that the model gives at least
@@ -3716,6 +3712,14 @@
       ctx.shadowBlur = 0; ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
       const ay = q.y - tsz.h * 0.62; ctx.beginPath(); ctx.moveTo(q.x, ay); ctx.lineTo(q.x - ah * 0.55, ay - ah); ctx.lineTo(q.x + ah * 0.55, ay - ah); ctx.closePath();
       ctx.fillStyle = '#4cc9f0'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#0b0f1f'; ctx.stroke(); ctx.restore();
+      // v52 (user): what it should be, right under the tile
+      const cx = cellAt(ui.chk.c, ui.chk.r), tx = cx.stored ? cellText(cx) : ui.chk.edit ? 'What is it?' : cellText(cx) + '?';
+      ctx.save(); const fs = clamp(tsz.h * 0.3, 12, 17); ctx.font = `700 ${fs}px system-ui,sans-serif`;
+      const tw = ctx.measureText(tx).width + fs * 1.4, th = fs * 1.75, ly = q.y + tsz.h * 0.56 + 6;
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(q.x - tw / 2, ly, tw, th, th / 2); else ctx.rect(q.x - tw / 2, ly, tw, th);
+      ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8; ctx.fillStyle = '#0b1a33'; ctx.fill(); ctx.shadowBlur = 0;
+      ctx.lineWidth = 2; ctx.strokeStyle = '#4cc9f0'; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, q.x, ly + th / 2 + 1); ctx.restore();
     }
     if (ui.step === 2 && ui.sim) {
       for (const k of ui.sim.keys) { const [c, r] = k.split(',').map(Number); ctx.save(); diamondPath(ctx, c, r, 0.98); ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 10; ctx.lineWidth = 4; ctx.strokeStyle = '#c084fc'; ctx.stroke(); ctx.restore(); }

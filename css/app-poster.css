@@ -322,3 +322,8 @@
 :root.look-poster #float .calfold{background:#fff;color:var(--ink);border:1.5px solid var(--ink);border-top:0}
 :root.look-poster #float .calmin .calfold{border-top:1.5px solid var(--ink)}
 :root.look-poster #float .calmin button.primary{background:var(--navy)!important;color:var(--paper)!important;border:1.5px solid var(--navy)!important;border-radius:0;font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+:root.look-poster #mapAct .chkbar .chkx{border-radius:50%!important;background:#fff!important;color:var(--ink)!important;border:1.5px solid var(--ink)!important}
+:root.look-poster #mapAct .chkbar .ma-no{background:#fff!important;color:#b42318!important;border:2px solid #b42318!important;border-radius:0}
+:root.look-poster #mapAct .chkbar .ma-ok:not(.wide),:root.look-poster #mapAct .chkbar .ma-no{font:800 22px/1 system-ui,sans-serif!important;min-width:48px;height:44px;letter-spacing:0;text-transform:none}
+:root.look-poster #mapAct .chkbar .chkx{font:700 13px/1 system-ui,sans-serif!important;letter-spacing:0}
+:root.look-poster #mapAct .chkbar .chkx{width:28px!important;height:28px!important;min-width:0!important;min-height:0!important;padding:0!important;top:-16px;right:-16px}
