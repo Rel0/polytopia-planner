@@ -1021,6 +1021,8 @@
     if (!Array.isArray(m.unitT)) m.unitT = [];
     m.unitT = m.unitT.filter(k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k));
     // v52 ② "Ruin" brush: ruinT = a ruin marked by hand, noRuin = a detected ruin that isn't one
+    // v52 (A7): planned Border Growth was stored as 5×5 + grow – today the city is 3×3 (the plan keeps the growth)
+    m.cities.forEach(sc => { if (sc && sc.grow > 0 && sc.rad === 2) sc.rad = 1; });
     ['ruinT', 'noRuin'].forEach(f => { if (!Array.isArray(m[f])) m[f] = []; m[f] = m[f].filter(k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k)); });
     return m;
   }
@@ -1130,7 +1132,10 @@
     const seqOf = (s, k) => {
       if (Array.isArray(grow)) { const i = grow.indexOf(k); if (i >= 0) return i + 1; }
       else if (grow instanceof Set ? grow.has(k) : grow === k) return 1;
-      return s.rad === 2 && s.grow > 0 ? 100 + s.grow : 0;
+      // v52 (A7): planned Border Growth (sc.grow, the city stays 3×3 today) is part of the plan – step ① shows the
+      // cities as they are today; grow === 'plan' asks for the planned territories wherever it is called
+      if (s.grow > 0 && grow !== 'plan' && ui.step === 1) return 0;
+      return s.grow > 0 ? 100 + s.grow : 0;
     };
     const cities = sel.map((s, k) => {
       const ce = cityEntry(s.c, s.r), ck = key(s.c, s.r), seq = seqOf(s, ck);
@@ -1253,7 +1258,7 @@
   const MAX_COMBOS = 20000, QUICK_EXACT = 300, EXACT_MS = 30000; // exact search ≤ MAX_COMBOS (≤ EXACT_MS in the background); below QUICK_EXACT right away
   function planSig() {
     const m = M();
-    return JSON.stringify([optCells(areaCells()), m.opts]);
+    return JSON.stringify([optCells(areaCells(area('plan'))), m.opts]);
   }
   // v29 Border Growth check – only on request (button). Greedy over combinations: start from the plan as it is, add the
   // city whose growth to 5×5 brings the most ★ TOGETHER with the ones already chosen, repeat. Plus "all of them" to
@@ -2093,7 +2098,7 @@
   const savedPlans = () => { const m = M(); if (!Array.isArray(m.plans)) m.plans = []; return m.plans; };
   const viewedPlan = () => (ui.view ? savedPlans().find(x => x.id === ui.view) || null : null);
   function planLabel(p) {
-    const g = M().cities.filter(sc => sc.rad === 2 && sc.grow > 0), A = area();
+    const g = M().cities.filter(sc => sc.grow > 0), A = area('plan');
     const nmOf = sc => { const ci = A.cities.find(c => c.c === sc.c && c.r === sc.r); return ci ? cityName(ci, ci.k) : sc.c + '/' + sc.r; };
     return (g.length ? 'BG ' + g.map(nmOf).join(', ') : 'No BG') + ' · ' + p.income + ' ★';
   }
@@ -2928,7 +2933,7 @@
     return { auto, unsure };
   }
   // planned Border Growth in more than one step (different order numbers) → show the numbers
-  const planNo = () => new Set(M().cities.filter(sc => sc.rad === 2 && sc.grow > 0).map(sc => sc.grow)).size;
+  const planNo = () => new Set(M().cities.filter(sc => sc.grow > 0).map(sc => sc.grow)).size;
   function chipsHtml(A) {
     if (!A.cities.length) return '';
     return '<div class="mk-chips">' + A.cities.map((ci, k) => {
@@ -2938,7 +2943,7 @@
       const gi = ci.rad === 1 ? growVerdict(at) : null;
       const gtxt = gi ? (gi.take ? ` · <b style="color:#7bd389">🌱 Grow: +${gi.gain} ★</b>` : ' · 👥 Pop. Growth') : '';
       // v47 planned Border Growth (from the check): its place in the order
-      const sc = selAt(ci.c, ci.r), gord = ci.seq && sc ? ` · <b style="color:#7bd389">🌱 grows${planNo() > 1 ? ' ' + sc.grow + '.' : ''} (planned)</b>` : '';
+      const sc = selAt(ci.c, ci.r), gord = sc && sc.grow > 0 ? ` · <b style="color:#7bd389">🌱 grows${planNo() > 1 ? ' ' + sc.grow + '.' : ''} (planned)</b>` : '';
       return `<div class="mk-chip" style="--cc:${cityCol(k)}"><span class="dot"></span><span class="nmx">${esc(cityName(ci, k))}<small>${ci.c}/${ci.r} · ${n} tiles${gtxt}${gord}</small></span>` +
         `<span class="seg"><button data-rad="${at},1" class="${ci.rad === 1 || ci.seq ? 'on' : ''}">3×3</button><button data-rad="${at},2" class="${ci.rad === 2 && !ci.seq ? 'on' : ''}">5×5</button></span>` +
         `<button class="x" data-unsel="${at}" title="Remove" aria-label="Remove ${esc(cityName(ci, k))}">✕</button></div>`;
@@ -3393,7 +3398,7 @@
       // v49: your own choice – in the order of the check where it had one (the first one gets the tiles between), else together
       const keys = [...g.custom], free = keys.length < 2 || orderFree(keys);
       const ordKeys = (g.order || []).map(o => o.key).filter(k => g.custom.has(k)).concat(keys.filter(k => !(g.order || []).some(o => o.key === k)));
-      M().cities.forEach(sc => { const k = key(sc.c, sc.r), i = ordKeys.indexOf(k); if (g.cities.some(c => c.key === k)) { if (i >= 0) { sc.rad = 2; sc.grow = free ? 1 : i + 1; } else if (sc.grow) { sc.rad = 1; delete sc.grow; } } });
+      M().cities.forEach(sc => { const k = key(sc.c, sc.r), i = ordKeys.indexOf(k); if (g.cities.some(c => c.key === k)) { if (i >= 0) { sc.rad = 1; sc.grow = free ? 1 : i + 1; } else if (sc.grow) { sc.rad = 1; delete sc.grow; } } });
       M().touched = true; ui.alt = 0; PP.app.commit(); toast(plural(keys.length, 'city', 'cities') + ' now planned with 5×5 (your choice)'); return;
     }
     if (a === 'growthApply') {
@@ -3403,7 +3408,7 @@
       // v49: order doesn't matter → all grow "at the same time" (1) – no numbers shown in ①
       const free = g.order && g.order.length && g.order[0].free;
       M().growUndo = M().cities.map(sc => ({ k: key(sc.c, sc.r), rad: sc.rad, grow: sc.grow == null ? null : sc.grow }));
-      M().cities.forEach(sc => { const i = ord.indexOf(key(sc.c, sc.r)); if (i >= 0) { sc.rad = 2; sc.grow = free ? 1 : i + 1; } });
+      M().cities.forEach(sc => { const i = ord.indexOf(key(sc.c, sc.r)); if (i >= 0) { sc.rad = 1; sc.grow = free ? 1 : i + 1; } }); // v52 (A7): planned, today still 3×3
       M().touched = true; ui.alt = 0; PP.app.commit(); toast(plural(ord.length, 'city', 'cities') + ' now planned with 5×5'); return;
     }
     if (a === 'growthUndo') {
