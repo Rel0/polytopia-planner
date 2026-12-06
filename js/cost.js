@@ -540,14 +540,9 @@ window.PP = window.PP || {};
     commit();
   }
   // v51 (issue #2): no new city right next to another one
-  function nearCity(c, r) {
-    if (cityAt(c, r)) return null;
-    // marked cities and – if the Market tool is there – also the detected ones (name plates), diagonals included
-    var n = PP.find && PP.find.cityNear ? PP.find.cityNear(c, r) : null;
-    if (!n && PP.market && PP.market.cityNeighbour) { var m = PP.market.cityNeighbour(c, r); if (m && !m.det) n = { name: '', c: m.c, r: m.r }; } // v52: suggestions never block
-    if (n) toast('No city within 2 tiles of another one – ' + (n.name || 'the city at ' + n.c + '/' + n.r) + ' is too close', 2200);
-    return n;
-  }
+  // v52 (user): you can always mark a city yourself – also next to another one; the 2-tile rule is only for the
+  // detection's suggestions (they are hidden next to your cities) – so nothing is ever "too close" here
+  function nearCity() { return null; }
   function markCity(c, r, side) {
     var b = B(), k = tkey(c, r), ci = cityAt(c, r);
     b.noCity = b.noCity.filter(function (x) { return x !== k; });

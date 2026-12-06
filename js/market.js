@@ -2288,7 +2288,7 @@
   function selectCity(c, r, rad) {
     const m = M();
     { const nk = key(c, r), ni = noCity().indexOf(nk); if (ni >= 0 && !cityNeighbour(c, r)) noCity().splice(ni, 1); }
-    if (!selAt(c, r) && !cityEntry(c, r) && cityNeighbour(c, r) && !cityNeighbour(c, r).det) { cityNearHere(c, r); return null; }
+    // v52 (user): you can always set a city – also right next to another one (the 2-tile rule is only for suggestions)
     let s = selAt(c, r);
     if (!isCityAt(c, r)) {
       const d = detectedList().find(q => q.c === c && q.r === r);
@@ -2350,15 +2350,15 @@
     if (!isCityAt(c, r)) {
       // v46: a tile right next to a selected city: the detection sat one tile off → the city moves here
       // (before, the tap snapped back to the wrong tile and the real city could not be picked)
-      const adj = selCities().filter(q => Math.max(Math.abs(q.c - c), Math.abs(q.r - r)) === 1);
+      // v52 (user: "you can always set cities, also next to another one"): only a city that came from the detection moves
+      // (it was probably one tile off); next to a city you set yourself a new city is set
+      const fromDet = q => { const ce = cityEntry(q.c, q.r); return !!(ce && ce.conf != null) || detectedList().some(d => d.c === q.c && d.r === q.r); };
+      const adj = selCities().filter(q => Math.max(Math.abs(q.c - c), Math.abs(q.r - r)) === 1 && fromDet(q));
       if (adj.length === 1) { moveCity(adj[0], c, r); return; }
-      if (inArea(c, r)) { toast('Tap the city itself – or ✏️ Edit borders for single tiles'); return; }
     }
     if (!isCityAt(c, r)) {
-      const n = cityNeighbour(c, r);
-      // v52: a suggestion close by never blocks – it is replaced by the city you set
-      if (n && n.det) { const k = dropSuggestions(c, r); toast(k ? 'City set here – the suggestion next to it is gone' : 'City set here', 2200); }
-      else if (n) { cityNearHere(c, r); return; }
+      // v52 (user): you can always set a city; detected suggestions within 2 tiles of it go away
+      if (dropSuggestions(c, r)) toast('City set here – the suggestion next to it is gone', 2200);
     }
     const was = isCityAt(c, r), n = selectCity(c, r, 1);
     if (n) toast(cityLabel(c, r) + (was ? '' : ' (marked as city)') + ': 3×3 territory · tap again for 5×5');
@@ -2395,11 +2395,9 @@
     }
     return n;
   }
-  function cityNearHere(c, r, except) {
-    const n = cityNeighbour(c, r, except); if (!n || n.det) return false; // v52: suggestions never block
-    toast('No city within 2 tiles of another one – ' + cityLabel(n.c, n.r) + ' is too close', 2200);
-    return true;
-  }
+  // v52 (user): the 2-tile rule is only for the detection's suggestions (detectedList) – whatever you set yourself is never
+  // blocked, so this never stops you any more (kept for the callers)
+  function cityNearHere() { return false; }
   // v51: an enemy mark taken off → the city is no longer shown as an enemy's (unless its name plate says so)
   function unEnemy(c, r) {
     const ce = cityEntry(c, r); if (!ce || ce.side !== 'enemy') return;
