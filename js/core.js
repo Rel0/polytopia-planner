@@ -1749,7 +1749,7 @@ window.PP = window.PP || {};
         const res = alignDescs(tileDescs(imagePixels(), g), tileDescs(newPixels(im), gN));
         if (res.length) {
           const s = wOld / w, b = res[0], nx = gN.ox + b.dc * gN.ux + b.dr * gN.vx, ny = gN.oy + b.dc * gN.uy + b.dr * gN.vy;
-          place = { s, tx: g.ox - s * nx, ty: g.oy - s * ny, sure: res.length < 2 || res[1].d >= 1.5 * res[0].d };
+          place = { s, tx: g.ox - s * nx, ty: g.oy - s * ny, sure: res.length < 2 || res[1].d >= 1.08 * res[0].d, ratio: res.length > 1 ? +(res[1].d / Math.max(1e-6, res[0].d)).toFixed(2) : null };
         } else place = { s: wOld / w, sure: false };
       }
     } catch (e) { console.warn('autoPlace failed', e); }
@@ -1764,7 +1764,7 @@ window.PP = window.PP || {};
     const url = URL.createObjectURL(file), im = new Image();
     im.onload = () => {
       const p = autoPlace(im);
-      al = { img: im, blob: file, url, s: p.s, tx: p.tx, ty: p.ty, alpha: 0.55, sure: p.sure, back: PP.modes.current };
+      al = { img: im, blob: file, url, s: p.s, tx: p.tx, ty: p.ty, alpha: 0.55, sure: p.sure, ratio: p.ratio, back: PP.modes.current };
       PP.modes.set('align');
       // show the whole area of both pictures
       needFit = true; fit();
@@ -1786,9 +1786,22 @@ window.PP = window.PP || {};
         const W = det.w, h = RATIO * W, u = [W / 2, h / 2], v = [-W / 2, h / 2], dx = G.ox - det.cx, dy = G.oy - det.cy, dt = u[0] * v[1] - v[0] * u[1];
         const A = Math.round((dx * v[1] - v[0] * dy) / dt), B = Math.round((u[0] * dy - u[1] * dx) / dt);
         const sx = det.cx + A * u[0] + B * v[0], sy = det.cy + A * u[1] + B * v[1];
-        if (Math.hypot(sx - G.ox, sy - G.oy) < 0.3 * W) G = { ox: sx, oy: sy, ux: u[0], uy: u[1], vx: v[0], vy: v[1] };
+        // v52 (A3–A5): always snap – onto the tile whose diamond holds the placed origin (before: only within 0.3 tile, so a
+        // placement 0.3 tile off by hand left the grid that far off, and from half a tile the whole plan sat one tile over)
+        G = { ox: sx, oy: sy, ux: u[0], uy: u[1], vx: v[0], vy: v[1] };
       }
     } catch (e) { /* keep the placement */ }
+    // v52 (A3–A5): then let the pictures decide the numbering – the tiles of the old and the new picture are compared for
+    // the numbering as placed and up to 2 tiles beside it; a clearly better match wins (a placement by hand that is a
+    // tile or two off is corrected, the plan stays on its tiles)
+    try {
+      const res = alignDescs(tileDescs(imagePixels(), g), tileDescs(newPixels(a.img), G), 2);
+      const b = res[0], z = res.find(q => !q.dc && !q.dr);
+      if (b && (b.dc || b.dr) && (!z || b.d < 0.8 * z.d)) {
+        G = Object.assign({}, G, { ox: G.ox + b.dc * G.ux + b.dr * G.vx, oy: G.oy + b.dc * G.uy + b.dr * G.vy });
+        console.log('update: numbering corrected by', b.dc, b.dr);
+      }
+    } catch (e) { /* keep it */ }
     // adopt the new picture
     if (imgUrl) URL.revokeObjectURL(imgUrl);
     img = a.img; imgUrl = a.url; pix = null; hiRes = null;
@@ -2155,6 +2168,7 @@ window.PP = window.PP || {};
     // load a screenshot blob like a freshly picked file (no MIME check); resolves { det, ocr: Promise }
     loadImageBlob: blob => newScreenshot(blob, true),
     get lastDetect() { return lastDetect; },
+    get align() { return al; }, // the new screenshot being laid over the old one (tests)
     get lastOcr() { return lastOcr; },
   };
 
