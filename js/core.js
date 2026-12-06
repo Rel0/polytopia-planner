@@ -120,8 +120,14 @@ window.PP = window.PP || {};
         r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
       });
     },
+    // v52 (A1: "Screenshot not found" on phones): Safari/WebKit sometimes loses Blobs (above all Files from the photo
+    // picker) kept in IndexedDB – they are stored as plain bytes + type now and turned back into a Blob when read
     async set(k, v) {
       try {
+        if (typeof Blob !== 'undefined' && v instanceof Blob) {
+          const buf = v.arrayBuffer ? await v.arrayBuffer() : await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsArrayBuffer(v); });
+          v = { ppBlob: 1, type: v.type || 'image/png', buf };
+        }
         const db = await this.open();
         await new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
         return true;
@@ -130,7 +136,10 @@ window.PP = window.PP || {};
     async get(k) {
       try {
         const db = await this.open();
-        return await new Promise(res => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+        const v = await new Promise(res => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+        if (v && v.ppBlob && v.buf) return new Blob([v.buf], { type: v.type || 'image/png' });
+        if (typeof Blob !== 'undefined' && v instanceof Blob && !v.size) return null; // a Blob that lost its data
+        return v;
       } catch (e) { return null; }
     },
     async del(k) {
@@ -161,7 +170,16 @@ window.PP = window.PP || {};
   const MY_GAME = (() => { try { return gamesList().cur; } catch (e) { return null; } })();
   // the open game is also kept in its own slot (what "Open" reads) – so nothing is lost if the shared slot gets mixed up
   // the screenshot of this tab's game: its own slot, and the shared one unless another tab has taken over
-  function storeImg(blob) { if (MY_GAME) idb.set('img.' + MY_GAME, blob); if (!stale) idb.set('img', blob); }
+  // v52 (A1): check that the screenshot really is in storage – else say so right away (not only next time)
+  async function storeImg(blob) {
+    const a = MY_GAME ? idb.set('img.' + MY_GAME, blob) : Promise.resolve(true), b = !stale ? idb.set('img', blob) : Promise.resolve(true);
+    const ok = (await a) && (await b);
+    const back = ok ? await idb.get(MY_GAME ? 'img.' + MY_GAME : 'img') : null;
+    if (!ok || !back || !back.size) PP.ui && PP.ui.toast && PP.ui.toast('⚠ This browser could not keep the screenshot – after closing the app it has to be loaded again (storage full or private mode?)', 6000);
+    // ask the browser to keep our data (phones clear site storage when space is short)
+    try { if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) navigator.storage.persist(); } catch (e) { /* not supported */ }
+    return ok;
+  }
   async function mirrorGame(json) { if (!MY_GAME || switching) return false; const ok = await idb.set('game.' + MY_GAME, json || JSON.stringify(PP.state)); if (ok) lastSaved = Date.now(); return ok; }
   function goStale(why) {
     if (stale) return; stale = true;
@@ -461,6 +479,10 @@ window.PP = window.PP || {};
     cw = r.width; ch = r.height; dpr = window.devicePixelRatio || 1;
     cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
     if (needFit && boardReady()) fit();
+    // v52 (A2: phone screenshot only a small strip): the image was fitted while the viewport was briefly small (photo
+    // picker / keyboard / address bar) and stayed that small. Still the fitted view and now ≥ 30 % more room → fit again
+    else if (boardReady() && fitView && view.s === fitView.s && view.x === fitView.x && view.y === fitView.y && (() => {
+      const { w, h } = worldSize(), s2 = Math.min(Math.max(50, cw - 12) / w, Math.max(50, ch - 12) / h); return s2 > view.s * 1.3; })()) fit();
     // keep the map anchored to the top: the panel below changes height on many taps and must not move the map
     else { if (ow && oh) view.x += (cw - ow) / 2; draw(); }
   }
