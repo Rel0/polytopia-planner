@@ -327,3 +327,6 @@
 :root.look-poster #mapAct .chkbar .ma-ok:not(.wide),:root.look-poster #mapAct .chkbar .ma-no{font:800 22px/1 system-ui,sans-serif!important;min-width:48px;height:44px;letter-spacing:0;text-transform:none}
 :root.look-poster #mapAct .chkbar .chkx{font:700 13px/1 system-ui,sans-serif!important;letter-spacing:0}
 :root.look-poster #mapAct .chkbar .chkx{width:28px!important;height:28px!important;min-width:0!important;min-height:0!important;padding:0!important;top:-16px;right:-16px}
+:root.look-poster #mapAct:has(.chkonly){background:none!important;box-shadow:none!important;border:0!important;padding:0!important}
+:root.look-poster #mapAct .chkonly .chknext{height:40px!important;padding:0 22px!important;border-radius:999px!important;font:700 12px var(--mono)!important;letter-spacing:.08em;box-shadow:0 4px 14px rgba(10,25,49,.35)!important}
+:root.look-poster #mapAct .chkonly .chkx{width:24px!important;height:24px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;font:700 11px/1 system-ui,sans-serif!important;background:#fff!important;color:var(--ink)!important;border:1.5px solid var(--ink)!important}

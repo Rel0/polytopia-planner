@@ -2217,6 +2217,15 @@
     detectedList().forEach(d => { if (!cityEntry(d.c, d.r) && sideOf(detColor(d)) === 'me') add(d.c, d.r); });
     return out;
   }
+  // v52 (user): every city already marked on the map (detected name plates + the city list), not yet chosen, not an
+  // enemy and not taken away – for "Select all pre-marked cities" in ①
+  function preMarked() {
+    const m = M(), seen = new Set(m.cities.map(s => key(s.c, s.r))), out = [];
+    const ok = (c, r) => { const k = key(c, r); if (seen.has(k) || noCity().indexOf(k) >= 0 || enemyAt(c, r)) return; const ce = cityEntry(c, r); if (ce && ce.side === 'enemy') return; seen.add(k); out.push({ c, r }); };
+    S().cities.forEach(ci => { if (ci) ok(ci.c, ci.r); });
+    detectedList().forEach(d => ok(d.c, d.r));
+    return out;
+  }
   // select a city tile (creates the city entry if the app did not know it)
   function selectCity(c, r, rad) {
     const m = M();
@@ -2832,6 +2841,8 @@
       }
       h += chipsHtml(A);
       if (nEd) h += `<div class="mk-row"><button class="mk-btn sm" data-a="resetBorders">↺ Reset borders (${nEd})</button></div>`;
+      const pm = preMarked();
+      if (pm.length) h += `<button class="mk-btn pri" data-a="allMarked" style="margin:6px 0">✓ Select all pre-marked cities (${pm.length})</button>`;
       const ko = knownOwn();
       if (ko.length) h += `<button class="mk-btn sm" data-a="addKnown">＋ Add my ${plural(ko.length, 'city', 'cities')}: ${ko.slice(0, 4).map(q => esc(cityLabel(q.c, q.r))).join(', ')}${ko.length > 4 ? ' …' : ''}</button>`;
       if (A.cities.length) h += `<button class="mk-btn pri" data-step="2">Next: ② What’s here ▶</button>`;
@@ -3101,7 +3112,8 @@
   function chkActHtml() {
     const x = cellAt(ui.chk.c, ui.chk.r), sub = `<small>${x.ruin ? '🏛️ <b>Ruin</b> – what is under it? · ' : ''}${ui.chk.n} to check · ${x.c}/${x.r}${x.inPlan ? ' · used by the plan' : ''}</small>`;
     const close = '<button class="chkx" data-ma="chkend" title="Stop checking" aria-label="Stop checking">✕</button>';
-    if (x.stored) return `<div class="chkbar">${close}<span class="ma-tx"><b>${cellText(x)}</b><br>${sub}</span><button class="ma-ok wide" data-ma="chkdone" title="Next tile">Next tile ›</button></div>`;
+    // v52 (user): set → only the Next button on the map (no card around it)
+    if (x.stored) return `<div class="chkonly"><button class="ma-ok chknext" data-ma="chkdone" title="Next tile">Next tile ›</button>${close}</div>`;
     if (ui.chk.edit) return `<div class="chkbar">${close}<span class="ma-tx"><b>What is it?</b><br><small>Tap a brush in the panel · ${ui.chk.n} to check · ${x.c}/${x.r}</small></span><button class="ma-alt" data-ma="chkskip" title="Leave this tile for later">Skip</button></div>`;
     return `<div class="chkbar">${close}<button class="ma-ok" data-ma="chkok" title="Yes, that's right" aria-label="Yes, that's right">✓</button><span class="ma-tx"><b>${cellText(x)}?</b><br>${sub}</span><button class="ma-no" data-ma="chkedit" title="No – pick what it is" aria-label="No – pick what it is">✗</button></div>`;
   }
@@ -3346,6 +3358,12 @@
     }
     if (a === 'borders') { ui.borders = !ui.borders; PP.app.refresh(); if (ui.borders) requestAnimationFrame(fitRegion); return; }
     if (a === 'resetBorders') { m.edits = {}; ui.alt = 0; PP.app.commit(); toast('Borders reset to 3×3 / 5×5'); return; }
+    if (a === 'allMarked') {
+      let n = 0, skip = 0;
+      for (const q of preMarked()) { if (selectCity(q.c, q.r, 1)) n++; else skip++; }
+      PP.app.commit(); requestAnimationFrame(fitRegion);
+      toast(n ? plural(n, 'city', 'cities') + ' selected' + (skip ? ` · ${skip} too close to another one` : '') + ' – tap a city to change or remove it' : 'Nothing to add', 3000); return;
+    }
     if (a === 'addKnown') {
       let n = 0;
       for (const q of knownOwn()) if (selectCity(q.c, q.r)) n++;

@@ -430,3 +430,8 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 #mapAct .chkbar .ma-no{min-width:46px;height:42px;padding:0 12px;font-size:20px;font-weight:800;border-radius:10px;background:#fff;color:#c2410c;border:2px solid #c2410c}
 #mapAct .chkbar .ma-ok{min-width:46px;height:42px;font-size:20px}
 #mapAct .chkbar .ma-ok.wide{font-size:14px;padding:0 14px;white-space:nowrap}
+/* v52 (user): after setting a tile only the slim Next button floats on the map */
+#mapAct:has(.chkonly){background:none!important;box-shadow:none!important;border:0!important;padding:0!important;backdrop-filter:none!important;display:flex;justify-content:center;pointer-events:none}
+#mapAct .chkonly{position:relative;display:inline-flex;pointer-events:auto}
+#mapAct .chkonly .chknext{height:40px;min-width:0;padding:0 22px;font-size:14px;font-weight:700;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#mapAct .chkonly .chkx{position:absolute;top:-10px;right:-12px;width:24px;height:24px;min-width:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;background:#fff;color:#0b1a33;border:1.5px solid #0b1a33;box-shadow:0 2px 6px rgba(0,0,0,.25)}
