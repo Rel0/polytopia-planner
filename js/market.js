@@ -2220,6 +2220,7 @@
   // select a city tile (creates the city entry if the app did not know it)
   function selectCity(c, r, rad) {
     const m = M();
+    { const nk = key(c, r), ni = noCity().indexOf(nk); if (ni >= 0 && !cityNeighbour(c, r)) noCity().splice(ni, 1); }
     if (!selAt(c, r) && !cityEntry(c, r) && cityNeighbour(c, r) && !cityNeighbour(c, r).det) { cityNearHere(c, r); return null; }
     let s = selAt(c, r);
     if (!isCityAt(c, r)) {
@@ -2251,6 +2252,12 @@
     }
     if (!m.cities.length) m.edits = {};
   }
+  // v52 (user): a city taken away (last tap of the cycle or ✕) is no city any more – a wrong detection must not keep
+  // blocking the tiles around it (no city within 2 tiles). Tapping the tile again makes it a city again.
+  function dropCity(c, r) {
+    const k = key(c, r); if (noCity().indexOf(k) < 0) noCity().push(k);
+    const m = M(); m.enemies = m.enemies.filter(e => !(e.c === c && e.r === r));
+  }
   // tap in step ①: city → select (3×3) → 5×5 → off; other tiles → snap to a city next to it or mark a new city
   function tapCity(c, r) {
     const s = selAt(c, r), m = M(), en = enemyAt(c, r);
@@ -2269,7 +2276,7 @@
     }
     if (en && isCityAt(c, r)) {
       if (en.rad !== 2) { en.rad = 2; toast(cityLabel(c, r) + ': enemy city 5×5 · tap again to remove'); }
-      else { m.enemies = m.enemies.filter(x => x !== en); unEnemy(c, r); toast(cityLabel(c, r) + ': not marked any more'); }
+      else { m.enemies = m.enemies.filter(x => x !== en); unEnemy(c, r); dropCity(c, r); toast(cityLabel(c, r) + ': no city any more – tap again to mark it as a city'); }
       m.touched = true; ui.alt = 0; return;
     }
     if (en) { m.enemies = m.enemies.filter(x => x !== en); m.touched = true; ui.alt = 0; toast('Old enemy mark removed'); return; } // v51: a mark on a tile that is no city
@@ -2296,7 +2303,7 @@
     for (let dc = -CITY_GAP; dc <= CITY_GAP; dc++) for (let dr = -CITY_GAP; dr <= CITY_GAP; dr++) {
       if (!dc && !dr) continue;
       const x = c + dc, y = r + dr, k = key(x, y);
-      if (k === ex) continue;
+      if (k === ex || noCity().indexOf(k) >= 0) continue;
       if (cityEntry(x, y) || isCityAt(x, y) || selAt(x, y) || enemyAt(x, y)) return { c: x, r: y, det: false };
       if (det.some(d => d.c === x && d.r === y)) return { c: x, r: y, det: true, d: Math.max(Math.abs(dc), Math.abs(dr)) };
     }
@@ -3337,7 +3344,7 @@
     }
     if (d.unsel) {
       const [c, r] = d.unsel.split(',').map(Number);
-      unselectCity(c, r);
+      unselectCity(c, r); dropCity(c, r);
       if (!selCities().length) ui.borders = false;
       PP.app.commit(); return;
     }

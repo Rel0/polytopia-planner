@@ -416,3 +416,11 @@ header .gname,header .budget{border-radius:12px;transform:translateY(-1px);box-s
 header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 2px 6px rgba(10,25,49,.18)}
 .dpad button.pin,.calanc .pintx{color:#3a7cb8}
 .dpad button.pin.on{background:#dbeaf7;border-color:#3a7cb8}
+/* v52 (user): the grid card folds to one slim row */
+#float .calfold{width:44px;height:22px;padding:0;margin:0;display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1;border-radius:0 0 10px 10px;border:1px solid rgba(127,140,170,.4);border-top:0;background:rgba(255,255,255,.1);color:inherit;cursor:pointer}
+#float .calfold.top{margin:-8px auto 4px}
+#float .calmin{display:flex;align-items:center;gap:10px}
+#float .calmin .calfold{border-radius:10px;border-top:1px solid rgba(127,140,170,.4);height:34px;flex:none}
+#float .calmin .muted{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#float .calmin button.primary{flex:none;margin:0;padding:8px 14px}
+#float .calmin button.primary{background:var(--accent,#4cc9f0);color:#08121f;border:0;border-radius:10px;font-weight:700}

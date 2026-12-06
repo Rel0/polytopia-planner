@@ -1474,7 +1474,11 @@ window.PP = window.PP || {};
     },
     renderPanel(el) {
       const isImg = S().board === 'image' && !!img;
-      if (cal.step === 'auto') {
+      // v52 (user): the card can be folded to one slim row (▾ / ▴), so it is out of the way of the map
+      const foldable = cal.step === 'auto' || cal.step === 'tune';
+      if (foldable && cal.min) {
+        el.innerHTML = `<div class="calmin"><button type="button" class="calfold" data-cal="max" title="Show the grid tools" aria-label="Show the grid tools">▴</button><b>📐 Grid</b><span class="muted small">drag: move · pinch: size</span><button class="primary" data-cal="done">✓ Done</button></div>`;
+      } else if (cal.step === 'auto') {
         const unsure = lastDetect && lastDetect.conf != null && lastDetect.conf < 0.6;
         el.innerHTML = `
           <div class="calok"${unsure ? ' style="background:rgba(255,170,0,.14)"' : ''}><b${unsure ? ' style="color:#ffb703"' : ''}>${unsure ? 'Grid detected – not quite sure, please check' : 'Grid detected automatically ✓ – does it fit?'}</b></div>
@@ -1508,8 +1512,10 @@ window.PP = window.PP || {};
         const pad = el.querySelector('.dpad');
         if (pad) bindPad(pad, (dx, dy) => { const g = S().grid; g.ox += dx; g.oy += dy; }, () => commit());
       }
+      if (foldable && !cal.min) el.insertAdjacentHTML('afterbegin', '<button type="button" class="calfold top" data-cal="min" title="Fold this card away" aria-label="Fold this card away">▾</button>');
       el.onclick = ev => {
         const b = ev.target.closest('button'); if (!b || !b.dataset.cal) return;
+        if (b.dataset.cal === 'min' || b.dataset.cal === 'max') { cal.min = b.dataset.cal === 'min'; refresh(); placeHint(); PP.board.redraw(); return; }
         const a = b.dataset.cal, p = PP.grid.params(), at = calAnchorTile();
         if (a === 'half' || a === 'dbl') { calScale(a === 'dbl' ? 2 : 0.5); return; }
         if (a === 'restart') { calReset(1); refresh(); }
