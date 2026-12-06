@@ -82,6 +82,7 @@
     // v47: tile of the ring a city only gets with Border Growth – no new Windmill / Forge / Sawmill there (the city needs
     // them inside its 3×3 to reach Level 4 and grow at all); Markets and producers are fine
     if (Array.isArray(x.noWs) && t !== 'city') { const l = x.noWs.filter(T => WS.indexOf(T) >= 0); if (l.length) o.noWs = l; }
+    if (x.keep && bld && t !== 'city') o.keep = true; // v52 (A8): built in the game (✓ Built) – never destroyed or replaced
     return o;
   }
   // v36 tech limits (only set by the tech advisor): market = new Markets (Trade), farm / mine / lumber = new producers
@@ -148,7 +149,7 @@
     const owner = cells.map((x, i) => (implicit ? 0 : x.t === 'city' ? cIdx.indexOf(i) : x.own != null ? cKeys.indexOf(x.own) : nearestCity(x, cities, RANGE)));
     const home = owner.map((w, i) => (w >= 0 ? w : implicit ? 0 : nearestCity(cells[i], cities, 1e9)));
     const canAct = cells.map((x, i) => owner[i] >= 0 && x.t !== 'city');
-    const dOK = canAct.map(a => a && o.destroy);
+    const dOK = canAct.map((a, i) => a && o.destroy && !cells[i].keep);
     // v49: harvesting fruit also gives +1 population – for the choice of tiles it counts FRUIT_POP ★ less (the shown cost
     // stays the real ★), so a building goes on a fruit tile you harvest anyway rather than on a forest you clear
     const seq = steps => { let cost = 0; for (const s of steps) cost += C[s] - (s === 'fruit' ? FRUIT_POP : 0) + (s === 'clear' ? CLEAR_KEEP : 0); return { steps, cost, act: steps.length }; };
@@ -1237,7 +1238,31 @@
     out.sort((a, b) => a.r - b.r || a.c - b.c);
     return out;
   }
-  const optCells = list => list.map(x => (x.terrain === 'city' ? { c: x.c, r: x.r, terrain: 'city', name: x.name } : { c: x.c, r: x.r, terrain: x.terrain, res: x.res, bld: x.bld, own: x.own, noWs: x.noWs }));
+  const optCellsRaw = list => list.map(x => (x.terrain === 'city' ? { c: x.c, r: x.r, terrain: 'city', name: x.name } : { c: x.c, r: x.r, terrain: x.terrain, res: x.res, bld: x.bld, own: x.own, noWs: x.noWs }));
+  // v52 (A8: buildings marked ✓ Built were replaced by the next plan): what is built in the game (✓ Built marks) is how
+  // the tiles are now – a new plan starts from it and never destroys or replaces what was built
+  function builtNow() {
+    const by = new Map(), d = M().done || {};
+    for (const k in d) { if (!d[k]) continue; const m = /^(-?\d+),(-?\d+):(\w+)$/.exec(k); if (!m) continue; const kk = m[1] + ',' + m[2]; (by.get(kk) || by.set(kk, []).get(kk)).push(m[3]); }
+    return by;
+  }
+  function withBuilt(cells) {
+    const by = builtNow(); if (!by.size) return cells;
+    return cells.map(x => {
+      const items = x.terrain === 'city' ? null : by.get(key(x.c, x.r)); if (!items) return x;
+      const y = Object.assign({}, x, { res: (x.res || []).slice() });
+      items.slice().sort((a, b) => (PHASE[a] || 0) - (PHASE[b] || 0)).forEach(it => {
+        if (it === 'destroy') { y.bld = null; y.keep = false; }
+        else if (it === 'fruit') y.res = y.res.filter(q => q !== 'fruit');
+        else if (it === 'plant') { y.terrain = 'forest'; y.res = []; }
+        else if (it === 'clear') { y.terrain = 'field'; y.res = y.res.filter(q => q !== 'ore'); }
+        else if (it === 'burn') { y.terrain = 'field'; if (y.res.indexOf('crop') < 0) y.res.push('crop'); }
+        else if (BASE[it]) { y.bld = it; y.terrain = BASE[it]; y.keep = true; if (it === 'farm' && y.res.indexOf('crop') < 0) y.res.push('crop'); if (it === 'mine' && y.res.indexOf('ore') < 0) y.res.push('ore'); }
+      });
+      return y;
+    });
+  }
+  const optCells = list => withBuilt(optCellsRaw(list)).map(x => (x.keep ? x : (delete x.keep, x)));
   // tiles next to the area (8-neighbourhood) that could be added
   function fringe(A) {
     const out = new Map();
@@ -1258,7 +1283,7 @@
   const MAX_COMBOS = 20000, QUICK_EXACT = 300, EXACT_MS = 30000; // exact search ≤ MAX_COMBOS (≤ EXACT_MS in the background); below QUICK_EXACT right away
   function planSig() {
     const m = M();
-    return JSON.stringify([optCells(areaCells(area('plan'))), m.opts]);
+    return JSON.stringify([optCellsRaw(areaCells(area('plan'))), m.opts]); // v52: without the ✓ Built marks – ticking one doesn't re-plan
   }
   // v29 Border Growth check – only on request (button). Greedy over combinations: start from the plan as it is, add the
   // city whose growth to 5×5 brings the most ★ TOGETHER with the ones already chosen, repeat. Plus "all of them" to
