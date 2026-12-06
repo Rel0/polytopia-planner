@@ -3637,21 +3637,25 @@
         if (x.terrain === 'city') continue;
         if (!x.stored) {
           const q = PP.board.tileToScreen(x.c, x.r); if (!vis(q)) continue;
-          if (x.unsure) {
-            disc(ctx, q.x, q.y, big * 0.42, 'rgba(40,28,0,.82)', '#ffb703', 1.5);
-            ctx.save(); ctx.font = `bold ${Math.round(big * 0.58)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#ffd166'; ctx.fillText('?', q.x, q.y + 1); ctx.restore();
-          } else if (x.auto && x.bld) {
-            // v49: a building the detection found (Farm / Lumber Hut) – dashed ring like the detected resources
-            disc(ctx, q.x, q.y, big * 0.5, 'rgba(10,14,30,.6)', 'rgba(255,255,255,.6)', 1.2, [3, 2]);
-            drawIcon(ctx, x.bld, q.x, q.y, big * 0.78, 0.9);
-          } else if (x.auto && x.terrain !== 'field') drawIcon(ctx, x.cloud ? 'cloud' : x.terrain, q.x, q.y, big * 0.7, 0.75);
-          // resources the detection is sure about
-          (x.res || []).filter(rs => !(rs === 'crop' && x.bld === 'farm')).forEach((rs, i) => {
-            const rx = q.x + big * (0.5 + i * 0.5), ry = q.y + big * 0.3;
-            disc(ctx, rx, ry, big * 0.28, 'rgba(10,14,30,.7)', 'rgba(255,255,255,.55)', 1, [3, 2]);
-            drawIcon(ctx, rs, rx, ry, big * 0.44, 0.9);
+          // v52 (tester C4): what the detection thinks is on the tile, as small round badges like Fruit / Metal – terrain
+          // (not for Empty), building, resources – so a glance over the map shows the guesses; unsure: a small ? in front
+          const items = [];
+          if (x.terrain !== 'field') items.push(x.cloud ? 'cloud' : x.terrain);
+          if (x.bld) items.push(x.bld);
+          (x.res || []).forEach(rs => { if (!(rs === 'crop' && x.bld === 'farm')) items.push(rs); });
+          if (x.unsure && !items.length) items.push('field'); // unsure about an Empty tile: show the guess too
+          const n = items.length, R = big * 0.3, gap = R * 2.15, x0 = q.x - (n - 1) * gap / 2 + (x.unsure ? R * 0.6 : 0);
+          items.forEach((it, k) => {
+            const bx = x0 + k * gap, by = q.y + big * 0.05;
+            disc(ctx, bx, by, R, 'rgba(10,14,30,.72)', x.unsure ? 'rgba(255,183,3,.9)' : 'rgba(255,255,255,.6)', 1.1, x.unsure ? null : [3, 2]);
+            drawIcon(ctx, it, bx, by, R * 1.55, 0.95);
           });
+          if (x.unsure) {
+            const ux = n ? x0 - gap * 0.85 : q.x, ur = n ? R * 0.85 : big * 0.42;
+            disc(ctx, ux, q.y + big * 0.05, ur, 'rgba(40,28,0,.85)', '#ffb703', 1.5);
+            ctx.save(); ctx.font = `bold ${Math.round(ur * 1.35)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#ffd166'; ctx.fillText('?', ux, q.y + big * 0.05 + 1); ctx.restore();
+          }
           continue;
         }
         const q = PP.board.tileToScreen(x.c, x.r); if (!vis(q)) continue;
