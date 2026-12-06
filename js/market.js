@@ -1562,7 +1562,10 @@
         }
         // why not: no gain at all / pays back too slowly against Population Growth / nothing on top of the growing cities
         const aloneCost = al ? al.cost - base.cost : 0, why = take ? null : alone <= 0 ? 'nogain' : alone * PR.H - aloneCost - PR.pg <= 0 ? 'slow' : 'others';
-        return { key: c.key, k: c.k, name: c.name, c: c.c, r: c.r, take, gain, dcost, alone, aloneCost, why, partners: partners.map(d => ({ k: d.k, name: d.name })) };
+        // v52 (A9): what it adds ON TOP of the chosen cities (known when the check had that plan) and which of them it competes with
+        const onR = take ? null : got(new Set([...bestSet, c.key])), onTop = onR ? onR.income - bestR.income : null, onTopCost = onR ? onR.cost - bestR.cost : null;
+        const rivals = take ? [] : cand.filter(d => bestSet.has(d.key) && near(c, d)).map(d => ({ k: d.k, name: d.name }));
+        return { key: c.key, k: c.k, name: c.name, c: c.c, r: c.r, take, gain, dcost, alone, aloneCost, why, onTop, onTopCost, rivals, partners: partners.map(d => ({ k: d.k, name: d.name })) };
       });
       g.byKey = {}; g.cities.forEach(ci => { g.byKey[ci.key] = ci; });
       };
@@ -1873,9 +1876,13 @@
         else if (c.alone < c.gain) x += `<div class="gw-x">Alone only +${c.alone} – more together with the other growing cities</div>`;
       } else {
         const PRc = g.PR || growPrio(), pb = c.alone > 0 && c.aloneCost > 0 ? Math.ceil(c.aloneCost / c.alone) : 0;
+        // v52 (A9 – "the check says no, by hand it gives +1"): say plainly what Border Growth WOULD add and why it is not chosen
+        const riv = (c.rivals || []).map(d => nm(d.k, d.name)).join(' + ');
         x += `<div class="gw-d">${c.why === 'nogain' ? 'Border Growth adds no ★/turn to the Markets here'
-          : c.why === 'slow' ? `Border Growth: +${c.alone} ★/turn${c.aloneCost > 0 ? ` for ${c.aloneCost} ★ (pays back in ${plural(pb, 'turn', 'turns')})` : ''} – less than +3 population is worth (${PRc.H} turns, ${PRc.name.replace(/^\S+ /, '')})`
-          : `Alone +${c.alone} ★/turn – but not enough on top of the cities that grow`}</div><div class="gw-x">+3 population: Level 5 (Giant / Park) sooner</div>`;
+          : c.why === 'slow' ? `Border Growth would add <b class="gw-plus">+${c.alone} ★/turn</b>${c.aloneCost > 0 ? ` for ${c.aloneCost} ★ (pays back in ${plural(pb, 'turn', 'turns')})` : ''} – but with “${PRc.name.replace(/^\S+ /, '')}” +3 population counts more${PRc.id !== 'eco' ? ' · with 💰 Economy it may grow' : ''}`
+          : c.onTop != null && c.onTop > 0
+            ? `Border Growth would add <b class="gw-plus">+${c.onTop} ★/turn</b> on top of the growing cities${c.onTopCost > 0 ? ` for ${c.onTopCost} ★ more (pays back in ${plural(Math.ceil(c.onTopCost / c.onTop), 'turn', 'turns')})` : ''} – but with “${PRc.name.replace(/^\S+ /, '')}” +3 population counts more · switch it on in “Try it yourself” to compare`
+            : `Alone Border Growth would add <b class="gw-plus">+${c.alone} ★/turn</b>${c.onTop != null ? ` – together with the growing cities <b>${c.onTop}</b>` : ' – not on top of the growing cities'}${riv ? `: ${riv} already ${(c.rivals || []).length > 1 ? 'take' : 'takes'} the tiles between them` : ''} · switch it on in “Try it yourself” to compare`}</div><div class="gw-x">+3 population: Level 5 (Giant / Park) sooner</div>`;
       }
       if (rr.open) x += `<div class="gw-w">⚠ ${plural(rr.open, 'tile', 'tiles')} with ? in its Border Growth ring – check them in ②</div>`;
       return `<div class="gw-card ${c.take ? 'take' : 'skip'}" style="--cc:${cityCol(c.k)}"><div class="gw-h"><span class="dot"></span>${nm(c.k, c.name)}` +
@@ -4059,6 +4066,7 @@
   PP.market.ui = ui;
   PP.market.cityNeighbour = (c, r) => { try { return cityNeighbour(c, r); } catch (e) { return null; } };
   PP.market.plan = () => planResult();
+  PP.market.growth = () => growthNow(); // tests: the Border Growth check (cities, verdicts, base)
   PP.market.cellAt = cellAt;
   PP.market.territoryOfArea = () => terr();
   PP.market.area = () => area();
