@@ -3234,7 +3234,14 @@
     const t = actTarget(p), cnt = only ? `${nDone}/${plural(n, O.unit[0], O.unit[1])}` : `${nDone}/${n} built`;
     if (!t) return undo + (only ? `<span class="ma-tx">🎉 <b>All ${plural(n, O.unit[0], O.unit[1])} done</b><br><small>Tap ${O.ic} for the next view / the whole plan</small></span>`
       : `<span class="ma-tx">🎉 <b>All ${n} steps built</b><br><small>The Markets earn ${p.income} ★/turn</small></span>`);
-    if (t.none) return undo + `<span class="ma-tx">📍 <b>${t.c}/${t.r}</b>: nothing to build here<br><small>Tap a numbered tile · tap this tile again for the next step</small></span><button class="ma-ok" disabled>✓ Built</button>`;
+    // v52 (user: "✓ Built can't be clicked, e.g. on a Lumber Hut"): a tile with nothing to build showed a greyed-out ✓ Built –
+    // now no button at all; a building that is already there (from the screenshot / marked) is named as such
+    if (t.none) {
+      const f = (p.final || []).find(q => q.c === t.c && q.r === t.r), cx = cellAt(t.c, t.r), have = (f && f.bld) || cx.bld;
+      return undo + (have
+        ? `<span class="ma-tx">${iconHtml(have, 18)} <b>${esc(nm(have))}</b> · ${t.c}/${t.r}<br><small>already there – nothing to build · tap a numbered tile for a step</small></span>`
+        : `<span class="ma-tx">📍 <b>${t.c}/${t.r}</b>: nothing to build here<br><small>Tap a numbered tile · tap this tile again for the next step</small></span>`);
+    }
     const all = t.steps.every(isDone), s0 = t.steps[0];
     const nos = t.steps.map(s => `<span class="no" style="background:${pCol(p, s.city)}">${s.no}</span>`).join('');
     const what = t.steps.map(s => esc(stepName(s))).join(' → ');
