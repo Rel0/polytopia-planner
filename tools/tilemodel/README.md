@@ -252,3 +252,25 @@ wrong.
 ```sh
 PP_WORK=~/polytopia-work PP_OUT=/tmp python3 tools/tilemodel/ruin.py   # dataset_v7.json → $PP_OUT/tmpl.json
 ```
+
+## Tile models v7 + city model v7 (7 Dec 2026)
+
+Training data: 222 screenshots, 10,252 marked tiles (`dataset_v8` = v7 + 29 contributed screenshots from 1–6 Dec). The city marks
+were checked first (`city_score5.py`): of 63 low-scored marks, 37 were villages and are relabelled, and 7 unclear ones are dropped.
+The recipe is the same as v6.
+
+On the 29 new screenshots. The shipped models never saw them; the new ones are trained in 7 folds with the tested
+screenshots left out:
+
+| | v6 (shipped) | v7 |
+|---|---|---|
+| land tiles | 72.6 % | 76.2 % |
+| shown as sure (wrong) | 149 (5) | 167 (3) |
+| cities as terrain | 173 / 205 | 182 / 205 |
+| crop at 0.55 | 19 / 47 | 23 / 47 |
+| metal at 0.7 | 31 / 41 | 37 / 41 |
+| fruit at 0.5 (false) | 12 / 25 (11) | 10 / 25 (10) |
+| city detector at 0.5 (false) | 149 / 168 (40) | 158 / 168 (43) |
+
+The 193 older screenshots (5 folds, with and without the new data) stay the same: land 85.1 %, cities 1043 → 1054,
+fruit 582 → 577, crop 457 → 462, and the false alarms are unchanged.
