@@ -43,6 +43,12 @@
   // Lumber Hut spot – and it is one more step): for the choice between plans the clear counts CLEAR_KEEP ★ more, so a
   // forest is only cut down when that saves real stars elsewhere or brings more ★/turn (shown costs stay the real ★)
   const CLEAR_KEEP = 1;
+  // v52 (tester D1): when workshops compete, population counts – Forge > Windmill > Sawmill. For CHOOSING between plans a
+  // producer counts this many ★ less (its own population + what it adds to its workshop: Mine 2+2, Farm 2+1, Lumber Hut
+  // 1+1, weighted so the order is Forge > Windmill > Sawmill). Market income always comes first, every producer still
+  // costs more than 0 (nothing is built only for population) and the ★ shown are the real ones.
+  const PROD_POP = { mine: 4.6, farm: 4.0, lumber: 1.8 };
+  const prodPop = (C, s) => (PROD_POP[s] ? Math.min(PROD_POP[s], C[s] - 0.4) : 0);
   const FRUIT_POP = 3.5; // v49: ★ value of the +1 population from harvesting fruit (only for choosing between plans)     // w = primary·BIG + secondary (cost & actions)
   const HUGE = 1e9;      // V = income·HUGE − w
   const NB = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
@@ -152,7 +158,7 @@
     const dOK = canAct.map((a, i) => a && o.destroy && !cells[i].keep);
     // v49: harvesting fruit also gives +1 population – for the choice of tiles it counts FRUIT_POP ★ less (the shown cost
     // stays the real ★), so a building goes on a fruit tile you harvest anyway rather than on a forest you clear
-    const seq = steps => { let cost = 0; for (const s of steps) cost += C[s] - (s === 'fruit' ? FRUIT_POP : 0) + (s === 'clear' ? CLEAR_KEEP : 0); return { steps, cost, act: steps.length }; };
+    const seq = steps => { let cost = 0; for (const s of steps) cost += C[s] - (s === 'fruit' ? FRUIT_POP : 0) + (s === 'clear' ? CLEAR_KEEP : 0) - prodPop(C, s); return { steps, cost, act: steps.length }; };
     const pField = cells.map((x, i) => { if (!canAct[i]) return null; const p = fieldPath(x, o); return p ? seq(p) : null; });
     const pProd = cells.map((x, i) => {
       const m = {};
@@ -587,7 +593,7 @@
       steps.forEach((s, k) => { spent += s.cost; const r = rank.has(s.i) ? rank.get(s.i) : null; if (r != null && lastOf.get(r) === k && inc.get(r)) { run += inc.get(r); s.incAfter = run; if (firstInc == null) firstInc = spent; } });
       materialize.firstInc = firstInc; }
     let cost = 0; steps.forEach(s => { cost += s.cost; });
-    const wcost = cost - FRUIT_POP * steps.filter(s => s.item === 'fruit').length + CLEAR_KEEP * steps.filter(s => s.item === 'clear').length; // what the search compares
+    const wcost = cost - FRUIT_POP * steps.filter(s => s.item === 'fruit').length + CLEAR_KEEP * steps.filter(s => s.item === 'clear').length - steps.reduce((v, s) => v + prodPop(C, s.item), 0); // what the search compares
     const tiles = [];
     cells.forEach((x, i) => { if (stepsAt[i].length) tiles.push(Object.assign(at(i), { item: fin[i], from: cells[i].bld, city: home[i], steps: steps.filter(s => s.i === i) })); });
     const used = ws.filter(w => w.feeds.length || w.isNew);
