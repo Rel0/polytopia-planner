@@ -440,3 +440,6 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 .mk .mk-pal.all button{min-height:0!important;padding:3px 0 2px!important;font-size:9px!important;letter-spacing:-.02em}
 .mk .mk-pal.all button span{height:32px!important;display:flex;align-items:center;justify-content:center}
 .mk .mk-pal.all button span svg,.mk .mk-pal.all button span .art{width:32px!important;height:32px!important}
+/* v52: brushes a bit bigger */
+.mk .mk-pal.all button span{height:40px!important}
+.mk .mk-pal.all button span svg,.mk .mk-pal.all button span .art{width:40px!important;height:40px!important}
