@@ -449,3 +449,8 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 .mk .sp .sp-ic{flex:none;font-size:16px;line-height:1.3}
 .mk .sp .sp-tx{display:flex;flex-direction:column;min-width:0}
 .mk .sp .sp-tx small{opacity:.85}
+/* v52: tech line box – plain */
+.mk .tl .tl-main{font-size:16px;margin:4px 0 6px}
+.mk .tl .tl-facts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin:0 0 8px}
+.mk .tl .tl-then{font-size:13px;margin:2px 0 4px;opacity:.9}
+.mk .tl .tl-note{margin:6px 0 0;font-size:12px}
