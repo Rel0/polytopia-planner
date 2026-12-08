@@ -435,3 +435,8 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 #mapAct .chkonly{position:relative;display:inline-flex;pointer-events:auto}
 #mapAct .chkonly .chknext{height:40px;min-width:0;padding:0 22px;font-size:14px;font-weight:700;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 #mapAct .chkonly .chkx{position:absolute;top:-10px;right:-12px;width:24px;height:24px;min-width:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;background:#fff;color:#0b1a33;border:1.5px solid #0b1a33;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+/* v52 (B8): all brushes at once – 8 per row, smaller */
+.mk .mk-pal.all{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.mk .mk-pal.all button{min-height:0!important;padding:3px 0 2px!important;font-size:9px!important;letter-spacing:-.02em}
+.mk .mk-pal.all button span{height:32px!important;display:flex;align-items:center;justify-content:center}
+.mk .mk-pal.all button span svg,.mk .mk-pal.all button span .art{width:32px!important;height:32px!important}

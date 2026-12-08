@@ -305,3 +305,5 @@
   .look-lagoon #rail button.on{background:#fff;box-shadow:inset 0 0 0 2px #14324a,3px 3px 0 #14324a}
   .look-lagoon #rail button.on span,.look-lagoon #rail button.on small{color:#14324a}
 }
+.look-lagoon .mk .mk-pal.all{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.look-lagoon .mk .mk-pal.all button{border-radius:10px}

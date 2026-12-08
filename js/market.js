@@ -979,6 +979,10 @@
   const PAL_ROWS = [['field', 'forest', 'crop', 'fruit', 'mountain', 'ore', 'water', 'cloud', 'space', 'monument'], ['lumber', 'sawmill', 'farm', 'windmill', 'mine', 'forge', 'market'],
     ['city', 'enemy', 'unit', 'ruin']];
   // v50 the brushes behind three tabs – only one group open at a time
+  // v52 (user, B8): no tabs any more – all brushes at once, smaller, in chains (terrain → resource → producer → workshop)
+  const PAL_ORDER = ['field', 'forest', 'lumber', 'sawmill', 'fruit', 'crop', 'farm', 'windmill',
+    'mountain', 'ore', 'mine', 'forge', 'market', 'water', 'cloud', 'space',
+    'monument', 'city', 'enemy', 'unit', 'ruin'];
   const PAL_TABS = [['ter', '', 'Terrain'], ['bld', '', 'Buildings'], ['oth', '', 'Other']];
   const palTabOf = id => (PAL_ROWS[1].indexOf(id) >= 0 ? 'bld' : PAL_ROWS[2].indexOf(id) >= 0 ? 'oth' : 'ter');
   const BRUSH_LABEL = { field: 'Empty', forest: 'Forest', mountain: 'Mountain', water: 'Water', space: 'Space', cloud: 'Cloud', monument: 'Monument', city: 'City', crop: 'Crop', ore: 'Metal', fruit: 'Fruit', enemy: 'Enemy', unit: 'Unit', ruin: 'Ruin',
@@ -2958,13 +2962,10 @@
     } else if (ui.step === 2) {
       // v49: while checking a tile the palette shows what that tile has (and its brushes change it)
       const chkX = ui.chk ? cellAt(ui.chk.c, ui.chk.r) : null, bOn = id => (chkX ? (chkX.stored || id === 'unit' || id === 'enemy' || id === 'ruin' ? brushOn(id, chkX) : id === (chkX.cloud ? 'cloud' : chkX.terrain) || chkX.res.indexOf(id) >= 0 || chkX.bld === id) : ui.brush === id);
-      const bt = id => `<button data-brush="${id}" class="${bOn(id) ? 'on' : ''} ${PAL_ROWS[2].indexOf(id) >= 0 ? 'o' + (id === 'enemy' ? ' en' : '') : TER_B.indexOf(id) >= 0 || id === 'monument' ? 't' : RES_B.indexOf(id) >= 0 ? 'rs' : 'b'}" title="${esc(nm(id))}"><span>${PP.look === 'lagoon' && PP.art && PP.art.has(id) ? PP.art.svg(id, 46) : iconHtml(id, 21)}</span>${BRUSH_LABEL[id]}</button>`;
+      const bt = id => `<button data-brush="${id}" class="${bOn(id) ? 'on' : ''} ${PAL_ROWS[2].indexOf(id) >= 0 ? 'o' + (id === 'enemy' ? ' en' : '') : TER_B.indexOf(id) >= 0 || id === 'monument' ? 't' : RES_B.indexOf(id) >= 0 ? 'rs' : 'b'}" title="${esc(nm(id))}"><span>${PP.look === 'lagoon' && PP.art && PP.art.has(id) ? PP.art.svg(id, 32) : iconHtml(id, 18)}</span>${BRUSH_LABEL[id]}</button>`;
       // v33: brushes grouped by what belongs together (16 = two rows of 8), the Plan button as a wide row below
-      const su = S().ui || (S().ui = {}), tab = PAL_TABS.some(t => t[0] === su.palTab) ? su.palTab : palTabOf(ui.brush), row = PAL_ROWS[PAL_TABS.findIndex(t => t[0] === tab)];
-      // which tab has the active brush (a dot when it is not the open one)
-      const act = ui.brush ? palTabOf(ui.brush) : null;
-      h += `<div data-peek="tiles:${tab}">${stepsHtml()}<div class="mk-ptabs" role="tablist">` + PAL_TABS.map(t => `<button data-paltab="${t[0]}" role="tab" aria-selected="${t[0] === tab}" class="${t[0] === tab ? 'on' : ''}">${t[1]} ${t[2]}${act === t[0] && t[0] !== tab ? '<i></i>' : ''}</button>`).join('') + '</div>' +
-        `<div class="mk-pal">` + row.map(bt).join('') + '<i></i>'.repeat(Math.max(0, 7 - row.length)) + '</div>' +
+      h += `<div data-peek="tiles">${stepsHtml()}` +
+        `<div class="mk-pal all">` + PAL_ORDER.map(bt).join('') + '</div>' +
         // v52 (user): the "… too?" switch sits right above "Show the plan"
         `<button class="mk-opt wide ${M().noSpread ? '' : 'on'}" data-a="spread" style="margin:8px 0 0"><span class="bx">${M().noSpread ? '' : '✓'}</span><span>🪄 Offer similar-looking tiles<small>after you change a tile: “… too?”</small></span></button>` +
         '<button class="mk-btn pri mk-plan" data-step="3">Show the plan</button></div>' +
