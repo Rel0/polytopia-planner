@@ -1713,6 +1713,47 @@
       refresh();
     })();
   }
+  // v52 (tester D7): where do your ★ do the most – the next building steps of the plan (each bundle that finishes a Market)
+  // against buying a tech (from the tech check) – ranked by payback, with the ★ you have now and your income per turn
+  function spendHtml(p0, res) {
+    if (!p0 || !res || res.pending || res.altPending) return '';
+    const b = S().build || {}, have = Number.isFinite(+b.stars) ? +b.stars : null, inc = Number.isFinite(+b.income) ? +b.income : null;
+    const g = techNow(), tdone = !!(g && g.state === 'done');
+    // the building steps come from the tech check's plan with the techs you have (a fair comparison), else from the plan
+    const p = tdone && g.base && g.base.plan ? g.base.plan : p0;
+    // bundles of the plan in its order: the steps up to the one that finishes a Market (later ones may use the workshops
+    // of earlier ones – so only the NEXT bundle competes with the techs, the others follow as "then")
+    const bundles = [];
+    let prev = 0, acc = 0, first = null;
+    for (const st of p.steps) {
+      if (isDone(st)) { if (st.incAfter) prev = st.incAfter; continue; }
+      acc += st.cost; if (first == null) first = st.no;
+      if (st.incAfter) {
+        const mk = p.markets.find(m => p.steps.some(q => q.no >= first && q.no <= st.no && q.item === 'market' && q.c === m.c && q.r === m.r));
+        bundles.push({ kind: 'build', what: `Build ${first === st.no ? 'step ' + st.no : 'steps ' + first + '–' + st.no}${mk ? ` (Market ${mk.c}/${mk.r})` : ''}`, cost: Math.max(0, acc), gain: st.incAfter - prev });
+        prev = st.incAfter; acc = 0; first = null;
+      }
+    }
+    const opts = bundles.slice(0, 1);
+    if (tdone) g.rows.filter(r => r.gain > 0).forEach(r => opts.push({ kind: 'tech', what: `Buy ${techName(r.id)}${r.add.length > 1 ? ` (+ ${r.add.filter(x => x !== r.id).map(techName).join(', ')})` : ''}, then build what it unlocks`, cost: r.tcost + Math.max(0, r.dcost), gain: r.gain }));
+    if (!opts.length) return '';
+    const fill = o => { o.pay = o.gain > 0 ? o.cost / o.gain : Infinity; o.wait = have == null || o.cost <= have ? 0 : inc > 0 ? Math.ceil((o.cost - have) / inc) : Infinity; return o; };
+    opts.forEach(fill); bundles.forEach(fill);
+    opts.sort((a, c) => a.pay - c.pay || c.gain - a.gain);
+    const when = o => (have == null ? '' : o.wait === 0 ? ' · <b style="color:#16a34a">affordable now</b>' : o.wait === Infinity ? ' · not affordable yet' : ` · affordable in ${plural(o.wait, 'turn', 'turns')}`);
+    const line = o => `<b class="gw-plus">+${o.gain} ★/turn</b> for ${o.cost} ★ · pays back in ${plural(Math.max(1, Math.ceil(o.pay)), 'turn', 'turns')}${when(o)}`;
+    const row = (o, i) => `<div class="sp-row ${i === 0 ? 'top' : ''}"><span class="sp-ic">${o.kind === 'tech' ? '🔬' : '🏗️'}</span><span class="sp-tx"><b>${esc(o.what)}</b><small>${line(o)}</small></span></div>`;
+    let h = `<div class="mk-grow sp"><div class="gw-t">💰 Where your ★ do the most${have != null ? ` <small style="font-weight:400;opacity:.75">you have ${have} ★${inc != null ? ` · +${inc}/turn` : ''}</small>` : ''}</div>`;
+    const now = opts.find(o => o.wait === 0); let shown = null;
+    if (have != null && now && opts[0].wait > 0) h += `<div class="gw-sum">👉 Now: ${esc(now.what)} – <b class="gw-plus">+${now.gain} ★/turn</b> for ${now.cost} ★<br><small>${esc(opts[0].what)} pays back faster but needs ${opts[0].cost} ★ (${opts[0].wait === Infinity ? 'not affordable yet' : 'in ' + plural(opts[0].wait, 'turn', 'turns')})</small></div>`;
+    else { h += `<div class="gw-sum">👉 ${esc(opts[0].what)}<br><small>${line(opts[0])}</small></div>`; shown = opts[0]; }
+    h += opts.filter(o => o !== shown).slice(0, 5).map(row).join(''); // the one recommended above is not listed again
+    if (bundles.length > 1) h += `<p class="mk-note" style="margin:6px 0 0">Then: ${bundles.slice(1, 4).map(o => `${esc(o.what)} +${o.gain} for ${o.cost} ★`).join(' · ')}${bundles.length > 4 ? ' …' : ''}</p>`;
+    if (!tdone) h += '<p class="mk-note" style="margin:6px 0 0">To compare techs too: tell “Which tech helps my Markets most?” below which techs you have and start it.</p>';
+    else if (!ownedTechs().size) h += '<p class="mk-note" style="margin:6px 0 0">⚠ No techs marked as yours in the tech check – the comparison assumes you have none.</p>';
+    if (have == null) h += '<p class="mk-note" style="margin:4px 0 0">Enter your ★ in Costs to see what you can pay now.</p>';
+    return h + '</div>';
+  }
   function techHtml(res) {
     if (!res || res.pending || res.tooBig || res.altPending || !res.best) return '';
     const g = techNow(), owned = ownedTechs();
@@ -3015,6 +3056,7 @@
       }).join('') + '</div>';
       if (fw.on && !WS_KEYS.some(k => m.opts[k])) h += '<p class="mk-note" style="margin-top:2px">No new workshops</p>';
       if (p) h += growthHtml(res);
+      if (p) h += spendHtml(p, res);
       if (p) h += techHtml(res);
       const au = autoStats();
       if (au.unsure && !(p && planUnsure(p).size)) h += `<p class="mk-note" style="color:#ffb703">⚠ ${plural(au.unsure, 'tile', 'tiles')} with ? – check in ②</p>`;
