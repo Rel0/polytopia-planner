@@ -1003,6 +1003,8 @@
     // (shown as "Forbid new Farms, Mines, Lumber Huts", off); the workshops you can build stay on
     const OFF_DEF = ['clear', 'burn', 'grow', 'destroy'];
     for (const k of OPT_KEYS.concat(WS_KEYS)) if (typeof m.opts[k] !== 'boolean') m.opts[k] = OFF_DEF.indexOf(k) < 0;
+    // once for every saved game (they were saved when all were on by default): to the new defaults – after that what you set stays
+    if (m.optsV !== 2) { OFF_DEF.forEach(k => { m.opts[k] = false; }); m.opts.produce = true; m.optsV = 2; }
     if (!st.tiles || typeof st.tiles !== 'object' || Array.isArray(st.tiles)) st.tiles = {};
     if (!Array.isArray(st.cities)) st.cities = [];
     // region === false: v17 state. null: fresh state or a new screenshot (core resets it) → start over.
