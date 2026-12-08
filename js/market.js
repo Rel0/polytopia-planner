@@ -1470,7 +1470,8 @@
     // v40: a city only grows if Border Growth beats Population Growth (+3 pop ≈ 7.5 ★ + a bonus for the Giant sooner):
     // value of a choice = extra Market ★/turn × horizon − extra building cost − (cities that grow) × value of Pop Growth
     const PR = growPrio(); g.prio = PR.id; g.PR = PR;
-    const valOf = (r, set) => (r.income - g.base.income) * PR.H - (r.cost - g.base.cost) - set.size * PR.pg;
+    const cap = growCapital(); g.capital = cap;
+    const valOf = (r, set) => (r.income - g.base.income) * PR.H - (r.cost - g.base.cost) - (set.size - (cap && set.has(cap) ? 1 : 0)) * PR.pg;
     const better = (a, sa, b, sb) => { if (!b) return true; const va = valOf(a, sa), vb = valOf(b, sb); return va > vb + 1e-9 || (Math.abs(va - vb) <= 1e-9 && sa.size < sb.size); };
     const near = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r)) <= 5;
     // v49: in the game cities grow ONE AFTER THE OTHER (the first gets the tiles between them) – so what counts is the result
@@ -1567,7 +1568,7 @@
           if (!partners.length && addGain[c.key] && addGain[c.key].with) partners = cand.filter(d => d !== c && addGain[c.key].with.indexOf(d.key) >= 0);
         }
         // why not: no gain at all / pays back too slowly against Population Growth / nothing on top of the growing cities
-        const aloneCost = al ? al.cost - base.cost : 0, why = take ? null : alone <= 0 ? 'nogain' : alone * PR.H - aloneCost - PR.pg <= 0 ? 'slow' : 'others';
+        const aloneCost = al ? al.cost - base.cost : 0, why = take ? null : alone <= 0 ? 'nogain' : alone * PR.H - aloneCost - (c.key === cap ? 0 : PR.pg) <= 0 ? 'slow' : 'others';
         // v52 (A9): what it adds ON TOP of the chosen cities (known when the check had that plan) and which of them it competes with
         const onR = take ? null : got(new Set([...bestSet, c.key])), onTop = onR ? onR.income - bestR.income : null, onTopCost = onR ? onR.cost - bestR.cost : null;
         const rivals = take ? [] : cand.filter(d => bestSet.has(d.key) && near(c, d)).map(d => ({ k: d.k, name: d.name }));
@@ -1750,6 +1751,12 @@
   };
   function growPrio() { const id = M().growPrio; const P = GROW_PRIO[id] || GROW_PRIO.bal; return Object.assign({ pg: 7.5 + P.giant }, P); }
   function ringNoWs() { const m = M(); if (Array.isArray(m.ringNoWs)) return m.ringNoWs; return m.growNoT3 === false ? [] : WS.slice(); }
+  // v52 (tester D4): the capital is easier to grow – for it the check doesn't count the +3 population it gives up.
+  // M().growCapital = 'c,r' | '' (none chosen) | undefined (default: the city marked as capital, if any)
+  function growCapital() {
+    const m = M(); if (m.growCapital !== undefined) return m.growCapital || null;
+    const ce = S().cities.find(ci => ci && ci.capital && selAt(ci.c, ci.r)); return ce ? key(ce.c, ce.r) : null;
+  }
   function growSkip() { const m = M(); if (!Array.isArray(m.growSkip)) m.growSkip = []; return new Set(m.growSkip); }
   // v47: which workshops may NOT be built new in the ring a city only gets with Border Growth (all three by default)
   const t3Btn = () => { const l = ringNoWs();
@@ -1844,6 +1851,12 @@
       h += small.map(ci => { const k = key(ci.c, ci.r), on = !skip.has(k);
         return `<button class="${on ? 'on' : ''}" data-gskip="${k}" style="--cc:${cityCol(ci.k)}" aria-pressed="${on}"><span class="bx">${on ? '✓' : ''}</span>${esc(cityName(ci, ci.k))}</button>`; }).join('');
       h += '</div>';
+      // v52 (D4): which city is the capital – it grows whenever Border Growth adds ★ (it is easier to grow)
+      { const cap = growCapital();
+        h += '<div class="mk-note" style="margin:8px 0 4px">👑 Capital – grows whenever Border Growth adds ★ (easier to grow):</div><div class="gw-pick">' +
+          `<button class="${cap ? '' : 'on'}" data-gcap="" aria-pressed="${!cap}"><span class="bx">${cap ? '' : '✓'}</span>none</button>` +
+          small.map(ci => { const k = key(ci.c, ci.r), on = cap === k;
+            return `<button class="${on ? 'on' : ''}" data-gcap="${k}" style="--cc:${cityCol(ci.k)}" aria-pressed="${on}"><span class="bx">${on ? '✓' : ''}</span>${esc(cityName(ci, ci.k))}</button>`; }).join('') + '</div>'; }
       // v49: planned Border Growth (from an earlier check) is not "already 5×5" – say which is which
       const g5 = grown.filter(ci => !ci.seq), gp = grown.filter(ci => ci.seq);
       if (grown.length) h += `<div class="mk-note" style="margin:4px 0">${g5.length ? 'Already 5×5: ' + g5.map(ci => esc(cityName(ci, ci.k))).join(', ') : ''}${g5.length && gp.length ? ' · ' : ''}${gp.length ? '🌱 Border Growth planned: ' + gp.map(ci => esc(cityName(ci, ci.k))).join(', ') : ''} <button class="lnk" data-a="growthAll">set all to 3×3 and check</button></div>`;
@@ -1891,7 +1904,7 @@
             : `Alone Border Growth would add <b class="gw-plus">+${c.alone} ★/turn</b>${c.onTop != null ? ` – together with the growing cities <b>${c.onTop}</b>` : ' – not on top of the growing cities'}${riv ? `: ${riv} already ${(c.rivals || []).length > 1 ? 'take' : 'takes'} the tiles between them` : ''} · switch it on in “Try it yourself” to compare`}</div><div class="gw-x">+3 population: Level 5 (Giant / Park) sooner</div>`;
       }
       if (rr.open) x += `<div class="gw-w">⚠ ${plural(rr.open, 'tile', 'tiles')} with ? in its Border Growth ring – check them in ②</div>`;
-      return `<div class="gw-card ${c.take ? 'take' : 'skip'}" style="--cc:${cityCol(c.k)}"><div class="gw-h"><span class="dot"></span>${nm(c.k, c.name)}` +
+      return `<div class="gw-card ${c.take ? 'take' : 'skip'}" style="--cc:${cityCol(c.k)}"><div class="gw-h"><span class="dot"></span>${c.key === g.capital ? '👑 ' : ''}${nm(c.k, c.name)}` +
         `<span class="gw-v">${c.take ? '🌱 Border Growth' : '👥 Population Growth'}</span></div>${x}</div>`;
     };
     h += take.concat(noTake).map(card).join('');
@@ -2061,6 +2074,7 @@
     const q = res && res.proof; if (!q) return '';
     if (q.paused) return '<p class="mk-note">⏸ Plan check paused</p>';
     const ok = '<b style="color:#7bd389">✓</b>', spin = '<span class="mk-spin"></span>', b = res.best, lines = [];
+    if (res.fromCheck) lines.push('🌱 Plan taken from the Border Growth check (already worked out there)');
     if (q.exact) lines.push(`${ok} Most ★ and cheapest proven`);
     else {
       if (q.inc === 'proven') lines.push(`${ok} Most ★ proven`);
@@ -2090,10 +2104,17 @@
       return running.job.partial ? ws(Object.assign({}, running.job.partial, { altPending: true, etaMs: running.job.eta ? running.job.eta() : null }))
         : sp ? { best: Object.assign({}, sp.plan, { tag: 'best' }), alts: [], altPending: true, decision: sp.D } : { pending: true, job: running.job };
     }
-    let job = createJob(optCells(areaCells()), Object.assign({}, m.opts)), exact = null;
     // v49: a plan the Border Growth / tech check already found for exactly this board is shown at once and kept unless
     // the search finds a better one
     const sd = scenCache.get(sig) || scenCache.get('q' + sig), seed = sd && sd.plan ? sd : null;
+    // v52 (tester D2): the check already PROVED it the best plan (most ★/turn) – take it, no new search ("Plan with 5×5"
+    // made the app work out the very plan the check had just found)
+    if (seed && seed.proven && !scenCache.has('q' + sig)) {
+      stopProver(); running = null; cacheSig = sig;
+      cache = { best: Object.assign({}, seed.plan, { tag: 'best' }), alts: [], decision: seed.D, fromCheck: true, proof: { inc: 'proven', cost: 'open', exact: false } };
+      ui.alt = 0; return cache;
+    }
+    let job = createJob(optCells(areaCells()), Object.assign({}, m.opts)), exact = null;
     const vW = p => (p ? p.income * HUGE - ((p.wcost != null ? p.wcost : p.cost) * BIG + p.actions) : -Infinity);
     const withSeed = r => (!seed || !r || r.pending || vW(seed.plan) <= vW(r.best) ? r : Object.assign({}, r, { best: Object.assign({}, seed.plan, { tag: 'best' }), decision: seed.D || r.decision }));
     // v29: results first. Tiny problems: the exact search right away. Otherwise the fast group search shows a plan within
@@ -3428,6 +3449,7 @@
       M().ringNoWs = WS.filter(T => l.indexOf(T) >= 0); delete M().growNoT3;
       if (growth && growth.state === 'done') growthAuto = true; PP.app.commit(); return;
     }
+    if (d.gcap !== undefined) { M().growCapital = d.gcap; PP.app.commit(); return; }
     if (d.gskip) { const sk = growSkip(); if (sk.has(d.gskip)) sk.delete(d.gskip); else sk.add(d.gskip); M().growSkip = [...sk]; PP.app.commit(); return; }
     if (d.done) { if (m.done[d.done]) delete m.done[d.done]; else m.done[d.done] = ++doneSeq; PP.app.commit(); return; }
     if (d.go) {
