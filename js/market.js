@@ -985,7 +985,7 @@
     farm: 'Farm', mine: 'Mine', lumber: 'Lumber', windmill: 'Windmill', forge: 'Forge', sawmill: 'Sawmill', market: 'Market' };
   const RES_TER = { crop: 'field', fruit: 'field', ore: 'mountain' };
   const OPT_LABEL = { clear: ['🪓', 'Clear Forest', '+1 ★'], burn: ['🔥', 'Burn Forest', '→ Crop'], grow: ['🌱', 'Grow Forest', 'Empty → Forest'],
-    destroy: ['💥', 'Destroy buildings', 'move / replace'], produce: ['🏗️', 'New Farms, Mines, Lumber Huts', ''] };
+    destroy: ['💥', 'Destroy buildings', 'move / replace'], produce: ['🏗️', 'Forbid new Farms, Mines, Lumber Huts', ''] };
   const TECH_OF_WS = { windmill: 'Construction', forge: 'Smithery', sawmill: 'Mathematics' }; // fallback when PP.TECH is missing
 
   const ui = { step: 1, brush: 'forest', paint: null, alt: 0, sel: null, entered: false, borders: false, edit: null, only: null, view: null, sim: null, chk: null, chkSkip: null, hl: null, growMenu: false, techMenu: false };
@@ -999,7 +999,10 @@
     if (!m.opts || typeof m.opts !== 'object') m.opts = {};
     // steps the player has marked as built (checklist only – the plan is not computed again): { 'c,r:item': 1 }
     if (!m.done || typeof m.done !== 'object' || Array.isArray(m.done)) m.done = {};
-    for (const k of OPT_KEYS.concat(WS_KEYS)) if (typeof m.opts[k] !== 'boolean') m.opts[k] = true;
+    // v52 (tester D5): Clear / Burn / Grow / Destroy are off until switched on (new games); new producers stay allowed
+    // (shown as "Forbid new Farms, Mines, Lumber Huts", off); the workshops you can build stay on
+    const OFF_DEF = ['clear', 'burn', 'grow', 'destroy'];
+    for (const k of OPT_KEYS.concat(WS_KEYS)) if (typeof m.opts[k] !== 'boolean') m.opts[k] = OFF_DEF.indexOf(k) < 0;
     if (!st.tiles || typeof st.tiles !== 'object' || Array.isArray(st.tiles)) st.tiles = {};
     if (!Array.isArray(st.cities)) st.cities = [];
     // region === false: v17 state. null: fresh state or a new screenshot (core resets it) → start over.
@@ -2992,12 +2995,14 @@
       h += (ui.sel && p ? selLine(p, ui.sel.c, ui.sel.r) : '') + '</div>';
       // v52 (user): the options can be folded away (tap the heading) – open by default
       const fold = (id, title, sub) => { const on = !(S().ui && S().ui.fold && S().ui.fold[id] === false); /* v52: open unless folded by hand */ return { on, h: `<button class="mk-foldh ${on ? 'on' : ''}" data-fold="${id}" aria-expanded="${on}"><span>${title}${sub ? `<small>${sub}</small>` : ''}</span><i>${on ? '▴' : '▾'}</i></button>` }; };
-      const offN = OPT_KEYS.filter(k => !m.opts[k]).length, wsOn = WS_KEYS.filter(k => m.opts[k]).map(k => nm(k));
-      const fa = fold('acts', 'Allowed actions', offN ? offN + ' switched off' : 'all allowed');
+      // v52 (D5): every switch is "off" by default – a switch that is on is shown checked; "Forbid new …" is the inverse of opts.produce
+      const isOn = k => (k === 'produce' ? !m.opts.produce : !!m.opts[k]), wsOn = WS_KEYS.filter(k => m.opts[k]).map(k => nm(k));
+      const onL = OPT_KEYS.filter(isOn).map(k => OPT_LABEL[k][1].replace(/ (Forest|buildings)$/, '').replace(/^Forbid new .*/, 'no new producers'));
+      const fa = fold('acts', 'Allowed actions', onL.length ? onL.join(', ') : 'none switched on');
       h += fa.h;
       if (fa.on) h += '<div class="mk-opts">' + OPT_KEYS.map(k => {
         const [ic, lab, sub] = OPT_LABEL[k];
-        return `<button class="mk-opt ${m.opts[k] ? 'on' : ''} ${k === 'produce' ? 'wide' : ''}" data-opt="${k}"><span class="bx">${m.opts[k] ? '✓' : ''}</span><span>${lab}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+        return `<button class="mk-opt ${isOn(k) ? 'on' : ''} ${k === 'produce' ? 'wide' : ''}" data-opt="${k}" aria-pressed="${isOn(k)}"><span class="bx">${isOn(k) ? '✓' : ''}</span><span>${lab}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
       }).join('') + '</div>';
       const fw = fold('ws', 'Workshops you can build', wsOn.length === WS_KEYS.length ? 'all' : wsOn.length ? wsOn.join(', ') : 'none');
       h += fw.h;
