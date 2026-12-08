@@ -1637,6 +1637,14 @@
   const TECH_PICK = ['riding', 'roads', 'trade', 'organization', 'farming', 'construction', 'hunting', 'forestry', 'mathematics', 'climbing', 'mining', 'smithery', 'archery', 'spiritualism', 'philosophy'];
   const TECH_UNLOCKS = { trade: 'Markets', construction: 'Windmill, Burn Forest', mathematics: 'Sawmill', smithery: 'Forge', farming: 'Farm', forestry: 'Lumber Hut, Clear Forest', mining: 'Mine', spiritualism: 'Grow Forest' };
   let tech = null;
+  // v52 (user): the tech lines that matter for Markets (Trade is needed for all of them)
+  const TECH_LINES = [
+    { id: 'farm', ic: '🌾', name: 'Farming line', techs: ['farming', 'construction'], gives: 'Farm, Windmill, Burn Forest' },
+    { id: 'wood', ic: '🪵', name: 'Forestry line', techs: ['forestry', 'mathematics'], gives: 'Lumber Hut, Sawmill, Clear Forest' },
+    { id: 'mine', ic: '⛏️', name: 'Mining line', techs: ['mining', 'smithery'], gives: 'Mine, Forge' },
+  ];
+  const TECH_H = 20; // turns for "★ in total" (income × turns − what it costs)
+  const lineName = ids => ids.map(id => { const L = TECH_LINES.find(x => x.id === id); return L ? L.ic + ' ' + L.name.replace(' line', '') : id; }).join(' + ');
   const techName = id => (PP.TECH && PP.TECH[id] ? PP.TECH[id].name : id);
   const ownedTechs = () => { const b = S().build || {}; return new Set(Array.isArray(b.owned) ? b.owned : []); };
   const techNow = () => (tech && tech.sig === techSig() ? tech : null);
@@ -1682,29 +1690,20 @@
     };
     // a scenario always includes Trade (no Trade → no new Market)
     const withTech = (have, id) => { const add = techPath(id, have); const h2 = new Set([...have, ...add]); if (!h2.has('trade')) techPath('trade', h2).forEach(t => { add.push(t); h2.add(t); }); return { have: h2, add }; };
+    // v52 (user): which tech LINE pays most – Trade is always assumed (no Markets without it); each line alone, every
+    // pair and all three, on top of the techs you have. → g.variants [{ lines, add, income, gain, tcost, dcost, proven }]
+    const trade = techPath('trade', owned), open = TECH_LINES.filter(L => L.techs.some(t => !owned.has(t)));
+    g.trade = trade; g.lines = open; g.total = 1 + (1 << open.length) - 1;
     (async () => {
       pauseProof(g);
       g.t0 = Date.now();
       const base = await solve(owned); if (!base) return;
-      g.base = base;
-      for (const id of cand) {
-        const { have, add } = withTech(owned, id), r = await solve(have); if (!r) return;
-        g.rows.push({ id, add, income: r.income, gain: r.income - base.income, tcost: techCost(add, owned), dcost: r.cost - base.cost, proven: r.proven });
-        refresh();
-      }
-      // best order: always the tech that adds the most ★/turn on top of the ones before (ties: cheaper)
-      let have = owned, cur = base, left = cand.slice();
-      while (left.length) {
-        let best = null;
-        for (const id of left) {
-          if (have.has(id)) continue;
-          const w = withTech(have, id), r = await solve(w.have); if (!r) return;
-          const gain = r.income - cur.income, tc = techCost(w.add, have), dc = r.cost - cur.cost;
-          if (!best || gain > best.gain || (gain === best.gain && tc + dc < best.tc + best.dc)) best = { id, w, r, gain, tc, dc };
-        }
-        if (!best || best.gain <= 0) break;
-        g.order.push({ id: best.id, add: best.w.add, gain: best.gain, tc: best.tc, dc: best.dc, income: best.r.income });
-        have = best.w.have; cur = best.r; left = left.filter(id => !have.has(id));
+      g.base = base; g.variants = [];
+      for (let mask = 1; mask < (1 << open.length); mask++) {
+        const ls = open.filter((L, i) => mask & (1 << i)), have = new Set([...owned, ...trade]);
+        ls.forEach(L => L.techs.forEach(t => techPath(t, have).forEach(x => have.add(x))));
+        const add = [...have].filter(t => !owned.has(t)), r = await solve(have); if (!r) return;
+        g.variants.push({ lines: ls.map(L => L.id), add, income: r.income, gain: r.income - base.income, tcost: techCost(add, owned), dcost: r.cost - base.cost, proven: r.proven, plan: r.plan || null });
         refresh();
       }
       g.state = 'done'; g.ms = Date.now() - g.t0;
@@ -1720,7 +1719,7 @@
     const b = S().build || {}, have = Number.isFinite(+b.stars) ? +b.stars : null, inc = Number.isFinite(+b.income) ? +b.income : null;
     const g = techNow(), tdone = !!(g && g.state === 'done');
     // the building steps come from the tech check's plan with the techs you have (a fair comparison), else from the plan
-    const p = tdone && g.base && g.base.plan ? g.base.plan : p0;
+    const p = tdone ? (g.base && g.base.plan) || { steps: [], markets: [] } : p0; // with your techs only (none without Trade)
     // bundles of the plan in its order: the steps up to the one that finishes a Market (later ones may use the workshops
     // of earlier ones – so only the NEXT bundle competes with the techs, the others follow as "then")
     const bundles = [];
@@ -1735,7 +1734,7 @@
       }
     }
     const opts = bundles.slice(0, 1);
-    if (tdone) g.rows.filter(r => r.gain > 0).forEach(r => opts.push({ kind: 'tech', what: `Buy ${techName(r.id)}${r.add.length > 1 ? ` (+ ${r.add.filter(x => x !== r.id).map(techName).join(', ')})` : ''}, then build what it unlocks`, cost: r.tcost + Math.max(0, r.dcost), gain: r.gain }));
+    if (tdone) (g.variants || []).filter(v => v.gain > 0).forEach(v => opts.push({ kind: 'tech', what: `Go for the ${lineName(v.lines)} line${v.lines.length > 1 ? 's' : ''} (${v.add.map(techName).join(', ')}) and build what it unlocks`, cost: v.tcost + Math.max(0, v.dcost), gain: v.gain }));
     if (!opts.length) return '';
     const fill = o => { o.pay = o.gain > 0 ? o.cost / o.gain : Infinity; o.wait = have == null || o.cost <= have ? 0 : inc > 0 ? Math.ceil((o.cost - have) / inc) : Infinity; return o; };
     opts.forEach(fill); bundles.forEach(fill);
@@ -1749,7 +1748,7 @@
     else { h += `<div class="gw-sum">👉 ${esc(opts[0].what)}<br><small>${line(opts[0])}</small></div>`; shown = opts[0]; }
     h += opts.filter(o => o !== shown).slice(0, 5).map(row).join(''); // the one recommended above is not listed again
     if (bundles.length > 1) h += `<p class="mk-note" style="margin:6px 0 0">Then: ${bundles.slice(1, 4).map(o => `${esc(o.what)} +${o.gain} for ${o.cost} ★`).join(' · ')}${bundles.length > 4 ? ' …' : ''}</p>`;
-    if (!tdone) h += '<p class="mk-note" style="margin:6px 0 0">To compare techs too: tell “Which tech helps my Markets most?” below which techs you have and start it.</p>';
+    if (!tdone) h += '<p class="mk-note" style="margin:6px 0 0">To compare tech lines too: tell “Which tech line brings the most ★?” below which techs you have and start it.</p>';
     else if (!ownedTechs().size) h += '<p class="mk-note" style="margin:6px 0 0">⚠ No techs marked as yours in the tech check – the comparison assumes you have none.</p>';
     if (have == null) h += '<p class="mk-note" style="margin:4px 0 0">Enter your ★ in Costs to see what you can pay now.</p>';
     return h + '</div>';
@@ -1758,7 +1757,7 @@
     if (!res || res.pending || res.tooBig || res.altPending || !res.best) return '';
     const g = techNow(), owned = ownedTechs();
     if (!g) {
-      if (!ui.techMenu) return '<button class="mk-btn" data-a="techMenu">🔬 Which tech helps my Markets most? ▾</button>';
+      if (!ui.techMenu) return '<button class="mk-btn" data-a="techMenu">🔬 Which tech line brings the most ★? ▾</button>';
       const cand = MK_TECHS.filter(t => !owned.has(t));
       let h = '<div class="gw-menu"><div class="gw-mh"><b>🔬 Which techs do you have?</b><button class="lnk" data-a="techMenu">close ▴</button></div><div class="gw-pick">';
       h += TECH_PICK.map(id => { const on = owned.has(id); return `<button class="${on ? 'on' : ''}" data-tech="${id}" style="--cc:${on ? '#06d6a0' : '#5a6488'}" aria-pressed="${on}"><span class="bx">${on ? '✓' : ''}</span>${esc(techName(id))}</button>`; }).join('');
@@ -1767,28 +1766,25 @@
         : '<div class="mk-note">You have every tech the Markets need.</div>';
       return h + '</div>';
     }
-    const box = inner => '<div class="mk-grow"><div class="gw-t">🔬 Which tech helps my Markets most?</div>' + inner + '</div>';
+    const box = inner => '<div class="mk-grow"><div class="gw-t">🔬 Which tech line brings the most ★?</div>' + inner + '</div>';
     if (g.state === 'running') {
       const pct = Math.min(100, Math.round(100 * g.done / Math.max(1, g.total)));
       return box(`<div class="mk-prog"><div class="bar"><i style="width:${pct}%;background:#7bd389"></i></div><span><span class="mk-spin"></span>checking plan ${Math.min(g.done + 1, g.total)} of ≈${g.total}…</span></div>`);
     }
-    const nm = id => `<b>${esc(techName(id))}</b>`, extra = (add, id) => { const o = add.filter(x => x !== id); return o.length ? ` <small>(+ ${o.map(techName).map(esc).join(', ')})</small>` : ''; };
-    const pay = (gain, c) => (gain > 0 ? (c > 0 ? 'pays back in ' + plural(Math.ceil(c / gain), 'turn', 'turns') : 'pays back at once') : '');
+    // v52 (user): which LINE to go for – every variant includes Trade; total ★ after TECH_H turns decides
+    const H = TECH_H, vs = (g.variants || []).map(v => Object.assign({}, v, { cost: v.tcost + Math.max(0, v.dcost), net: v.gain * H - (v.tcost + Math.max(0, v.dcost)) }));
+    const pay = v => (v.gain > 0 ? (v.cost > 0 ? 'pays back in ' + plural(Math.ceil(v.cost / v.gain), 'turn', 'turns') : 'pays back at once') : 'no gain');
     let h = '';
-    const first = g.order[0];
-    h += first ? `<div class="gw-sum">👉 Buy first: ${nm(first.id)}${extra(first.add, first.id)} – <b class="gw-plus">+${first.gain} ★/turn</b> from Markets<br><small>${g.base.income} → ${first.income} ★/turn · techs ${first.tc} ★ + building ${Math.max(0, first.dc)} ★ · ${pay(first.gain, first.tc + Math.max(0, first.dc))}</small></div>`
-      : '<div class="gw-sum">👉 <b>No new tech adds Market income</b> with these cities and tiles.</div>';
-    if (g.order.length > 1) {
-      h += '<div class="mk-note" style="margin:0 0 4px">Best order (each on top of the ones before):</div><div class="tc-order">';
-      let sum = g.base.income;
-      h += g.order.map((o, i) => { sum = o.income; return `<span><b>${i + 1}.</b> ${esc(techName(o.id))}${o.add.length > 1 ? ' <small>(+' + plural(o.add.length - 1, 'tech', 'techs') + ')</small>' : ''} <b class="gw-plus">+${o.gain} ★</b></span>`; }).join('<i>→</i>');
-      h += `</div><div class="mk-note" style="margin:2px 0 8px">All together: ${g.base.income} → <b>${sum} ★/turn</b></div>`;
-    }
-    h += '<div class="mk-note" style="margin:4px 0">Each tech alone (with the techs it needs):</div>';
-    const rows = g.rows.slice().sort((a, b) => b.gain - a.gain || (a.tcost + a.dcost) - (b.tcost + b.dcost));
-    h += rows.map(r => `<div class="gw-card ${r.gain > 0 ? 'take' : 'skip'}" style="--cc:${r.gain > 0 ? '#7bd389' : '#5a6488'}"><div class="gw-h">${nm(r.id)}${extra(r.add, r.id)}` +
-      `<span class="gw-v">${r.gain > 0 ? '+' + r.gain + ' ★/turn' : 'no gain'}</span></div>` +
-      `<div class="gw-d"><small>${esc(TECH_UNLOCKS[r.id] || '')} · techs ${r.tcost} ★${r.gain > 0 ? ' + building ' + Math.max(0, r.dcost) + ' ★ · ' + pay(r.gain, r.tcost + Math.max(0, r.dcost)) : ''}</small></div></div>`).join('');
+    if (g.trade && g.trade.length) h += `<p class="mk-note" style="margin:0 0 6px">🏪 Every line needs <b>Trade</b> for the Markets${g.trade.length > 1 ? ` (+ ${g.trade.filter(t => t !== 'trade').map(techName).join(', ')})` : ''} – it is included everywhere.</p>`;
+    if (!vs.length) return box(h + '<div class="gw-sum">👉 You have every tech line the Markets need.</div><button class="mk-btn sm" data-a="techAgain" style="margin-top:8px">↻ Change my techs and check again</button>');
+    const singles = vs.filter(v => v.lines.length === 1).sort((a, b) => b.net - a.net), best1 = singles[0];
+    h += best1 && best1.gain > 0
+      ? `<div class="gw-sum">👉 Go for the <b>${lineName(best1.lines)} line</b> – <b class="gw-plus">+${best1.gain} ★/turn</b><br><small>techs ${best1.tcost} ★ + building ${Math.max(0, best1.dcost)} ★ · ${pay(best1)} · <b>${best1.net >= 0 ? '+' : ''}${best1.net} ★</b> after ${H} turns</small></div>`
+      : '<div class="gw-sum">👉 <b>No tech line adds Market income</b> with these cities and tiles.</div>';
+    h += `<div class="mk-note" style="margin:6px 0 4px">All lines and combinations (on top of what you have) – ★ in total after ${H} turns:</div>`;
+    h += vs.slice().sort((a, b) => b.net - a.net).map(v => `<div class="gw-card ${v.gain > 0 ? 'take' : 'skip'}" style="--cc:${v.gain > 0 ? '#7bd389' : '#5a6488'}"><div class="gw-h">${esc(lineName(v.lines))}` +
+      `<span class="gw-v">${v.gain > 0 ? '+' + v.gain + ' ★/turn' : 'no gain'}</span></div>` +
+      `<div class="gw-d"><small>techs ${v.tcost} ★ (${v.add.map(techName).map(esc).join(', ')}) + building ${Math.max(0, v.dcost)} ★ · ${pay(v)} · <b>${v.net >= 0 ? '+' : ''}${v.net} ★</b> after ${H} turns${v.proven ? '' : ' · not proven'}</small></div></div>`).join('');
     if (g.open) h += `<p class="mk-note" style="margin:8px 0 0;color:#ffb703">⚠ ${plural(g.open, 'plan', 'plans')} not proven</p>`;
     h += '<button class="mk-btn sm" data-a="techAgain" style="margin-top:8px">↻ Change my techs and check again</button>';
     return box(h);
