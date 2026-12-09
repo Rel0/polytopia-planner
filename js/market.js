@@ -2200,9 +2200,21 @@
     if (twin) return null;
     if (l.length >= 8) l.shift();
     const name = planLabel(p);
-    l.push({ id: Date.now().toString(36), name, t: Date.now(), income: p.income, cost: p.cost, actions: p.actions, payback: p.payback || null, plan: JSON.parse(JSON.stringify(p)) });
+    l.push({ id: Date.now().toString(36), name, t: Date.now(), income: p.income, cost: p.cost, actions: p.actions, payback: p.payback || null, plan: JSON.parse(JSON.stringify(p, (k, v) => (k === '_now' || k === '_ak' ? undefined : v))) });
     return name;
   }
+  // v52 (tester E1): a saved plan you look at vs the current plan, per tile – 'same' (the same new building in both),
+  // 'diff' (another building), 'only' (only the shown plan builds here), 'gone' (only the current plan builds here)
+  function planCompare(shown, cur) {
+    const built = q => { const m = new Map(); (q.steps || []).forEach(s => { if (BASE[s.item]) m.set(key(s.c, s.r), s.item); }); return m; };
+    const a = built(shown), b = built(cur), cat = new Map(), n = { same: 0, diff: 0, only: 0, gone: 0 };
+    for (const k of new Set([...a.keys(), ...b.keys()])) {
+      const x = a.get(k), y = b.get(k), c = x && y ? (x === y ? 'same' : 'diff') : x ? 'only' : 'gone';
+      cat.set(k, { c, x, y }); n[c]++;
+    }
+    return { cat, n };
+  }
+  const CMP_COL = { same: '#16a34a', diff: '#ff5fd2', only: '#3b82f6', gone: '#94a3b8' };
   function plansHtml(cur) {
     const l = savedPlans(); if (!l.length) return '';
     const v = viewedPlan(), rows = [{ id: '', name: 'Current plan', income: cur ? cur.income : null, cost: cur ? cur.cost : null, actions: cur ? cur.actions : null, payback: cur ? cur.payback : null }].concat(l);
@@ -2211,7 +2223,14 @@
     h += rows.map(r => { const on = (r.id || '') === (v ? v.id : '');
       return `<tr class="${on ? 'on' : ''}"><td class="pn">${esc(r.name)}</td><td>${r.income ?? '–'}${r.id ? d(r.income, base.income) : ''}</td><td>${r.cost ?? '–'}${r.id ? d(r.cost, base.cost, true) : ''}</td><td>${r.actions ?? '–'}</td><td>${r.payback ? r.payback + ' t' : '–'}</td>` +
         `<td class="pa">${on ? '<b>shown</b>' : `<button class="lnk" data-pview="${r.id}">Show</button>`}${r.id ? `<button class="lnk" data-pren="${r.id}" title="Rename">✏️</button><button class="lnk" data-pdel="${r.id}" title="Delete">🗑️</button>` : ''}</td></tr>`; }).join('');
-    return h + '</tbody></table></div>';
+    h += '</tbody></table>';
+    if (v && cur) {
+      const { n } = planCompare(v.plan, cur), f = ui.cmp || 'all';
+      const lg = (c, t) => `<span class="cmp-l"><i style="background:${CMP_COL[c]}"></i>${t} <b>${n[c]}</b></span>`;
+      h += `<div class="cmp"><div class="cmp-h">Compared with the current plan</div><div class="cmp-lg">${lg('same', 'same')}${lg('diff', 'other building')}${lg('only', 'only here')}${lg('gone', 'only in current')}</div>` +
+        `<div class="cmp-f">${[['all', 'All'], ['diff', 'Differences'], ['same', 'Same']].map(([k, t]) => `<button class="${f === k ? 'on' : ''}" data-cmp="${k}">${t}</button>`).join('')}</div></div>`;
+    }
+    return h + '</div>';
   }
   function altsHtml(res) {
     const q = res.proof || {}, info = { best: 'most ★/turn', fast: 'return on investment' };
@@ -3130,7 +3149,7 @@
   // v52: ★/turn of a planned Market with only what is there now (buildings before the plan + steps marked built)
   function nowBlds(p) {
     const sig = p.steps.map(s => (isDone(s) ? 1 : 0)).join('');
-    if (p._now && p._now.sig === sig) return p._now.map;
+    if (p._now && p._now.sig === sig && p._now.map instanceof Map) return p._now.map; // a saved plan (JSON) has no Map here
     const map = new Map();
     (p.final || []).forEach(f => map.set(key(f.c, f.r), f.bld));
     (p.tiles || []).forEach(t => { if (!t.steps.every(isDone)) { if (t.from) map.set(key(t.c, t.r), t.from); else map.delete(key(t.c, t.r)); } });
@@ -3428,6 +3447,7 @@
       requestAnimationFrame(() => fitTiles(l.map(x => [x.c, x.r]), 150)); return;
     }
     // the map stays where it is (moving it made it hard to see what changes)
+    if (d.cmp) { ui.cmp = d.cmp; PP.board.redraw(); PP.app.refresh(); return; }
     if (d.pview !== undefined) { ui.view = d.pview || null; ui.sel = null; ui.only = null; PP.app.refresh(); return; }
     if (d.pdel) { M().plans = savedPlans().filter(x => x.id !== d.pdel); if (ui.view === d.pdel) ui.view = null; PP.app.commit(); return; }
     if (d.pren) { const x = savedPlans().find(q => q.id === d.pren); const n = x && window.prompt('Name of this plan', x.name); if (n && n.trim()) { x.name = n.trim().slice(0, 40); PP.app.commit(); } return; }
@@ -3987,7 +4007,9 @@
     const of = onlyOn(p);
     if (of === 'grow') { drawGrowOnly(ctx, D, u, big); return; }
     if (of) { drawForest(ctx, D, p, u, big, of); return; }
-    const foc = focusOf(p), dim = (c, r) => (foc && !foc.F.has(key(c, r)) ? 0.16 : 1);
+    const vpC = viewedPlan(), cpC = vpC ? curPlanRaw(planResult()) : null, CMP = vpC && cpC ? planCompare(vpC.plan, cpC) : null;
+    const cmpOut = (c, r) => { if (!CMP || !ui.cmp || ui.cmp === 'all') return false; const e = CMP.cat.get(key(c, r)); return ui.cmp === 'same' ? !(e && e.c === 'same') : !(e && e.c !== 'same'); };
+    const foc = focusOf(p), dim = (c, r) => (foc && !foc.F.has(key(c, r)) ? 0.16 : cmpOut(c, r) ? 0.2 : 1);
     // v32: every building marker in the colour of the city whose territory it is in
     const TA = area(), colAt = (c, r, fb) => { const o = TA.ownerOf(c, r); return o >= 0 ? cityCol(o) : pCol(p, fb >= 0 ? fb : 0); };
     // workshop → counted producers (thin, dashed, workshop colour)
@@ -4101,15 +4123,14 @@
       ctx.restore();
     }
     // v49: viewing a saved plan – tiles where it builds something else than the current plan: pink dashed frame
-    const vp = viewedPlan(), cp = vp ? curPlanRaw(planResult()) : null;
-    if (vp && cp) {
-      const fin = q => { const m = new Map(); (q.final || []).forEach(f => m.set(key(f.c, f.r), f.bld)); return m; };
-      const a = fin(vp.plan), b = fin(cp);
-      for (const k of new Set([...a.keys(), ...b.keys()])) {
-        if (a.get(k) === b.get(k)) continue;
-        const [c, r] = k.split(',').map(Number);
-        diamondPath(ctx, c, r, 1.0); ctx.lineWidth = clamp(u * 0.06, 2.5, 4); ctx.strokeStyle = '#ff5fd2'; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
-      }
+    // v52 (E1): comparison colours – green same, pink other building, blue only in this plan, grey dashed (with a faint
+    // icon of what the current plan builds there) only in the current plan
+    if (CMP) for (const [k, e] of CMP.cat) {
+      const [c, r] = k.split(',').map(Number);
+      if (cmpOut(c, r)) continue;
+      diamondPath(ctx, c, r, 1.0); ctx.lineWidth = clamp(u * 0.07, 2.5, 4.5); ctx.strokeStyle = CMP_COL[e.c];
+      if (e.c === 'gone') ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
+      if (e.c === 'gone') { const q = PP.board.tileToScreen(c, r); drawIcon(ctx, e.y, q.x, q.y, big * 0.8, 0.35); }
     }
     // v49: a ? on tiles the plan uses although the detection is unsure about them
     for (const k of planUnsure(p)) {
