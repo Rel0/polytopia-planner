@@ -88,6 +88,9 @@
     // v47: tile of the ring a city only gets with Border Growth – no new Windmill / Forge / Sawmill there (the city needs
     // them inside its 3×3 to reach Level 4 and grow at all); Markets and producers are fine
     if (Array.isArray(x.noWs) && t !== 'city') { const l = x.noWs.filter(T => WS.indexOf(T) >= 0); if (l.length) o.noWs = l; }
+    // v52 (E6, user): Elyrion – the tile kept for a Sanctuary gets nothing else; its forests stay empty for the animals
+    if (x.sanct && t !== 'city') o.sanct = true;
+    if (x.animal && t === 'forest') o.animal = true;
     if (x.keep && bld && t !== 'city') o.keep = true; // v52 (A8): built in the game (✓ Built) – never destroyed or replaced
     return o;
   }
@@ -123,6 +126,7 @@
       return null;
     }
     if (X === 'lumber') {
+      if (x.animal) return null; // Elyrion: a forest next to a Sanctuary is worth more with an animal on it
       if (x.t === 'forest') return ['lumber'];
       if (x.t === 'field') return o.grow ? ['plant', 'lumber'] : null;
       return null;
@@ -155,7 +159,7 @@
     // explicit territory (cell.own = city key) or nearest city within RANGE
     const owner = cells.map((x, i) => (implicit ? 0 : x.t === 'city' ? cIdx.indexOf(i) : x.own != null ? cKeys.indexOf(x.own) : nearestCity(x, cities, RANGE)));
     const home = owner.map((w, i) => (w >= 0 ? w : implicit ? 0 : nearestCity(cells[i], cities, 1e9)));
-    const canAct = cells.map((x, i) => owner[i] >= 0 && x.t !== 'city');
+    const canAct = cells.map((x, i) => owner[i] >= 0 && x.t !== 'city' && !x.sanct);
     const dOK = canAct.map((a, i) => a && o.destroy && !cells[i].keep);
     // v49: harvesting fruit also gives +1 population – for the choice of tiles it counts FRUIT_POP ★ less (the shown cost
     // stays the real ★), so a building goes on a fruit tile you harvest anyway rather than on a forest you clear
@@ -773,7 +777,7 @@
         if (ci != null) { out.push({ c: x.c, r: x.r, terrain: 'city', name: o.name }); return; }
         if (inWin(i)) {
           const k = P.owner[i], cc = P.cities[k];
-          out.push({ c: x.c, r: x.r, terrain: o.t, res: (o.crop ? ['crop'] : []).concat(o.ore ? ['ore'] : [], o.fruit ? ['fruit'] : []), bld: o.bld, own: key(cc.c, cc.r), noWs: o.noWs });
+          out.push({ c: x.c, r: x.r, terrain: o.t, res: (o.crop ? ['crop'] : []).concat(o.ore ? ['ore'] : [], o.fruit ? ['fruit'] : []), bld: o.bld, own: key(cc.c, cc.r), noWs: o.noWs, sanct: o.sanct, animal: o.animal, keep: o.keep });
           return;
         }
         if (o.t === 'city') { out.push({ c: x.c, r: x.r, terrain: 'water', own: '-' }); return; } // another city: blocked
@@ -1254,7 +1258,63 @@
     out.sort((a, b) => a.r - b.r || a.c - b.c);
     return out;
   }
-  const optCellsRaw = list => list.map(x => (x.terrain === 'city' ? { c: x.c, r: x.r, terrain: 'city', name: x.name } : { c: x.c, r: x.r, terrain: x.terrain, res: x.res, bld: x.bld, own: x.own, noWs: x.noWs }));
+  const optCellsRaw = list => { const SR = sanctReserve();
+    return list.map(x => { if (x.terrain === 'city') return { c: x.c, r: x.r, terrain: 'city', name: x.name };
+      const o = { c: x.c, r: x.r, terrain: x.terrain, res: x.res, bld: x.bld, own: x.own, noWs: x.noWs };
+      if (SR) { const k = key(x.c, x.r); if (SR.sanct.has(k)) o.sanct = true; if (SR.animal.has(k)) o.animal = true; }
+      return o; }); };
+  // v52 (E6, user: "with Elyrion a Lumber Hut on a forest takes the animals' place – that weakens the Sanctuary a lot"):
+  // two passes. 1) the plan as usual. 2) per city: Sanctuary on its best free tile with every forest around it kept for
+  // animals (Lumber Huts of the plan there taken away) vs. the plan's Lumber Huts + a Sanctuary on what is left – the
+  // Market ★ the plan loses (counted exactly on its layout) against the animals won. Cities where the Sanctuary wins keep
+  // that tile and those forests free, and the plan is made again with that (it can only get better: the first plan minus
+  // those Lumber Huts is still possible). opts.elyLumber: no reservation at all.
+  let noRes = false, elyDec = null;
+  function sanctReserve() {
+    const m = M(); if (noRes || !m.opts.elyrion) return null;
+    const fs = elyFreeSig();
+    if (!elyDec && m.elyDec) { const d = m.elyDec; elyDec = { sig: d.sig, res: d.by ? { sanct: new Set(d.sanct), animal: new Set(d.animal), by: d.by } : null }; } // kept in the game
+    return elyDec && elyDec.sig === fs ? elyDec.res : null;
+  }
+  const elyFreeSig = () => { noRes = true; try { return planSig(); } finally { noRes = false; } };
+  // best Sanctuary of city k on layout F (keys of tiles taken = blocked) → { c, r, spots, inc }
+  function sanctBest(TA, F, k, okForest, blocked) {
+    let best = null;
+    for (const [kk, o] of TA.owner) {
+      if (o !== k || blocked.has(kk) || F.has(kk)) continue;
+      const [c, r] = kk.split(',').map(Number), x = cellAt(c, r);
+      if (x.bld || ['field', 'forest', 'mountain'].indexOf(x.terrain) < 0) continue;
+      const spots = NB.map(([dc, dr]) => [c + dc, r + dr]).filter(([a, b]) => okForest(a, b) && !blocked.has(key(a, b)));
+      const n = Math.min(CAP, spots.length), sc = n * 10 + (x.terrain === 'mountain' && !(x.res || []).includes('ore') ? 3 : x.terrain === 'forest' ? 2 : 0);
+      if (n > 0 && (!best || sc > best.sc)) best = { c, r, k, sc, spots: spots.slice(0, CAP), inc: n };
+    }
+    return best;
+  }
+  function elyDecide(p) {
+    const TA = area('plan'), F = new Map(); (p.final || []).forEach(f => F.set(key(f.c, f.r), f.bld));
+    const land = (a, b) => TA.ownerOf(a, b) >= 0 && cellAt(a, b).terrain === 'forest' && !cellAt(a, b).bld;
+    const sanct = new Set(), animal = new Set(), by = [], blocked = new Set();
+    let cur = new Map(F);
+    TA.cities.forEach((ci, k) => {
+      const keepB = sanctBest(TA, cur, k, (a, b) => land(a, b) && !cur.has(key(a, b)), blocked); // with the plan's Lumber Huts
+      const freeB = sanctBest(TA, cur, k, (a, b) => land(a, b) && (!cur.has(key(a, b)) || cur.get(key(a, b)) === 'lumber'), blocked);
+      if (!freeB) return;
+      const G = new Map(cur); freeB.spots.forEach(([a, b]) => { if (G.get(key(a, b)) === 'lumber') G.delete(key(a, b)); });
+      const win = roiIncome(G) + freeB.inc - (roiIncome(cur) + (keepB ? keepB.inc : 0));
+      if (win > 0 || M().opts.elyForce) { cur = G; sanct.add(key(freeB.c, freeB.r)); blocked.add(key(freeB.c, freeB.r)); freeB.spots.forEach(([a, b]) => { animal.add(key(a, b)); blocked.add(key(a, b)); }); by.push(freeB); }
+    });
+    return by.length ? { sanct, animal, by } : null;
+  }
+  // called with a finished plan: the first pass is done → decide, which re-plans when a city keeps its forests free
+  function elyCheck(res) {
+    const m = M(); if (!m.opts.elyrion || !res || res.pending || res.altPending || !res.best) return;
+    const fs = elyFreeSig(); if (elyDec && elyDec.sig === fs) return;
+    if (planSig() !== fs) return; // this result is not the first pass
+    elyDec = { sig: fs, res: elyDecide(res.best), free: res.best.income };
+    m.elyDec = { sig: fs, by: elyDec.res ? elyDec.res.by : null, sanct: elyDec.res ? [...elyDec.res.sanct] : [], animal: elyDec.res ? [...elyDec.res.animal] : [] };
+    if (PP.app && PP.app.save) PP.app.save();
+    if (elyDec.res) requestAnimationFrame(() => { PP.board.redraw(); PP.app.refresh(); });
+  }
   // v52 (A8: buildings marked ✓ Built were replaced by the next plan): what is built in the game (✓ Built marks) is how
   // the tiles are now – a new plan starts from it and never destroys or replaces what was built
   function builtNow() {
@@ -2981,7 +3041,9 @@
     const hero = `<span class="kh"><b>${p.income}</b><i>★</i><em>per turn</em><small class="kt">${TAG[p.tag]}</small></span>`;
     if (!p.actions) return hero + `<span class="km">${mk} · all built already</span>`;
     let L = nDone ? liveNow(p) : null, live = L ? `<span class="km km-live">Now <b>${L.inc}/${p.income} ★/turn</b> · spent <b>${L.spent} ★</b> · <b>${L.left} ★</b> to go</span>` : '';
-    if (M().opts.elyrion) { const SA = sanctPlan(p); if (SA.list.length) live += `<span class="km km-ely">+ <b>${SA.inc} ★/turn</b> from ${plural(SA.list.length, 'Sanctuary', 'Sanctuaries')} (${SA.cost} ★) – an animal comes every 3 turns</span>`; }
+    if (M().opts.elyrion) { const SA = sanctPlan(p); if (SA.list.length) live += `<span class="km km-ely">+ <b>${SA.inc} ★/turn</b> from ${plural(SA.list.length, 'Sanctuary', 'Sanctuaries')} (${SA.cost} ★) – an animal comes every 3 turns</span>`;
+      const kept = SA.list.filter(q => q.kept).length, dec = elyDec && elyDec.sig === elyFreeSig();
+      if (dec) live += `<span class="km km-ely2">${kept ? (M().opts.elyForce ? `${plural(kept, 'Sanctuary keeps its', 'Sanctuaries keep their')} forests free (your choice) – the Markets alone made ${elyDec.free} ★/turn without that` : `${plural(kept, 'Sanctuary keeps its', 'Sanctuaries keep their')} forests free – more ★ than Lumber Huts there`) : 'Checked every city: Lumber Huts bring at least as much as animals there (+1 ★ at once vs. +1 ★ every 3 turns) – the Sanctuaries get the forests left free'}</span>`; }
     return hero + `<span class="km">cost <b>${p.cost} ★</b> · ${plural(p.actions, 'step', 'steps')}${built} · ${mk}${p.payback ? ' · pays off in ' + plural(p.payback, 'turn', 'turns') : ''}</span>` + live;
   }
 
@@ -3029,6 +3091,7 @@
     } else {
       const res = planResult(), p = curPlan(res), vp = viewedPlan();
       if (p && !vp && res && !res.pending) syncCostPlan(p);
+      if (!vp) elyCheck(res); // v52 (E6): Sanctuary vs Lumber Huts – may start the second pass
       const added = p && p.actions && planAdded(p);
       if (vp) h += `<div class="mk-view">👁 Showing the saved plan <b>${esc(vp.name)}</b> <small>· coloured frames = comparison with the current plan (see below)</small> <button class="mk-btn sm pri" data-pview="">Back to the current plan</button></div>`;
       // phone: a small button on the sheet's top edge (sheetExtra); desktop: a quiet link here
@@ -3062,7 +3125,8 @@
       const fa = fold('acts', 'Allowed actions', onL.length ? onL.join(', ') : 'none switched on');
       h += fa.h;
       const ely = !!m.opts.elyrion;
-      if (fa.on) h += '<div class="mk-opts">' + `<button class="mk-opt wide ${ely ? 'on' : ''}" data-opt="elyrion" aria-pressed="${ely}"><span class="bx">${ely ? '✓' : ''}</span><span>I play Elyrion<small>Sanctuaries · no Clear / Burn Forest</small></span></button>` + OPT_KEYS.map(k => {
+      if (fa.on) h += '<div class="mk-opts">' + `<button class="mk-opt wide ${ely ? 'on' : ''}" data-opt="elyrion" aria-pressed="${ely}"><span class="bx">${ely ? '✓' : ''}</span><span>I play Elyrion<small>Sanctuaries · no Clear / Burn Forest</small></span></button>` +
+        (ely ? `<button class="mk-opt wide ${m.opts.elyForce ? 'on' : ''}" data-opt="elyForce" aria-pressed="${!!m.opts.elyForce}"><span class="bx">${m.opts.elyForce ? '✓' : ''}</span><span>Always keep forests free for Sanctuaries<small>${m.opts.elyForce ? 'no Lumber Huts next to a Sanctuary' : 'off – per city: whichever brings more, Lumber Huts or animals'}</small></span></button>` : '') + OPT_KEYS.map(k => {
         const [ic, lab, sub] = OPT_LABEL[k], no = ely && (k === 'clear' || k === 'burn');
         return `<button class="mk-opt ${isOn(k) && !no ? 'on' : ''} ${k === 'produce' ? 'wide' : ''}" data-opt="${k}" aria-pressed="${isOn(k) && !no}" ${no ? 'disabled title="Elyrion can\'t do this"' : ''}><span class="bx">${isOn(k) && !no ? '✓' : ''}</span><span>${lab}${no ? '<small>not for Elyrion</small>' : sub ? `<small>${sub}</small>` : ''}</span></button>`;
       }).join('') + '</div>';
@@ -4168,8 +4232,10 @@
     const TA = area(), F = new Map(); (p.final || []).forEach(f => F.set(key(f.c, f.r), f.bld));
     const free = (c, r) => { const x = cellAt(c, r); return TA.ownerOf(c, r) >= 0 && !F.has(key(c, r)) && !x.bld && x.terrain !== 'city'; };
     const emptyForest = (c, r) => free(c, r) && cellAt(c, r).terrain === 'forest';
-    const list = [];
+    const list = [], SR = sanctReserve();
+    if (SR) SR.by.forEach(b => { const spots = b.spots.filter(([a, c2]) => emptyForest(a, c2)); list.push({ c: b.c, r: b.r, k: b.k, spots, inc: Math.min(CAP, spots.length), kept: true }); });
     TA.cities.forEach((ci, k) => {
+      if (list.some(q => q.k === k)) return;
       let best = null;
       for (const [kk, o] of TA.owner) {
         if (o !== k) continue;
@@ -4398,6 +4464,7 @@
   PP.market.paint = (c, r, id, on) => { applyBrush(c, r, id, on !== false); PP.app.commit(); };
   PP.market.setOpts = o => { Object.assign(M().opts, o); PP.app.commit(); };
   PP.market.fitPlan = () => fitPlan();
+  PP.market.ely = () => ({ dec: elyDec && { sig: elyDec.sig.length, by: elyDec.res && elyDec.res.by.map(b => b.c + "/" + b.r + ":" + b.inc) }, free: elyFreeSig().length, cur: planSig().length }); // tests
   PP.market.roi = () => { const p = curPlan(planResult()); return p ? [...roiMap(p).map].map(([k, e]) => Object.assign({ k }, e)) : null; }; // tests
   PP.market.setGrow = (c, r, n) => { const sc = M().cities.find(x => x.c === c && x.r === r); if (!sc) return false; sc.rad = 1; if (n) sc.grow = n; else delete sc.grow; M().touched = true; PP.app.commit(); return true; }; // tests
 })((typeof window !== 'undefined' ? window : globalThis).PP);

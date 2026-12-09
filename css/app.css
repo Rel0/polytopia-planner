@@ -490,3 +490,4 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 .mk .km-ely b{color:#be0077!important}
 .mk .mk-vis .mk-vbr{flex-basis:100%;height:0}
 .mk .mk-vis .mk-vl{margin-left:0}
+.mk .km-ely2{display:block;margin-top:2px;font-size:12px;opacity:.85}
