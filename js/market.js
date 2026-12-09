@@ -2960,6 +2960,14 @@
       `<button data-step="${s}" class="${s === ui.step ? 'on' : ''}" ${s !== 1 && !has ? 'disabled' : ''}>${l}</button>`).join('') + '</div>';
   }
   const TAG = { best: 'Best', fewer: 'Fewer steps', cheaper: 'Cheaper', fast: 'Fastest payback (ROI)' };
+  // v52 (tester E5): the figures while you build – what the Markets earn with what stands now, ★ spent, ★ still to spend
+  function liveNow(p) {
+    const now = nowBlds(p);
+    let inc = 0, spent = 0, left = 0;
+    for (const b of p.buildings || []) if (b.item === 'market' && now.get(key(b.c, b.r)) === 'market') inc += nowInc(p, b);
+    for (const st of p.steps || []) { if (isDone(st)) spent += st.cost || 0; else left += st.cost || 0; }
+    return { inc, spent, left };
+  }
   function keyLine(p, res) {
     if (res && res.pending) return '<span class="mk-spin"></span><b>Searching all plans…</b> <small>exact search</small>';
     if (res && res.tooBig) return '<b>Too many possibilities</b> <small>– see below</small>';
@@ -2971,7 +2979,8 @@
     // Daylight: the result as one big number, the details as a quiet line below
     const hero = `<span class="kh"><b>${p.income}</b><i>★</i><em>per turn</em><small class="kt">${TAG[p.tag]}</small></span>`;
     if (!p.actions) return hero + `<span class="km">${mk} · all built already</span>`;
-    return hero + `<span class="km">cost <b>${p.cost} ★</b> · ${plural(p.actions, 'step', 'steps')}${built} · ${mk}${p.payback ? ' · pays off in ' + plural(p.payback, 'turn', 'turns') : ''}</span>`;
+    const L = nDone ? liveNow(p) : null, live = L ? `<span class="km km-live">Now <b>${L.inc}/${p.income} ★/turn</b> · spent <b>${L.spent} ★</b> · <b>${L.left} ★</b> to go</span>` : '';
+    return hero + `<span class="km">cost <b>${p.cost} ★</b> · ${plural(p.actions, 'step', 'steps')}${built} · ${mk}${p.payback ? ' · pays off in ' + plural(p.payback, 'turn', 'turns') : ''}</span>` + live;
   }
 
   function renderPanel(el) {
@@ -3017,6 +3026,7 @@
       h += '<button class="mk-btn sm" data-a="clearTiles">Clear marks in territories</button>';
     } else {
       const res = planResult(), p = curPlan(res), vp = viewedPlan();
+      if (p && !vp && res && !res.pending) syncCostPlan(p);
       const added = p && p.actions && planAdded(p);
       if (vp) h += `<div class="mk-view">👁 Showing the saved plan <b>${esc(vp.name)}</b> <small>· coloured frames = comparison with the current plan (see below)</small> <button class="mk-btn sm pri" data-pview="">Back to the current plan</button></div>`;
       // phone: a small button on the sheet's top edge (sheetExtra); desktop: a quiet link here
@@ -3390,7 +3400,7 @@
     // v52 (tester): › steps through the tiles that still have open steps (wraps around)
     const openT = openTiles(list), nxB = openT.length > 1 || (openT.length === 1 && t.tile && !(openT[0].c === t.c && openT[0].r === t.r))
       ? '<button class="ma-alt ma-nx" data-ma="nextopen" title="Next open step" aria-label="Next open step">›</button>' : '';
-    return undo + `<span class="ma-tx">${t.tile ? '' : '<small>Next:</small> '}${nos}${what}<br><small>${s0.c}/${s0.r} · ${cnt}${inc ? ` · <b style="color:#ffd166">💰 then ${inc} ★/turn</b>` : ''}</small></span>` +
+    return undo + `<span class="ma-tx">${t.tile ? '' : '<small>Next:</small> '}${nos}${what}<br><small>${s0.c}/${s0.r} · ${cnt}${nDone && !only ? ' · now ' + liveNow(p).inc + ' ★/turn' : ''}${inc ? ` · <b style="color:#ffd166">💰 then ${inc} ★/turn</b>` : ''}</small></span>` +
       nxB + (all ? '<button class="ma-un" data-ma="toggle">Not built</button>' : '<button class="ma-ok" data-ma="toggle">✓ Built</button>');
   }
   // tiles with open steps, in the order of the plan (one entry per tile)
@@ -3441,6 +3451,7 @@
     if (t.tile && !all) ui.sel = null; // back to "Next step"
     // v52 (E4): this step finished a Market group → say so
     const gNew = g0 ? doneGroups(p).filter(g => !g0.has(key(g.b.c, g.b.r))) : [];
+    if (!viewedPlan()) syncCostPlan(p);
     PP.app.commit();
     if (gNew.length) toast('🎉 Market group done – ' + gNew.map(g => g.b.income + ' ★/turn').join(', '));
   }
@@ -3456,14 +3467,23 @@
     return h;
   }
   const sameStep = (q, s) => q.c === s.c && q.r === s.r && q.item === s.item && q.src === 'market';
-  function planAdded(p) {
-    const pl = placements();
-    return p.steps.length > 0 && p.steps.every(s => pl.some(q => sameStep(q, s)));
+  // v52 (tester E5): the cost plan stays linked to the Market plan – it always holds the steps not built yet of the
+  // current plan (a new plan or a ✓ Built updates it at once) until you take it out again
+  const costLinked = () => { const m = M(); if (m.costLinked == null) m.costLinked = placements().some(q => q.src === 'market'); return !!m.costLinked; };
+  const planAdded = () => costLinked();
+  function syncCostPlan(p) {
+    if (!p || !costLinked()) return;
+    const want = p.steps.filter(s => !isDone(s)), have = placements().filter(q => q.src === 'market');
+    if (have.length === want.length && want.every(s => have.some(q => sameStep(q, s)))) return;
+    addToPlan(p);
+    if (PP.app && PP.app.save) PP.app.save(); // follows the plan – no undo step of its own
   }
   function addToPlan(p) {
     const b = build();
     b.placements = placements().filter(q => q.src !== 'market'); // replaces an earlier Market plan
+    M().costLinked = true;
     for (const s of p.steps) {
+      if (isDone(s)) continue; // built already – nothing left to pay
       const g = p.groups[s.city], ce = g && !g.city.implicit ? cityEntry(g.city.c, g.city.r) : null;
       const e = { id: uid(), c: s.c, r: s.r, item: s.item, src: 'market' };
       if (ce) e.city = ce.id;
@@ -3611,13 +3631,13 @@
 
     if (a === 'clearDone') { m.done = {}; PP.app.commit(); return; }
     if (a === 'toPlan') {
-      const p = curPlan(planResult()); if (!p) return;
-      addToPlan(p);
-      PP.app.commit(); toast('Added ' + plural(p.actions, 'step', 'steps') + ' to the cost plan: ' + p.cost + ' ★'); return;
+      const p = curPlanRaw(planResult()); if (!p) return;
+      addToPlan(p); const o = p.steps.filter(s => !isDone(s)), oc = o.reduce((v, s) => v + (s.cost || 0), 0);
+      PP.app.commit(); toast('Added ' + plural(o.length, 'step', 'steps') + ' to the cost plan: ' + oc + ' ★ – it follows the plan from now on'); return;
     }
     if (a === 'fromPlan') {
       const p = curPlan(planResult()); if (!p) return;
-      build().placements = placements().filter(q => !p.steps.some(s => sameStep(q, s)));
+      build().placements = placements().filter(q => q.src !== 'market'); M().costLinked = false;
       PP.app.commit(); toast('Removed from the cost plan'); return;
     }
   }

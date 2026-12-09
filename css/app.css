@@ -471,3 +471,5 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 .mk .mk-vis .mk-vl{font-size:12px;opacity:.75;margin-left:6px}
 .mk .mk-vis .mk-vx{font-size:12px}
 .mk .mk-vis-n{font-size:12px;opacity:.8;margin:0 0 8px}
+.mk .km-live{display:block;margin-top:4px;padding-top:4px;border-top:1px dashed rgba(127,140,170,.45);color:#15803d}
+.mk .km-live b{color:#15803d!important}
