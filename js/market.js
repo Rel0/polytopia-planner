@@ -4106,7 +4106,7 @@
     if (ui.roi) return '<div class="mk-vis"><button class="mk-vb on" data-a="roi" aria-pressed="true">🗺️ ROI map</button></div>' + roiHtml(p);
     const ely = M().opts.elyrion ? `<button class="mk-vb${ui.lumberOK ? ' on' : ''}" data-a="lumberOK" aria-pressed="${!!ui.lumberOK}">🪵 Lumber Hut spots</button>` : '';
     return '<div class="mk-vis"><button class="mk-vb" data-a="roi" aria-pressed="false">🗺️ ROI map</button>' + ely + '<button class="mk-vb' + (ui.fadeBuilt ? ' on' : '') + '" data-a="fadeBuilt" aria-pressed="' + !!ui.fadeBuilt + '">Fade what\'s built</button>' +
-      '<span class="mk-vl">Only:</span>' + tys.map(k => `<button class="mk-vt${sel.has(k) ? ' on' : ''}" data-vtype="${k}" title="${esc(nm(k))}" aria-pressed="${sel.has(k)}">${iconHtml(k, 18)}<span>${esc(nm(k))}</span></button>`).join('') +
+      '<i class="mk-vbr"></i><span class="mk-vl">Only:</span>' + tys.map(k => `<button class="mk-vt${sel.has(k) ? ' on' : ''}" data-vtype="${k}" title="${esc(nm(k))}" aria-pressed="${sel.has(k)}">${iconHtml(k, 18)}<span>${esc(nm(k))}</span></button>`).join('') +
       (sel.size ? '<button class="lnk mk-vx" data-vtype="*">show all</button>' : '') + '</div>';
   }
   // v52 (tester E3): ROI map – for every tile of the territories what building there would bring, measured against
