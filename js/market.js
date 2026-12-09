@@ -2218,6 +2218,16 @@
     return { cat, n };
   }
   const CMP_COL = { same: '#16a34a', diff: '#ff5fd2', only: '#3b82f6', gone: '#94a3b8' };
+  // v52 (user): which two plans are compared – a saved plan you look at vs the current plan, or (on the current plan)
+  // the current plan vs a saved one picked in "Compare with" (default: the newest saved plan that differs; 'none' = off)
+  function cmpPair(res) {
+    const cur = curPlanRaw(res), vp = viewedPlan(), l = savedPlans();
+    if (!cur || !l.length) return null;
+    if (vp) return { shown: vp.plan, other: cur, sName: vp.name, oName: 'current plan' };
+    if (ui.cmpWith === 'none') return null;
+    const k = planKey(cur), x = l.find(q => q.id === ui.cmpWith) || l.slice().reverse().find(q => q.plan && planKey(q.plan) !== k) || null;
+    return x && x.plan ? { shown: cur, other: x.plan, sName: 'current plan', oName: x.name, id: x.id } : null;
+  }
   function plansHtml(cur) {
     const l = savedPlans(); if (!l.length) return '';
     const v = viewedPlan(), rows = [{ id: '', name: 'Current plan', income: cur ? cur.income : null, cost: cur ? cur.cost : null, actions: cur ? cur.actions : null, payback: cur ? cur.payback : null }].concat(l);
@@ -2227,10 +2237,13 @@
       return `<tr class="${on ? 'on' : ''}"><td class="pn">${esc(r.name)}</td><td>${r.income ?? '–'}${r.id ? d(r.income, base.income) : ''}</td><td>${r.cost ?? '–'}${r.id ? d(r.cost, base.cost, true) : ''}</td><td>${r.actions ?? '–'}</td><td>${r.payback ? r.payback + ' t' : '–'}</td>` +
         `<td class="pa">${on ? (r.id ? `<button class="lnk" data-pedit="${r.id}" title="Make this the current plan again to change it – then save it again to compare"><b>Edit</b></button>` : '<b>shown</b>') : `<button class="lnk" data-pview="${r.id}">Show</button>`}${r.id ? `<button class="lnk" data-pdel="${r.id}" title="Delete">🗑️</button>` : ''}</td></tr>`; }).join('');
     h += '</tbody></table>';
-    if (v && cur) {
-      const { n } = planCompare(v.plan, cur), f = ui.cmp || 'all';
+    const P = cur ? cmpPair(planResult()) : null;
+    if (!v && cur) h += `<label class="cmp-w"><span>Compare with:</span><select data-cmpsel><option value="none" ${P ? '' : 'selected'}>nothing</option>` +
+      l.map(x => `<option value="${x.id}" ${P && P.id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('') + '</select></label>';
+    if (P) {
+      const { n } = planCompare(P.shown, P.other), f = ui.cmp || 'all';
       const lg = (c, t) => `<span class="cmp-l"><i style="background:${CMP_COL[c]}"></i>${t} <b>${n[c]}</b></span>`;
-      h += `<div class="cmp"><div class="cmp-h">Compared with the current plan</div><div class="cmp-lg">${lg('same', 'same')}${lg('diff', 'other building')}${lg('only', 'only here')}${lg('gone', 'only in current')}</div>` +
+      h += `<div class="cmp">${v ? '<div class="cmp-h">Compared with the current plan</div>' : ''}<div class="cmp-lg">${lg('same', 'same')}${lg('diff', 'other building')}${lg('only', 'only in ' + esc(P.sName))}${lg('gone', 'only in ' + esc(P.oName))}</div>` +
         `<div class="cmp-f">${[['all', 'All'], ['diff', 'Differences'], ['same', 'Same']].map(([k, t]) => `<button class="${f === k ? 'on' : ''}" data-cmp="${k}">${t}</button>`).join('')}</div></div>`;
     }
     return h + '</div>';
@@ -3089,6 +3102,8 @@
   function onChange(ev) {
     const os = ev.target.closest('select[data-onlysel]');
     if (os) { ui.only = os.value || null; ui.sel = null; PP.app.refresh(); requestAnimationFrame(fitPlan); return; }
+    const cs = ev.target.closest('select[data-cmpsel]');
+    if (cs) { ui.cmpWith = cs.value; PP.board.redraw(); PP.app.refresh(); return; }
     const inp = ev.target.closest('input[data-city]'); if (!inp) return;
     const [c, r] = inp.dataset.city.split(',').map(Number);
     const ci = upsertCity(c, r, 'user');
@@ -4016,7 +4031,7 @@
     const of = onlyOn(p);
     if (of === 'grow') { drawGrowOnly(ctx, D, u, big); return; }
     if (of) { drawForest(ctx, D, p, u, big, of); return; }
-    const vpC = viewedPlan(), cpC = vpC ? curPlanRaw(planResult()) : null, CMP = vpC && cpC ? planCompare(vpC.plan, cpC) : null;
+    const PC = cmpPair(planResult()), CMP = PC ? planCompare(PC.shown, PC.other) : null;
     const cmpOut = (c, r) => { if (!CMP || !ui.cmp || ui.cmp === 'all') return false; const e = CMP.cat.get(key(c, r)); return ui.cmp === 'same' ? !(e && e.c === 'same') : !(e && e.c !== 'same'); };
     const foc = focusOf(p), dim = (c, r) => (foc && !foc.F.has(key(c, r)) ? 0.16 : cmpOut(c, r) ? 0.2 : 1);
     // v32: every building marker in the colour of the city whose territory it is in

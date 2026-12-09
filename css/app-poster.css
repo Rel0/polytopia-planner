@@ -332,3 +332,4 @@
 :root.look-poster #mapAct .chkonly .chkx{width:24px!important;height:24px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;font:700 11px/1 system-ui,sans-serif!important;background:#fff!important;color:var(--ink)!important;border:1.5px solid var(--ink)!important}
 :root.look-poster .mk .mk-pal.all button{font:600 8.5px var(--mono)!important;letter-spacing:0}
 :root.look-poster .mk .mk-pal.all button{font-size:8px!important;letter-spacing:-.03em!important;overflow:hidden;white-space:nowrap}
+:root.look-poster .mk .cmp-w select{border-radius:0;border:1.5px solid var(--ink);background:#fff}
