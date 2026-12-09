@@ -3184,6 +3184,24 @@
     }
     return Math.min(CAP, raw);
   }
+  // v52 (tester E4): Market groups that are finished – the Market stands and earns all the plan wants from it with what
+  // is built now; only groups the plan builds something in (an untouched old group is no news) → [{ b, keys }]
+  function doneGroups(p) {
+    const now = nowBlds(p), at = (c, r) => now.get(key(c, r)) || null, stepT = new Set((p.tiles || []).map(t => key(t.c, t.r))), out = [];
+    for (const b of p.buildings || []) {
+      if (b.item !== 'market' || !(b.income > 0) || at(b.c, b.r) !== 'market' || nowInc(p, b) < b.income) continue;
+      const keys = new Set([key(b.c, b.r)]);
+      for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+        if (!dc && !dr) continue;
+        const wc = b.c + dc, wr = b.r + dr, W = at(wc, wr); if (!PROD[W]) continue;
+        keys.add(key(wc, wr));
+        for (let ec = -1; ec <= 1; ec++) for (let er = -1; er <= 1; er++) if ((ec || er) && at(wc + ec, wr + er) === PROD[W]) keys.add(key(wc + ec, wr + er));
+      }
+      if ([...keys].some(k => stepT.has(k))) out.push({ b, keys });
+    }
+    return out;
+  }
+  const GRP_DONE = '#facc15';
   let doneSeq = Date.now(); // marks store when they were set → "undo" takes back the latest
   // what the ✓ Built bar on the map acts on: the tapped tile (all its steps), else the next step that is not built yet
   function actTarget(p) {
@@ -3417,10 +3435,13 @@
     if (b.dataset.ma === 'open') { if (PP.drawer && PP.drawer.open) PP.drawer.open(); return; }
     if (b.dataset.ma === 'only') { const av = onlyAvail(p), of = onlyOn(p); ui.only = av[of ? av.indexOf(of) + 1 : 0] || null; ui.sel = null; PP.app.refresh(); requestAnimationFrame(fitPlan); return; }
     const t = actTarget(p); if (!t || t.none) return;
-    const all = t.steps.every(isDone);
+    const all = t.steps.every(isDone), g0 = all ? null : new Set(doneGroups(p).map(g => key(g.b.c, g.b.r)));
     t.steps.forEach(s => { if (all) delete m.done[doneKey(s)]; else m.done[doneKey(s)] = ++doneSeq; });
     if (t.tile && !all) ui.sel = null; // back to "Next step"
+    // v52 (E4): this step finished a Market group → say so
+    const gNew = g0 ? doneGroups(p).filter(g => !g0.has(key(g.b.c, g.b.r))) : [];
     PP.app.commit();
+    if (gNew.length) toast('🎉 Market group done – ' + gNew.map(g => g.b.income + ' ★/turn').join(', '));
   }
   // v52 (user): the per-city Market list and the "Building" block are gone – the % and the progress are in the key card,
   // "Cost plan" is there too; only "needs tech" and clearing the ✓ marks stay here
@@ -4116,8 +4137,16 @@
       }
       if (a < 1) continue;
       // v52 (tester): "3/6" = what it earns with what is built now / what the plan brings it to (not x/8)
-      if (b.item === 'market') pills.push(() => pill(q.x, q.y + R + fs * 0.7, (nowInc(p, b) < b.income ? nowInc(p, b) + '/' : '') + b.income + ' ★/turn', 'rgba(150,100,0,.97)', fs));
+      if (b.item === 'market') pills.push(() => (gDone.has(key(b.c, b.r)) ? pill(q.x, q.y + R + fs * 0.7, '✓ ' + b.income + ' ★/turn · done', 'rgba(22,130,60,.97)', fs)
+        : pill(q.x, q.y + R + fs * 0.7, (nowInc(p, b) < b.income ? nowInc(p, b) + '/' : '') + b.income + ' ★/turn', 'rgba(150,100,0,.97)', fs)));
       else pills.push(() => pill(q.x, q.y + R + fs * 0.55, 'Lv' + b.level, 'rgba(6,120,90,.95)', fs * 0.92));
+    }
+    // v52 (E4): a finished Market group – every tile of it gets a golden glowing frame
+    const DG = doneGroups(p), gDone = new Set(DG.map(g => key(g.b.c, g.b.r)));
+    for (const g of DG) for (const k of g.keys) {
+      const [c, r] = k.split(',').map(Number); if (dim(c, r) < 1) continue;
+      ctx.save(); diamondPath(ctx, c, r, 0.9); ctx.shadowColor = GRP_DONE; ctx.shadowBlur = clamp(u * 0.25, 6, 16);
+      ctx.lineWidth = clamp(u * 0.07, 2.5, 4.5); ctx.strokeStyle = GRP_DONE; ctx.stroke(); ctx.restore();
     }
     // the focused Market and everything that feeds it: glowing outlines on top
     if (foc) {
