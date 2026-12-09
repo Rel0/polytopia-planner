@@ -4167,7 +4167,7 @@
     const lg = ROI_COLS.map(([n, c], i) => `<span style="background:${c}">${n === Infinity ? '>' + ROI_COLS[i - 1][0] : '≤' + n}</span>`).join('');
     let h = `<div class="mk-roi"><div class="mk-roi-lg">${lg}<span style="background:#991b1b;opacity:.6">no gain</span></div><small>Number = turns until the building pays for itself (what the plan would lose without it). White frame: the plan builds there. Dark red: nothing built there would add ★ to this plan. Tap a tile for details.</small>`;
     const e = ui.sel ? roiMap(p).map.get(key(ui.sel.c, ui.sel.r)) : null;
-    if (e) h += `<div class="mk-roi-t">${e.none ? '<b>Nothing here adds ★</b> to this plan' : `${iconHtml(e.item, 18)} <b>${esc(nm(e.item))}</b> ${e.plan ? '(in the plan)' : 'would'} bring <b>+${e.d} ★/turn</b> for <b>${e.cost} ★</b> → pays back in <b>${plural(e.turns, 'turn', 'turns')}</b>`}</div>`;
+    if (e) h += `<div class="mk-roi-t">${e.none ? '<b>Nothing here adds ★</b> to this plan' : `${iconHtml(e.item, 18)} <b>${esc(nm(e.item))}</b> ${e.plan ? '(in the plan) brings' : 'would bring'} <b>+${e.d} ★/turn</b> for <b>${e.cost} ★</b> → pays back in <b>${plural(e.turns, 'turn', 'turns')}</b>`}</div>`;
     return h + '</div>';
   }
   function drawPlan(ctx, D, p, u, big) {
