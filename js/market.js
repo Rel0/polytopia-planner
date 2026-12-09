@@ -3043,10 +3043,11 @@
       // v52 (user): a dropdown – the buttons wrapped untidily
       // v52 (user): ONE dropdown "Show:" – every choice says "Only …" so it is clear the map then shows nothing else
       const tys = p && p.actions ? (have => PAL_ORDER.filter(k => have.has(k)))(new Set(planTypes(p).values())) : [];
-      const tSel = !of && ui.types && ui.types.size === 1 ? [...ui.types][0] : null;
-      if (av.length || tys.length) h += '<label class="mk-only"><span>Show:</span><select data-onlysel>' + `<option value="">Whole plan</option>` +
-        (tys.length ? '<optgroup label="Only these buildings">' + tys.map(k => `<option value="type:${k}" ${tSel === k ? 'selected' : ''}>Only ${esc(nmPl(k))}</option>`).join('') + '</optgroup>' : '') +
-        (av.length ? '<optgroup label="Only these steps">' + av.map(f => `<option value="${f}" ${of === f ? 'selected' : ''}>Only: ${ONLY[f].on}</option>`).join('') + '</optgroup>' : '') + '</select></label>';
+      const tSel = !of && ui.types && ui.types.size === 1 ? [...ui.types][0] : null, lOK = !of && !tSel && !!ui.lumberOK && !!m.opts.elyrion;
+      if (av.length || tys.length) h += '<label class="mk-only"><span>Show only:</span><select data-onlysel>' + `<option value="">Whole plan</option>` +
+        (tys.length ? '<optgroup label="Buildings">' + tys.map(k => `<option value="type:${k}" ${tSel === k ? 'selected' : ''}>${esc(nmPl(k))}</option>`).join('') + '</optgroup>' : '') +
+        (av.length ? '<optgroup label="Steps">' + av.map(f => `<option value="${f}" ${of === f ? 'selected' : ''}>${ONLY[f].on}</option>`).join('') + '</optgroup>' : '') +
+        (m.opts.elyrion ? `<optgroup label="Elyrion"><option value="lumberOK" ${lOK ? 'selected' : ''}>Lumber Hut spots (no Sanctuary loses)</option></optgroup>` : '') + '</select></label>';
       if (p && p.actions) h += visHtml(p, of);
       // v52: with Fastest payback gone there is only one plan – no option cards any more
       if (p && !vp && !(res && (res.pending || res.altPending))) { const tw = savedTwin(curPlanRaw(res));
@@ -3122,7 +3123,8 @@
   function onChange(ev) {
     const os = ev.target.closest('select[data-onlysel]');
     if (os) { const v = os.value || ''; ui.sel = null;
-      if (v.indexOf('type:') === 0) { ui.only = null; ui.types = new Set([v.slice(5)]); } else { ui.only = v || null; ui.types = null; }
+      ui.lumberOK = v === 'lumberOK';
+      if (v.indexOf('type:') === 0) { ui.only = null; ui.types = new Set([v.slice(5)]); } else { ui.only = v && v !== 'lumberOK' ? v : null; ui.types = null; }
       PP.board.redraw(); PP.app.refresh(); requestAnimationFrame(fitPlan); return; }
     const cs = ev.target.closest('select[data-cmpsel]');
     if (cs) { ui.cmpWith = cs.value; PP.board.redraw(); PP.app.refresh(); return; }
@@ -3598,7 +3600,6 @@
     if (a === 'tech') { ui.techMenu = false; startTech(); PP.app.refresh(); return; }
     if (a === 'barShow') { S().ui.barMin = false; PP.app.commit(); return; }
     if (a === 'tips') { PP.app.tips(['', 'cities', 'here', 'plan'][ui.step] || 'plan'); return; }
-    if (a === 'lumberOK') { ui.lumberOK = !ui.lumberOK; PP.board.redraw(); PP.app.refresh(); if (ui.lumberOK) toast('Dashed green: forests where a Lumber Hut takes no animal from a Sanctuary'); return; }
     if (a === 'roi') { ui.roi = !ui.roi; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'fadeBuilt') { ui.fadeBuilt = !ui.fadeBuilt; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
@@ -4096,6 +4097,7 @@
   function visFilter(p, TA, growOn) {
     const ty = ui.types && ui.types.size ? ui.types : null, fade = !!ui.fadeBuilt;
     if (growOn) { const gk = new Set(growCities().map(g => g.k)); return (c, r) => (gk.has(TA.ownerOf(c, r)) ? 1 : 0.16); }
+    if (ui.lumberOK && M().opts.elyrion) return () => 0.16; // Lumber Hut spots: the plan only faint underneath
     if (!ty && !fade) return () => 1;
     const at = planTypes(p), steps = new Map((p.tiles || []).map(t => [key(t.c, t.r), t]));
     return (c, r) => {
@@ -4110,8 +4112,7 @@
     if (of && of !== 'grow') return '';
     if (of === 'grow') return '<p class="mk-vis-n">The buildings of the growing cities stay visible.</p>';
     if (ui.roi) return '<div class="mk-vis"><button class="mk-vb on" data-a="roi" aria-pressed="true">🗺️ ROI map</button></div>' + roiHtml(p);
-    const ely = M().opts.elyrion ? `<button class="mk-vb${ui.lumberOK ? ' on' : ''}" data-a="lumberOK" aria-pressed="${!!ui.lumberOK}">🪵 Lumber Hut spots</button>` : '';
-    return '<div class="mk-vis"><button class="mk-vb" data-a="roi" aria-pressed="false">🗺️ ROI map</button>' + ely + '<button class="mk-vb' + (ui.fadeBuilt ? ' on' : '') + '" data-a="fadeBuilt" aria-pressed="' + !!ui.fadeBuilt + '">Fade what\'s built</button></div>';
+    return '<div class="mk-vis"><button class="mk-vb" data-a="roi" aria-pressed="false">🗺️ ROI map</button><button class="mk-vb' + (ui.fadeBuilt ? ' on' : '') + '" data-a="fadeBuilt" aria-pressed="' + !!ui.fadeBuilt + '">Fade what\'s built</button></div>';
   }
   // v52 (tester E3): ROI map – for every tile of the territories what building there would bring, measured against
   // the finished plan: a tile the plan builds on → what the plan loses without it; any other tile → the best building
@@ -4191,13 +4192,12 @@
   function drawSanct(ctx, D, p, u, big, dim) {
     const SA = sanctPlan(p), fs = clamp(u * 0.2, 9, 13), pill = (x, y, t, bg, s) => { if (D && D.pill) D.pill(ctx, x, y, t, bg, s); };
     if (ui.lumberOK) for (const [c, r] of SA.lumberOK) {
-      if (dim(c, r) < 1) continue;
       const q = PP.board.tileToScreen(c, r);
       diamondPath(ctx, c, r, 0.86); ctx.lineWidth = clamp(u * 0.05, 2, 3.5); ctx.strokeStyle = '#a3e635'; ctx.setLineDash([5, 3]); ctx.stroke(); ctx.setLineDash([]);
       drawIcon(ctx, 'lumber', q.x, q.y, big * 0.5, 0.9);
     }
     for (const s of SA.list) {
-      if (dim(s.c, s.r) < 1) continue;
+      if (dim(s.c, s.r) < 1 && !ui.lumberOK) continue;
       for (const [a, b] of s.spots) { const q = PP.board.tileToScreen(a, b); emoji(ctx, '🦌', q.x, q.y, big * 0.45, 0.85); }
       const q = PP.board.tileToScreen(s.c, s.r), R = big * 0.62;
       diamondPath(ctx, s.c, s.r, 0.94); ctx.lineWidth = clamp(u * 0.07, 2.5, 5); ctx.strokeStyle = '#ff0099'; ctx.stroke();
