@@ -96,6 +96,7 @@
   function normOpts(opts) {
     const o = {};
     for (const k of OPT_KEYS.concat(WS_KEYS, TECH_KEYS)) o[k] = !(opts && opts[k] === false);
+    if (opts && opts.elyrion) { o.clear = false; o.burn = false; } // v52 (E6): Elyrion can't clear or burn forests
     return o;
   }
   function costs(opts) {
@@ -2203,7 +2204,7 @@
     l.push({ id: Date.now().toString(36), name, t: Date.now(), income: p.income, cost: p.cost, actions: p.actions, payback: p.payback || null,
       // v52 (user): the settings the plan was made with – "Edit" brings them back so it can be changed and saved again
       set: { opts: JSON.parse(JSON.stringify(M().opts || {})), cities: M().cities.map(sc => ({ k: key(sc.c, sc.r), rad: sc.rad, grow: sc.grow == null ? null : sc.grow })) },
-      plan: JSON.parse(JSON.stringify(p, (k, v) => (k === '_now' || k === '_ak' || k === '_roi' ? undefined : v))) });
+      plan: JSON.parse(JSON.stringify(p, (k, v) => (k === '_now' || k === '_ak' || k === '_roi' || k === '_sa' ? undefined : v))) });
     return name;
   }
   // v52 (tester E1): a saved plan you look at vs the current plan, per tile – 'same' (the same new building in both),
@@ -2979,7 +2980,8 @@
     // Daylight: the result as one big number, the details as a quiet line below
     const hero = `<span class="kh"><b>${p.income}</b><i>★</i><em>per turn</em><small class="kt">${TAG[p.tag]}</small></span>`;
     if (!p.actions) return hero + `<span class="km">${mk} · all built already</span>`;
-    const L = nDone ? liveNow(p) : null, live = L ? `<span class="km km-live">Now <b>${L.inc}/${p.income} ★/turn</b> · spent <b>${L.spent} ★</b> · <b>${L.left} ★</b> to go</span>` : '';
+    let L = nDone ? liveNow(p) : null, live = L ? `<span class="km km-live">Now <b>${L.inc}/${p.income} ★/turn</b> · spent <b>${L.spent} ★</b> · <b>${L.left} ★</b> to go</span>` : '';
+    if (M().opts.elyrion) { const SA = sanctPlan(p); if (SA.list.length) live += `<span class="km km-ely">+ <b>${SA.inc} ★/turn</b> from ${plural(SA.list.length, 'Sanctuary', 'Sanctuaries')} (${SA.cost} ★) – an animal comes every 3 turns</span>`; }
     return hero + `<span class="km">cost <b>${p.cost} ★</b> · ${plural(p.actions, 'step', 'steps')}${built} · ${mk}${p.payback ? ' · pays off in ' + plural(p.payback, 'turn', 'turns') : ''}</span>` + live;
   }
 
@@ -3050,12 +3052,13 @@
       const fold = (id, title, sub) => { const on = !(S().ui && S().ui.fold && S().ui.fold[id] === false); /* v52: open unless folded by hand */ return { on, h: `<button class="mk-foldh ${on ? 'on' : ''}" data-fold="${id}" aria-expanded="${on}"><span>${title}${sub ? `<small>${sub}</small>` : ''}</span><i>${on ? '▴' : '▾'}</i></button>` }; };
       // v52 (D5): every switch is "off" by default – a switch that is on is shown checked; "Forbid new …" is the inverse of opts.produce
       const isOn = k => (k === 'produce' ? !m.opts.produce : !!m.opts[k]), wsOn = WS_KEYS.filter(k => m.opts[k]).map(k => nm(k));
-      const onL = OPT_KEYS.filter(isOn).map(k => OPT_LABEL[k][1].replace(/ (Forest|buildings)$/, '').replace(/^Forbid new .*/, 'no new producers'));
+      const onL = (m.opts.elyrion ? ['Elyrion'] : []).concat(OPT_KEYS.filter(k => isOn(k) && !(m.opts.elyrion && (k === 'clear' || k === 'burn'))).map(k => OPT_LABEL[k][1].replace(/ (Forest|buildings)$/, '').replace(/^Forbid new .*/, 'no new producers')));
       const fa = fold('acts', 'Allowed actions', onL.length ? onL.join(', ') : 'none switched on');
       h += fa.h;
-      if (fa.on) h += '<div class="mk-opts">' + OPT_KEYS.map(k => {
-        const [ic, lab, sub] = OPT_LABEL[k];
-        return `<button class="mk-opt ${isOn(k) ? 'on' : ''} ${k === 'produce' ? 'wide' : ''}" data-opt="${k}" aria-pressed="${isOn(k)}"><span class="bx">${isOn(k) ? '✓' : ''}</span><span>${lab}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+      const ely = !!m.opts.elyrion;
+      if (fa.on) h += '<div class="mk-opts">' + `<button class="mk-opt wide ${ely ? 'on' : ''}" data-opt="elyrion" aria-pressed="${ely}"><span class="bx">${ely ? '✓' : ''}</span><span>I play Elyrion<small>Sanctuaries · no Clear / Burn Forest</small></span></button>` + OPT_KEYS.map(k => {
+        const [ic, lab, sub] = OPT_LABEL[k], no = ely && (k === 'clear' || k === 'burn');
+        return `<button class="mk-opt ${isOn(k) && !no ? 'on' : ''} ${k === 'produce' ? 'wide' : ''}" data-opt="${k}" aria-pressed="${isOn(k) && !no}" ${no ? 'disabled title="Elyrion can\'t do this"' : ''}><span class="bx">${isOn(k) && !no ? '✓' : ''}</span><span>${lab}${no ? '<small>not for Elyrion</small>' : sub ? `<small>${sub}</small>` : ''}</span></button>`;
       }).join('') + '</div>';
       const fw = fold('ws', 'Workshops you can build', wsOn.length === WS_KEYS.length ? 'all' : wsOn.length ? wsOn.join(', ') : 'none');
       h += fw.h;
@@ -3589,6 +3592,7 @@
     if (a === 'tech') { ui.techMenu = false; startTech(); PP.app.refresh(); return; }
     if (a === 'barShow') { S().ui.barMin = false; PP.app.commit(); return; }
     if (a === 'tips') { PP.app.tips(['', 'cities', 'here', 'plan'][ui.step] || 'plan'); return; }
+    if (a === 'lumberOK') { ui.lumberOK = !ui.lumberOK; PP.board.redraw(); PP.app.refresh(); if (ui.lumberOK) toast('Dashed green: forests where a Lumber Hut takes no animal from a Sanctuary'); return; }
     if (a === 'roi') { ui.roi = !ui.roi; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'fadeBuilt') { ui.fadeBuilt = !ui.fadeBuilt; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
@@ -4100,7 +4104,8 @@
     if (of === 'grow') return '<p class="mk-vis-n">The buildings of the growing cities stay visible.</p>';
     const have = new Set(planTypes(p).values()), tys = PAL_ORDER.filter(k => have.has(k)), sel = ui.types || new Set();
     if (ui.roi) return '<div class="mk-vis"><button class="mk-vb on" data-a="roi" aria-pressed="true">🗺️ ROI map</button></div>' + roiHtml(p);
-    return '<div class="mk-vis"><button class="mk-vb" data-a="roi" aria-pressed="false">🗺️ ROI map</button><button class="mk-vb' + (ui.fadeBuilt ? ' on' : '') + '" data-a="fadeBuilt" aria-pressed="' + !!ui.fadeBuilt + '">Fade what\'s built</button>' +
+    const ely = M().opts.elyrion ? `<button class="mk-vb${ui.lumberOK ? ' on' : ''}" data-a="lumberOK" aria-pressed="${!!ui.lumberOK}">🪵 Lumber Hut spots</button>` : '';
+    return '<div class="mk-vis"><button class="mk-vb" data-a="roi" aria-pressed="false">🗺️ ROI map</button>' + ely + '<button class="mk-vb' + (ui.fadeBuilt ? ' on' : '') + '" data-a="fadeBuilt" aria-pressed="' + !!ui.fadeBuilt + '">Fade what\'s built</button>' +
       '<span class="mk-vl">Only:</span>' + tys.map(k => `<button class="mk-vt${sel.has(k) ? ' on' : ''}" data-vtype="${k}" title="${esc(nm(k))}" aria-pressed="${sel.has(k)}">${iconHtml(k, 18)}<span>${esc(nm(k))}</span></button>`).join('') +
       (sel.size ? '<button class="lnk mk-vx" data-vtype="*">show all</button>' : '') + '</div>';
   }
@@ -4147,6 +4152,55 @@
     });
     p._roi = { ok, map: out };
     return p._roi;
+  }
+  // v52 (tester E6): Elyrion – a Sanctuary (5 ★, one per city, on any land tile) earns 1 ★/turn per wild animal on the
+  // tiles around it inside your territory; an empty forest next to it gets an animal every 3 turns (at most 8). Planned
+  // after the Markets: per city the free tile with the most empty forests around it (forests the plan keeps empty).
+  const SANCT_COST = 5;
+  function sanctPlan(p) {
+    const ok = JSON.stringify(M().opts || {}) + '|' + planSig();
+    if (p._sa && p._sa.ok === ok) return p._sa;
+    const TA = area(), F = new Map(); (p.final || []).forEach(f => F.set(key(f.c, f.r), f.bld));
+    const free = (c, r) => { const x = cellAt(c, r); return TA.ownerOf(c, r) >= 0 && !F.has(key(c, r)) && !x.bld && x.terrain !== 'city'; };
+    const emptyForest = (c, r) => free(c, r) && cellAt(c, r).terrain === 'forest';
+    const list = [];
+    TA.cities.forEach((ci, k) => {
+      let best = null;
+      for (const [kk, o] of TA.owner) {
+        if (o !== k) continue;
+        const [c, r] = kk.split(',').map(Number), x = cellAt(c, r);
+        if (!free(c, r) || ['field', 'forest', 'mountain'].indexOf(x.terrain) < 0) continue;
+        const spots = NB.map(([dc, dr]) => [c + dc, r + dr]).filter(([a, b]) => emptyForest(a, b) && !list.some(s => s.c === a && s.r === b));
+        // the Sanctuary itself on a forest takes that forest – a mountain / field tile is better at the same count
+        const sc = Math.min(CAP, spots.length) * 10 + (x.terrain === 'mountain' ? 2 : x.terrain === 'field' ? 1 : 0);
+        if (!best || sc > best.sc) best = { c, r, k, sc, spots, inc: Math.min(CAP, spots.length) };
+      }
+      if (best && best.inc > 0) list.push(best);
+    });
+    const near = new Set(); list.forEach(s => s.spots.forEach(([a, b]) => near.add(key(a, b))));
+    // forests where a Lumber Hut costs no Sanctuary anything: empty, in the territory, next to no planned Sanctuary
+    const lumberOK = [];
+    for (const [kk] of TA.owner) { const [c, r] = kk.split(',').map(Number); if (emptyForest(c, r) && !near.has(kk) && !list.some(s => s.c === c && s.r === r)) lumberOK.push([c, r]); }
+    p._sa = { ok, list, inc: list.reduce((v, s) => v + s.inc, 0), cost: list.length * SANCT_COST, near, lumberOK };
+    return p._sa;
+  }
+  function drawSanct(ctx, D, p, u, big, dim) {
+    const SA = sanctPlan(p), fs = clamp(u * 0.2, 9, 13), pill = (x, y, t, bg, s) => { if (D && D.pill) D.pill(ctx, x, y, t, bg, s); };
+    if (ui.lumberOK) for (const [c, r] of SA.lumberOK) {
+      if (dim(c, r) < 1) continue;
+      const q = PP.board.tileToScreen(c, r);
+      diamondPath(ctx, c, r, 0.86); ctx.lineWidth = clamp(u * 0.05, 2, 3.5); ctx.strokeStyle = '#a3e635'; ctx.setLineDash([5, 3]); ctx.stroke(); ctx.setLineDash([]);
+      drawIcon(ctx, 'lumber', q.x, q.y, big * 0.5, 0.9);
+    }
+    for (const s of SA.list) {
+      if (dim(s.c, s.r) < 1) continue;
+      for (const [a, b] of s.spots) { const q = PP.board.tileToScreen(a, b); emoji(ctx, '🦌', q.x, q.y, big * 0.45, 0.85); }
+      const q = PP.board.tileToScreen(s.c, s.r), R = big * 0.62;
+      diamondPath(ctx, s.c, s.r, 0.94); ctx.lineWidth = clamp(u * 0.07, 2.5, 5); ctx.strokeStyle = '#ff0099'; ctx.stroke();
+      disc(ctx, q.x, q.y, R, 'rgba(25,30,55,.88)', '#ff0099', 2.5);
+      emoji(ctx, '🦄', q.x, q.y, big * 0.7, 1);
+      pill(q.x, q.y + R + fs * 0.7, 'Sanctuary +' + s.inc + ' ★/turn', 'rgba(170,0,110,.95)', fs);
+    }
   }
   const ROI_COLS = [[2, '#16a34a'], [4, '#65a30d'], [6, '#ca8a04'], [10, '#ea580c'], [Infinity, '#dc2626']];
   const roiCol = e => (e.none || !e.turns ? '#991b1b' : ROI_COLS.find(([n]) => e.turns <= n)[1]);
@@ -4310,6 +4364,7 @@
       if (e.c === 'gone') ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
       if (e.c === 'gone') { const q = PP.board.tileToScreen(c, r); drawIcon(ctx, e.y, q.x, q.y, big * 0.8, 0.35); }
     }
+    if (M().opts.elyrion && !growOn) drawSanct(ctx, D, p, u, big, dim); // v52 (E6)
     // v49: a ? on tiles the plan uses although the detection is unsure about them
     for (const k of planUnsure(p)) {
       const [c, r] = k.split(',').map(Number), q = PP.board.tileToScreen(c, r);

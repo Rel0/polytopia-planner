@@ -486,3 +486,5 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 .mk .mk-roi-lg{display:flex;gap:2px;margin:0 0 4px}
 .mk .mk-roi-lg span{flex:1;text-align:center;color:#fff;font-size:11.5px;font-weight:700;padding:3px 0;border-radius:4px}
 .mk .mk-roi-t{margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(10,25,49,.06);font-size:14px}
+.mk .km-ely{display:block;margin-top:4px;color:#be0077}
+.mk .km-ely b{color:#be0077!important}
