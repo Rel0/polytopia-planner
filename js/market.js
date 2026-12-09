@@ -3074,6 +3074,7 @@
       if (res && !res.pending && !res.altPending) h += proofHtml(res);
       if (res && res.large && res.altPending) h += '<p class="mk-note"><span class="mk-spin"></span>Still improving…</p>';
     }
+    if (PP.app && PP.app.tips) h += '<button class="lnk mk-tips" data-a="tips">💡 Tips for the market planner</button>'; // v52 (E7)
     h += '</div>';
     el.innerHTML = h;
     el.firstChild.addEventListener('click', onClick);
@@ -3587,6 +3588,7 @@
     if (a === 'techAgain') { stopTech(); ui.techMenu = true; PP.app.refresh(); return; }
     if (a === 'tech') { ui.techMenu = false; startTech(); PP.app.refresh(); return; }
     if (a === 'barShow') { S().ui.barMin = false; PP.app.commit(); return; }
+    if (a === 'tips') { PP.app.tips(); return; }
     if (a === 'fadeBuilt') { ui.fadeBuilt = !ui.fadeBuilt; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
     if (d.fold) { const u = S().ui || (S().ui = {}); u.fold = Object.assign({}, u.fold, { [d.fold]: !!(u.fold && u.fold[d.fold] === false) }); PP.app.commit(); return; }
