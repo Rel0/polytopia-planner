@@ -3030,6 +3030,7 @@
       const av = onlyAvail(p), of = onlyOn(p);
       // v52 (user): a dropdown – the buttons wrapped untidily
       if (av.length) h += '<label class="mk-only"><span>Show only:</span><select data-onlysel>' + `<option value="">Whole plan</option>` + av.map(f => `<option value="${f}" ${of === f ? 'selected' : ''}>${ONLY[f].on}</option>`).join('') + '</select></label>';
+      if (p && p.actions) h += visHtml(p, of);
       // v52: with Fastest payback gone there is only one plan – no option cards any more
       if (p && !vp && !(res && (res.pending || res.altPending))) { const tw = savedTwin(curPlanRaw(res));
         h += tw ? `<div class="mk-note" style="margin:6px 0 0">📌 This plan is saved as <b>${esc(tw.name)}</b></div>` : `<button class="mk-btn sm" data-a="savePlan" style="margin:6px 0 0">Save this plan to compare</button>`; }
@@ -3486,6 +3487,7 @@
       requestAnimationFrame(() => fitTiles(l.map(x => [x.c, x.r]), 150)); return;
     }
     // the map stays where it is (moving it made it hard to see what changes)
+    if (d.vtype) { if (d.vtype === '*') ui.types = null; else { const t = ui.types || new Set(); if (t.has(d.vtype)) t.delete(d.vtype); else t.add(d.vtype); ui.types = t; } PP.board.redraw(); PP.app.refresh(); return; }
     if (d.cmp) { ui.cmp = d.cmp; PP.board.redraw(); PP.app.refresh(); return; }
     if (d.pview !== undefined) { ui.view = d.pview || null; ui.sel = null; ui.only = null; PP.app.refresh(); return; }
     if (d.pdel) { M().plans = savedPlans().filter(x => x.id !== d.pdel); if (ui.view === d.pdel) ui.view = null; PP.app.commit(); return; }
@@ -3565,6 +3567,7 @@
     if (a === 'techAgain') { stopTech(); ui.techMenu = true; PP.app.refresh(); return; }
     if (a === 'tech') { ui.techMenu = false; startTech(); PP.app.refresh(); return; }
     if (a === 'barShow') { S().ui.barMin = false; PP.app.commit(); return; }
+    if (a === 'fadeBuilt') { ui.fadeBuilt = !ui.fadeBuilt; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
     if (d.fold) { const u = S().ui || (S().ui = {}); u.fold = Object.assign({}, u.fold, { [d.fold]: !!(u.fold && u.fold[d.fold] === false) }); PP.app.commit(); return; }
     if (a === 'spread') { M().noSpread = !M().noSpread; if (M().noSpread) ui.sim = null; PP.app.commit(); return; }
@@ -4048,15 +4051,46 @@
     diamondPath(ctx, c, r, 0.94); ctx.lineWidth = pre ? clamp(u * 0.05, 2, 3.5) : clamp(u * 0.08, 3, 5.5); ctx.strokeStyle = pre ? PRE_COL : BUILT_COL; ctx.stroke();
     if (!pre) { diamondPath(ctx, c, r, 0.86); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.stroke(); }
   }
+  // v52 (tester E2): view filters – only change how the plan looks, never the plan. Fade what is built (ticked or there
+  // before) · only some building types · with the Border Growth filter only the growing cities' buildings (those always)
+  function planTypes(p) {
+    const at = new Map();
+    for (const w of p.workshops || []) for (const pr of w.producers) at.set(key(pr.c, pr.r), pr.item);
+    for (const b of p.buildings || []) at.set(key(b.c, b.r), b.item);
+    for (const t of p.tiles || []) if (t.item) at.set(key(t.c, t.r), t.item);
+    return at;
+  }
+  function visFilter(p, TA, growOn) {
+    const ty = ui.types && ui.types.size ? ui.types : null, fade = !!ui.fadeBuilt;
+    if (growOn) { const gk = new Set(growCities().map(g => g.k)); return (c, r) => (gk.has(TA.ownerOf(c, r)) ? 1 : 0.16); }
+    if (!ty && !fade) return () => 1;
+    const at = planTypes(p), steps = new Map((p.tiles || []).map(t => [key(t.c, t.r), t]));
+    return (c, r) => {
+      const k = key(c, r), t = steps.get(k);
+      if (ty && !ty.has(at.get(k))) return 0.16;
+      if (fade && at.has(k) && (!t || t.steps.every(isDone))) return 0.3;
+      return 1;
+    };
+  }
+  function visHtml(p, of) {
+    if (of && of !== 'grow') return '';
+    if (of === 'grow') return '<p class="mk-vis-n">The buildings of the growing cities stay visible.</p>';
+    const have = new Set(planTypes(p).values()), tys = PAL_ORDER.filter(k => have.has(k)), sel = ui.types || new Set();
+    return '<div class="mk-vis"><button class="mk-vb' + (ui.fadeBuilt ? ' on' : '') + '" data-a="fadeBuilt" aria-pressed="' + !!ui.fadeBuilt + '">Fade what\'s built</button>' +
+      '<span class="mk-vl">Only:</span>' + tys.map(k => `<button class="mk-vt${sel.has(k) ? ' on' : ''}" data-vtype="${k}" title="${esc(nm(k))}" aria-pressed="${sel.has(k)}">${iconHtml(k, 18)}<span>${esc(nm(k))}</span></button>`).join('') +
+      (sel.size ? '<button class="lnk mk-vx" data-vtype="*">show all</button>' : '') + '</div>';
+  }
   function drawPlan(ctx, D, p, u, big) {
-    const of = onlyOn(p);
-    if (of === 'grow') { drawGrowOnly(ctx, D, u, big); return; }
-    if (of) { drawForest(ctx, D, p, u, big, of); return; }
-    const PC = cmpPair(planResult()), CMP = PC ? planCompare(PC.shown, PC.other) : null;
+    const of = onlyOn(p), growOn = of === 'grow';
+    // v52 (E2): Border Growth filter – the growth overlay and on top the buildings of the growing cities (always visible)
+    if (growOn) drawGrowOnly(ctx, D, u, big);
+    else if (of) { drawForest(ctx, D, p, u, big, of); return; }
+    const PC = growOn ? null : cmpPair(planResult()), CMP = PC ? planCompare(PC.shown, PC.other) : null;
     const cmpOut = (c, r) => { if (!CMP || !ui.cmp || ui.cmp === 'all') return false; const e = CMP.cat.get(key(c, r)); return ui.cmp === 'same' ? !(e && e.c === 'same') : !(e && e.c !== 'same'); };
-    const foc = focusOf(p), dim = (c, r) => (foc && !foc.F.has(key(c, r)) ? 0.16 : cmpOut(c, r) ? 0.2 : 1);
+    const TA = area(), VF = visFilter(p, TA, growOn);
+    const foc = focusOf(p), dim = (c, r) => (foc && !foc.F.has(key(c, r)) ? 0.16 : cmpOut(c, r) ? 0.2 : VF(c, r));
     // v32: every building marker in the colour of the city whose territory it is in
-    const TA = area(), colAt = (c, r, fb) => { const o = TA.ownerOf(c, r); return o >= 0 ? cityCol(o) : pCol(p, fb >= 0 ? fb : 0); };
+    const colAt = (c, r, fb) => { const o = TA.ownerOf(c, r); return o >= 0 ? cityCol(o) : pCol(p, fb >= 0 ? fb : 0); };
     // workshop → counted producers (thin, dashed, workshop colour)
     for (const w of p.workshops) {
       const wp = PP.board.tileToScreen(w.c, w.r);
@@ -4064,14 +4098,14 @@
         const q = PP.board.tileToScreen(pr.c, pr.r);
         ctx.beginPath(); ctx.moveTo(wp.x, wp.y); ctx.lineTo(q.x, q.y);
         const on = foc && foc.F.has(key(w.c, w.r));
-        ctx.lineWidth = clamp(u * (on ? 0.07 : 0.04), 1.2, on ? 4 : 2.4); ctx.strokeStyle = colAt(w.c, w.r, w.city); ctx.globalAlpha = foc ? (on ? 1 : 0.12) : 0.85; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+        ctx.lineWidth = clamp(u * (on ? 0.07 : 0.04), 1.2, on ? 4 : 2.4); ctx.strokeStyle = colAt(w.c, w.r, w.city); ctx.globalAlpha = foc ? (on ? 1 : 0.12) : 0.85 * Math.min(dim(w.c, w.r), dim(pr.c, pr.r)); ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
         ctx.globalAlpha = 1;
       }
     }
     // Market → workshops (thick, city colour)
     for (const m of p.markets) {
       const mp = PP.board.tileToScreen(m.c, m.r);
-      ctx.globalAlpha = foc && (foc.m ? foc.m !== m : !foc.F.has(key(m.c, m.r))) ? 0.15 : 1;
+      ctx.globalAlpha = foc && (foc.m ? foc.m !== m : !foc.F.has(key(m.c, m.r))) ? 0.15 : foc ? 1 : dim(m.c, m.r);
       for (const w of m.feeders) {
         const wp = PP.board.tileToScreen(w.c, w.r);
         ctx.beginPath(); ctx.moveTo(mp.x, mp.y); ctx.lineTo(wp.x, wp.y);
@@ -4188,6 +4222,7 @@
     // v49: a ? on tiles the plan uses although the detection is unsure about them
     for (const k of planUnsure(p)) {
       const [c, r] = k.split(',').map(Number), q = PP.board.tileToScreen(c, r);
+      if (dim(c, r) < 1) continue;
       later.push(() => numBadge(ctx, '?', q.x + big * 0.62, q.y - big * 0.55, rad * 0.95, '#ffb703', '#0b0f1f'));
     }
     later.forEach(f => f());
@@ -4213,4 +4248,5 @@
   PP.market.paint = (c, r, id, on) => { applyBrush(c, r, id, on !== false); PP.app.commit(); };
   PP.market.setOpts = o => { Object.assign(M().opts, o); PP.app.commit(); };
   PP.market.fitPlan = () => fitPlan();
+  PP.market.setGrow = (c, r, n) => { const sc = M().cities.find(x => x.c === c && x.r === r); if (!sc) return false; sc.rad = 1; if (n) sc.grow = n; else delete sc.grow; M().touched = true; PP.app.commit(); return true; }; // tests
 })((typeof window !== 'undefined' ? window : globalThis).PP);
