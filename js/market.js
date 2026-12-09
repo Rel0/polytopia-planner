@@ -3041,7 +3041,12 @@
       // v49: "show only …" (forests to cut down, buildings to destroy, forests to grow, Border Growth) – also on the map bar
       const av = onlyAvail(p), of = onlyOn(p);
       // v52 (user): a dropdown – the buttons wrapped untidily
-      if (av.length) h += '<label class="mk-only"><span>Show only:</span><select data-onlysel>' + `<option value="">Whole plan</option>` + av.map(f => `<option value="${f}" ${of === f ? 'selected' : ''}>${ONLY[f].on}</option>`).join('') + '</select></label>';
+      // v52 (user): ONE dropdown "Show:" – every choice says "Only …" so it is clear the map then shows nothing else
+      const tys = p && p.actions ? (have => PAL_ORDER.filter(k => have.has(k)))(new Set(planTypes(p).values())) : [];
+      const tSel = !of && ui.types && ui.types.size === 1 ? [...ui.types][0] : null;
+      if (av.length || tys.length) h += '<label class="mk-only"><span>Show:</span><select data-onlysel>' + `<option value="">Whole plan</option>` +
+        (tys.length ? '<optgroup label="Only these buildings">' + tys.map(k => `<option value="type:${k}" ${tSel === k ? 'selected' : ''}>Only ${esc(nmPl(k))}</option>`).join('') + '</optgroup>' : '') +
+        (av.length ? '<optgroup label="Only these steps">' + av.map(f => `<option value="${f}" ${of === f ? 'selected' : ''}>Only: ${ONLY[f].on}</option>`).join('') + '</optgroup>' : '') + '</select></label>';
       if (p && p.actions) h += visHtml(p, of);
       // v52: with Fastest payback gone there is only one plan – no option cards any more
       if (p && !vp && !(res && (res.pending || res.altPending))) { const tw = savedTwin(curPlanRaw(res));
@@ -3116,7 +3121,9 @@
   }
   function onChange(ev) {
     const os = ev.target.closest('select[data-onlysel]');
-    if (os) { ui.only = os.value || null; ui.sel = null; PP.app.refresh(); requestAnimationFrame(fitPlan); return; }
+    if (os) { const v = os.value || ''; ui.sel = null;
+      if (v.indexOf('type:') === 0) { ui.only = null; ui.types = new Set([v.slice(5)]); } else { ui.only = v || null; ui.types = null; }
+      PP.board.redraw(); PP.app.refresh(); requestAnimationFrame(fitPlan); return; }
     const cs = ev.target.closest('select[data-cmpsel]');
     if (cs) { ui.cmpWith = cs.value; PP.board.redraw(); PP.app.refresh(); return; }
     const inp = ev.target.closest('input[data-city]'); if (!inp) return;
@@ -3511,7 +3518,6 @@
       requestAnimationFrame(() => fitTiles(l.map(x => [x.c, x.r]), 150)); return;
     }
     // the map stays where it is (moving it made it hard to see what changes)
-    if (d.vtype) { if (d.vtype === '*') ui.types = null; else { const t = ui.types || new Set(); if (t.has(d.vtype)) t.delete(d.vtype); else t.add(d.vtype); ui.types = t; } PP.board.redraw(); PP.app.refresh(); return; }
     if (d.cmp) { ui.cmp = d.cmp; PP.board.redraw(); PP.app.refresh(); return; }
     if (d.pview !== undefined) { ui.view = d.pview || null; ui.sel = null; ui.only = null; PP.app.refresh(); return; }
     if (d.pdel) { M().plans = savedPlans().filter(x => x.id !== d.pdel); if (ui.view === d.pdel) ui.view = null; PP.app.commit(); return; }
@@ -4099,15 +4105,13 @@
       return 1;
     };
   }
+  const nmPl = k => ({ lumber: 'Lumber Huts', sawmill: 'Sawmills', farm: 'Farms', windmill: 'Windmills', mine: 'Mines', forge: 'Forges', market: 'Markets' })[k] || nm(k) + 's';
   function visHtml(p, of) {
     if (of && of !== 'grow') return '';
     if (of === 'grow') return '<p class="mk-vis-n">The buildings of the growing cities stay visible.</p>';
-    const have = new Set(planTypes(p).values()), tys = PAL_ORDER.filter(k => have.has(k)), sel = ui.types || new Set();
     if (ui.roi) return '<div class="mk-vis"><button class="mk-vb on" data-a="roi" aria-pressed="true">🗺️ ROI map</button></div>' + roiHtml(p);
     const ely = M().opts.elyrion ? `<button class="mk-vb${ui.lumberOK ? ' on' : ''}" data-a="lumberOK" aria-pressed="${!!ui.lumberOK}">🪵 Lumber Hut spots</button>` : '';
-    return '<div class="mk-vis"><button class="mk-vb" data-a="roi" aria-pressed="false">🗺️ ROI map</button>' + ely + '<button class="mk-vb' + (ui.fadeBuilt ? ' on' : '') + '" data-a="fadeBuilt" aria-pressed="' + !!ui.fadeBuilt + '">Fade what\'s built</button>' +
-      '<i class="mk-vbr"></i><span class="mk-vl">Only:</span>' + tys.map(k => `<button class="mk-vt${sel.has(k) ? ' on' : ''}" data-vtype="${k}" title="${esc(nm(k))}" aria-pressed="${sel.has(k)}">${iconHtml(k, 18)}<span>${esc(nm(k))}</span></button>`).join('') +
-      (sel.size ? '<button class="lnk mk-vx" data-vtype="*">show all</button>' : '') + '</div>';
+    return '<div class="mk-vis"><button class="mk-vb" data-a="roi" aria-pressed="false">🗺️ ROI map</button>' + ely + '<button class="mk-vb' + (ui.fadeBuilt ? ' on' : '') + '" data-a="fadeBuilt" aria-pressed="' + !!ui.fadeBuilt + '">Fade what\'s built</button></div>';
   }
   // v52 (tester E3): ROI map – for every tile of the territories what building there would bring, measured against
   // the finished plan: a tile the plan builds on → what the plan loses without it; any other tile → the best building
