@@ -2200,7 +2200,10 @@
     if (twin) return null;
     if (l.length >= 8) l.shift();
     const name = planLabel(p);
-    l.push({ id: Date.now().toString(36), name, t: Date.now(), income: p.income, cost: p.cost, actions: p.actions, payback: p.payback || null, plan: JSON.parse(JSON.stringify(p, (k, v) => (k === '_now' || k === '_ak' ? undefined : v))) });
+    l.push({ id: Date.now().toString(36), name, t: Date.now(), income: p.income, cost: p.cost, actions: p.actions, payback: p.payback || null,
+      // v52 (user): the settings the plan was made with – "Edit" brings them back so it can be changed and saved again
+      set: { opts: JSON.parse(JSON.stringify(M().opts || {})), cities: M().cities.map(sc => ({ k: key(sc.c, sc.r), rad: sc.rad, grow: sc.grow == null ? null : sc.grow })) },
+      plan: JSON.parse(JSON.stringify(p, (k, v) => (k === '_now' || k === '_ak' ? undefined : v))) });
     return name;
   }
   // v52 (tester E1): a saved plan you look at vs the current plan, per tile – 'same' (the same new building in both),
@@ -2219,10 +2222,10 @@
     const l = savedPlans(); if (!l.length) return '';
     const v = viewedPlan(), rows = [{ id: '', name: 'Current plan', income: cur ? cur.income : null, cost: cur ? cur.cost : null, actions: cur ? cur.actions : null, payback: cur ? cur.payback : null }].concat(l);
     const base = rows[0], d = (a, b, inv) => (a == null || b == null || a === b ? '' : `<small class="${(a > b) !== !!inv ? 'up' : 'dn'}">${a > b ? '+' : ''}${a - b}</small>`);
-    let h = '<div class="mk-plans"><div class="gw-oh">📌 Saved plans</div><table><thead><tr><th></th><th>★/turn</th><th>cost</th><th>steps</th><th>pays back</th><th></th></tr></thead><tbody>';
+    let h = '<div class="mk-plans"><div class="gw-oh">Saved plans</div><table><thead><tr><th></th><th>★/turn</th><th>cost</th><th>steps</th><th>pays back</th><th></th></tr></thead><tbody>';
     h += rows.map(r => { const on = (r.id || '') === (v ? v.id : '');
       return `<tr class="${on ? 'on' : ''}"><td class="pn">${esc(r.name)}</td><td>${r.income ?? '–'}${r.id ? d(r.income, base.income) : ''}</td><td>${r.cost ?? '–'}${r.id ? d(r.cost, base.cost, true) : ''}</td><td>${r.actions ?? '–'}</td><td>${r.payback ? r.payback + ' t' : '–'}</td>` +
-        `<td class="pa">${on ? '<b>shown</b>' : `<button class="lnk" data-pview="${r.id}">Show</button>`}${r.id ? `<button class="lnk" data-pren="${r.id}" title="Rename">✏️</button><button class="lnk" data-pdel="${r.id}" title="Delete">🗑️</button>` : ''}</td></tr>`; }).join('');
+        `<td class="pa">${on ? (r.id ? `<button class="lnk" data-pedit="${r.id}" title="Make this the current plan again to change it – then save it again to compare"><b>Edit</b></button>` : '<b>shown</b>') : `<button class="lnk" data-pview="${r.id}">Show</button>`}${r.id ? `<button class="lnk" data-pdel="${r.id}" title="Delete">🗑️</button>` : ''}</td></tr>`; }).join('');
     h += '</tbody></table>';
     if (v && cur) {
       const { n } = planCompare(v.plan, cur), f = ui.cmp || 'all';
@@ -3450,7 +3453,13 @@
     if (d.cmp) { ui.cmp = d.cmp; PP.board.redraw(); PP.app.refresh(); return; }
     if (d.pview !== undefined) { ui.view = d.pview || null; ui.sel = null; ui.only = null; PP.app.refresh(); return; }
     if (d.pdel) { M().plans = savedPlans().filter(x => x.id !== d.pdel); if (ui.view === d.pdel) ui.view = null; PP.app.commit(); return; }
-    if (d.pren) { const x = savedPlans().find(q => q.id === d.pren); const n = x && window.prompt('Name of this plan', x.name); if (n && n.trim()) { x.name = n.trim().slice(0, 40); PP.app.commit(); } return; }
+    // v52 (user): Edit – the shown saved plan's settings (allowed actions, Border Growth) become the current ones again;
+    // the plan is computed anew, can be changed and saved again to compare (rename button removed)
+    if (d.pedit) { const x = savedPlans().find(q => q.id === d.pedit), m = M(); if (!x) return;
+      if (x.set) { m.opts = JSON.parse(JSON.stringify(x.set.opts || {})); const by = new Map((x.set.cities || []).map(q => [q.k, q]));
+        m.cities.forEach(sc => { const q = by.get(key(sc.c, sc.r)); if (!q) return; sc.rad = q.rad; if (q.grow == null) delete sc.grow; else sc.grow = q.grow; }); m.touched = true; }
+      ui.view = null; ui.sel = null; ui.only = null; ui.alt = 0; PP.app.commit();
+      toast(x.set ? 'Settings of „' + x.name + '“ loaded – change the plan, then save it again to compare' : 'This plan was saved without its settings – the current plan is shown'); return; }
     if (d.only) { ui.only = ui.only === d.only ? null : d.only; ui.sel = null; PP.app.refresh(); requestAnimationFrame(fitPlan); return; }
     if (d.brush && ui.step === 2 && ui.chk) {
       // v49: while checking, a brush changes the tile being checked (tap again = take it off, like painting)
