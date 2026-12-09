@@ -333,3 +333,6 @@
 :root.look-poster .mk .mk-pal.all button{font:600 8.5px var(--mono)!important;letter-spacing:0}
 :root.look-poster .mk .mk-pal.all button{font-size:8px!important;letter-spacing:-.03em!important;overflow:hidden;white-space:nowrap}
 :root.look-poster .mk .cmp-w select{border-radius:0;border:1.5px solid var(--ink);background:#fff}
+:root.look-poster .tips-tabs button{border-radius:0;border:1.5px solid var(--ink);font-family:var(--mono);font-size:12.5px;text-transform:uppercase;letter-spacing:.03em}
+:root.look-poster .tips-tabs button.on{background:var(--navy);color:var(--paper)}
+:root.look-poster .tp-card{border-radius:0}

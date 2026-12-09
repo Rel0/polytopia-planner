@@ -473,6 +473,12 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 .mk .mk-vis-n{font-size:12px;opacity:.8;margin:0 0 8px}
 .mk .km-live{display:block;margin-top:4px;padding-top:4px;border-top:1px dashed rgba(127,140,170,.45);color:#15803d}
 .mk .km-live b{color:#15803d!important}
-.tips{margin:4px 0 10px;padding-left:18px;font-size:13.5px;line-height:1.45}
-.tips li{margin:0 0 6px}
 .mk .mk-tips{display:block;margin:14px auto 4px;font-size:13px}
+.tips-tabs{display:flex;gap:4px;margin:4px 0 12px}
+.tips-tabs button{flex:1;padding:9px 4px;font:inherit;font-size:14px;font-weight:700;border:1.5px solid rgba(10,25,49,.25);border-radius:10px;background:transparent;color:inherit;cursor:pointer;white-space:nowrap}
+.tips-tabs button.on{background:#0a1931;color:#fff;border-color:#0a1931}
+.tp-list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0}
+.tp-card{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(10,25,49,.05)}
+.tp-card .tp-ic{flex:none;width:34px;text-align:center;font-size:24px;line-height:1}
+.tp-card b{display:block;font-size:16px;line-height:1.25}
+.tp-card span:not(.tp-ic){display:block;font-size:15px;line-height:1.35;opacity:.85}

@@ -1919,6 +1919,7 @@ window.PP = window.PP || {};
 
   // ---------------------------------------------------------------- menu
   // v49: the menu shows what you need often (Games, New screenshot); the rest sits in two sub-pages with a back button
+  let tipTab = 'start';
   function openMenu(page) {
     const st = S(), dis = st.board ? '' : 'disabled';
     const head = (title, back) => `<div class="sheethead">${back ? '<button class="back" data-m="back" aria-label="Back">‹</button>' : ''}<b>${title}</b><button class="x" data-m="close" aria-label="Close">✕</button></div>`;
@@ -1940,29 +1941,16 @@ window.PP = window.PP || {};
       <h4 class="menuh">This game</h4>
       <div class="menu"><button data-m="clear" class="danger">🗑️ Clear everything</button></div>`;
     } else if (page === 'tips') {
-      // v52 (tester E7): a list of tips – short, grouped by what you are doing
-      const T = (h, l) => `<h4 class="menuh">${h}</h4><ul class="tips">${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
-      html = head('💡 Tips', true) + T('Screenshot', [
-        'Zoom out in the game so <b>all your cities</b> are on one screenshot – the market plan only sees what is on it.',
-        'Grid a bit off? <b>Menu → Settings → Adjust grid</b>, the arrows move it tile by tile.',
-        'Every game keeps its own screenshot, marks and plans – <b>Menu → Games</b>. Everything stays on this device.',
-      ]) + T('Market ① Cities', [
-        '<b>Select all pre-marked cities</b> takes every city the detection found; tap a city to add or remove it.',
-        'A city that has grown: <b>Edit city borders</b> and tap the tiles that belong to it.',
-      ]) + T('Market ② What’s here', [
-        'Tiles with a <b>?</b> are guesses. <b>Check one by one</b> walks you through them – the plan is only as good as the tiles.',
-        'A unit stands on a tile? Mark it with the <b>Unit</b> brush – the resource under it is then only used when you confirm it.',
-        'Brushes paint your own marks; your marks always win over the detection.',
-      ]) + T('Market ③ Plan', [
-        'The numbers are the <b>build order</b>. Tap a tile to see what happens there, tap a Market to light up everything that feeds it.',
-        'While you play, tap <b>✓ Built</b> on the map bar. The plan keeps what you built, and the key card shows what you earn <b>now</b> and what is still to spend.',
-        'A <b>golden frame</b> means a Market group is finished – it earns everything the plan wants from it.',
-        'No tech for a workshop yet? Uncheck it under <b>Workshops you can build</b> – the ones that already stand still count.',
-        '<b>Check Border Growth</b> shows whether growing a city brings more ★, and in which order when cities compete for tiles.',
-        '<b>Show only</b>, <b>Fade what’s built</b> and the building types only change what you see – never the plan.',
-        '<b>Save this plan to compare</b>, then change the options: coloured frames show what is the same and what differs. <b>Edit</b> brings a saved plan’s settings back.',
-        '<b>Cost plan</b> puts the open steps into the Costs tool – it follows the plan from then on.',
-      ]);
+      // v52 (tester E7, user): tips in tabs – one short line each, big enough to read at a glance
+      const TIPS = {
+        start: ['Start', [['📸', 'Whole empire', 'All your cities on one screenshot.'], ['📐', 'Grid off?', 'Menu → Settings → Adjust grid.'], ['🗂️', 'Several games', 'Menu → Games – each keeps its own plans.']]],
+        cities: ['① Cities', [['✅', 'Select all', 'Takes every city that was found.'], ['👆', 'Add or remove', 'Tap a city.'], ['✏️', 'City has grown', 'Edit city borders.']]],
+        here: ['② Tiles', [['❓', 'Check the ?', 'Check one by one – the plan needs the right tiles.'], ['🖌️', 'Wrong tile', 'Paint it with a brush – your marks win.'], ['🧍', 'Unit on a tile', 'Mark it with the Unit brush.']]],
+        plan: ['③ Plan', [['🔢', 'Numbers', 'The build order.'], ['✓', 'Built', 'Tick it on the map bar while you play.'], ['🟨', 'Golden frame', 'This Market group is finished.'], ['🔧', 'No tech yet', 'Uncheck the workshop.'], ['🌱', 'Border Growth', 'Check if growing a city pays.'], ['📌', 'Compare', 'Save a plan, change options, compare.'], ['👁️', 'Filters', 'Change only the view, never the plan.'], ['⭐', 'Cost plan', 'Sends the open steps to Costs.']]],
+      };
+      if (!TIPS[tipTab]) tipTab = 'start';
+      html = head('💡 Tips', true) + '<div class="tips-tabs">' + Object.keys(TIPS).map(k => `<button data-m="tip:${k}" class="${k === tipTab ? 'on' : ''}" aria-pressed="${k === tipTab}">${TIPS[k][0]}</button>`).join('') + '</div>' +
+        '<div class="tp-list">' + TIPS[tipTab][1].map(([ic, t, x]) => `<div class="tp-card"><span class="tp-ic">${ic}</span><div><b>${t}</b><span>${x}</span></div></div>`).join('') + '</div>';
     } else if (page === 'help') {
       html = head('Help &amp; info', true) + `
       <div class="menu">
@@ -1987,6 +1975,7 @@ window.PP = window.PP || {};
       if (m === 'close') PP.ui.closeSheet();
       else if (m === 'back') openMenu(page === 'tips' ? 'help' : undefined);
       else if (m === 'tips') openMenu('tips');
+      else if (m && m.indexOf('tip:') === 0) { tipTab = m.slice(4); openMenu('tips'); }
       else if (m === 'settings' || m === 'help') openMenu(m);
       else if (m === 'shot') { PP.ui.closeSheet(); $('#file').click(); }
       else if (m === 'games') openGames();
@@ -2168,7 +2157,7 @@ window.PP = window.PP || {};
   let inited = false;
   PP.app = {
     undo: () => undo(),
-    tips: () => openMenu('tips'),
+    tips: tab => { if (tab) tipTab = tab; openMenu('tips'); },
     init() {
       if (inited) return; inited = true;
       bindDom(); domReady = true;
