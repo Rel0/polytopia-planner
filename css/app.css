@@ -491,3 +491,12 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 .mk .mk-vis .mk-vbr{flex-basis:100%;height:0}
 .mk .mk-vis .mk-vl{margin-left:0}
 .mk .km-ely2{display:block;margin-top:2px;font-size:12px;opacity:.85}
+.mk .ely{margin:8px 0;padding:10px;border-radius:10px;border:1.5px solid rgba(255,0,153,.35);background:rgba(255,0,153,.05)}
+.mk .ely-h{font-weight:700;font-size:14px;margin:0 0 8px}
+.mk .ely-r{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mk .ely-c{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px;border-radius:8px;border:1.5px solid rgba(10,25,49,.2);background:#fff;font:inherit;font-size:12.5px;color:inherit;cursor:pointer}
+.mk .ely-c.on{border-color:#ff0099;box-shadow:0 0 0 2px rgba(255,0,153,.25)}
+.mk .ely-c b{font-size:13.5px}
+.mk .ely-c b i{font-style:normal;font-size:10.5px;background:#16a34a;color:#fff;border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:middle}
+.mk .ely-n{font-size:20px;font-weight:700;color:#be0077}
+.mk .ely small{display:block;margin-top:6px;font-size:11.5px;opacity:.8}

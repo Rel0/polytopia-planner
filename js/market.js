@@ -1301,7 +1301,7 @@
       if (!freeB) return;
       const G = new Map(cur); freeB.spots.forEach(([a, b]) => { if (G.get(key(a, b)) === 'lumber') G.delete(key(a, b)); });
       const win = roiIncome(G) + freeB.inc - (roiIncome(cur) + (keepB ? keepB.inc : 0));
-      if (win > 0 || M().opts.elyForce) { cur = G; sanct.add(key(freeB.c, freeB.r)); blocked.add(key(freeB.c, freeB.r)); freeB.spots.forEach(([a, b]) => { animal.add(key(a, b)); blocked.add(key(a, b)); }); by.push(freeB); }
+      if (win >= 0 || M().opts.elyForce) { cur = G; /* a draw: the forests stay unused (user) */ sanct.add(key(freeB.c, freeB.r)); blocked.add(key(freeB.c, freeB.r)); freeB.spots.forEach(([a, b]) => { animal.add(key(a, b)); blocked.add(key(a, b)); }); by.push(freeB); }
     });
     return by.length ? { sanct, animal, by } : null;
   }
@@ -2264,7 +2264,7 @@
     l.push({ id: Date.now().toString(36), name, t: Date.now(), income: p.income, cost: p.cost, actions: p.actions, payback: p.payback || null,
       // v52 (user): the settings the plan was made with – "Edit" brings them back so it can be changed and saved again
       set: { opts: JSON.parse(JSON.stringify(M().opts || {})), cities: M().cities.map(sc => ({ k: key(sc.c, sc.r), rad: sc.rad, grow: sc.grow == null ? null : sc.grow })) },
-      plan: JSON.parse(JSON.stringify(p, (k, v) => (k === '_now' || k === '_ak' || k === '_roi' || k === '_sa' ? undefined : v))) });
+      plan: JSON.parse(JSON.stringify(p, (k, v) => (k === '_now' || k === '_ak' || k === '_roi' || k === '_sa' || k === '_es' ? undefined : v))) });
     return name;
   }
   // v52 (tester E1): a saved plan you look at vs the current plan, per tile – 'same' (the same new building in both),
@@ -3098,6 +3098,7 @@
       if (S().ui && S().ui.barMin && !(PP.drawer && PP.drawer.isSheet && PP.drawer.isSheet())) h += '<button class="lnk mk-barback" data-a="barShow">show the step bar</button>';
       h += `<div data-peek="plan:${ui.alt}:${ui.only || ''}:${ui.sel ? ui.sel.c + '/' + ui.sel.r : ''}:${res && res.pending ? 'p' : 'd'}">${stepsHtml()}<div class="mk-key"><div class="t">${keyLine(p, res)}</div>` +
         (p && p.actions ? `<button class="mk-btn ${added ? 'ok' : 'pri'}" data-a="${added ? 'fromPlan' : 'toPlan'}">${added ? '✓ In plan' : '➕ Cost plan'}</button>` : '') + '</div>';
+      if (p && m.opts.elyrion && res && !res.pending && !res.altPending) h += elyHtml(p);
       // v49: the plan builds on tiles the detection is unsure about → say so right at the top (they have a ? on the map)
       const pu = p ? planUnsure(p).size : 0;
       if (pu) h += `<div class="mk-warn-u">The plan builds on <b>${plural(pu, 'tile', 'tiles')}</b> the detection is unsure about (<b>?</b> on the map) – <button class="lnk" data-step="2">check them in ②</button></div>`;
@@ -3430,6 +3431,7 @@
     if (ui.step === 2 && (ui.sim || ui.chk)) return stepActHtml(); // checking tiles: always open
     const h = mapActOpen(); if (!h) return '';
     if (ui.step !== 3) return h; // ① / ②: only shown with the panel folded – that one stays
+    if (M().opts.elyrion && elyShow(curPlan(planResult())) === 'B') return ''; // only Sanctuaries shown: no Market steps
     if (S().ui && S().ui.barMin) return progHtml(); // hidden – step ③ in the panel has "Show the step bar on the map"; v52 (tester): the search progress stays
     return h + '<button class="ma-alt ma-fold" data-ma="barmin" title="Hide this bar (show it again in the panel)" aria-label="Hide this bar">✕</button>';
   }
@@ -3664,6 +3666,7 @@
     if (a === 'tech') { ui.techMenu = false; startTech(); PP.app.refresh(); return; }
     if (a === 'barShow') { S().ui.barMin = false; PP.app.commit(); return; }
     if (a === 'tips') { PP.app.tips(['', 'cities', 'here', 'plan'][ui.step] || 'plan'); return; }
+    if (d.elys) { M().elyStrat = d.elys; PP.board.redraw(); PP.app.commit(); return; }
     if (a === 'roi') { ui.roi = !ui.roi; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'fadeBuilt') { ui.fadeBuilt = !ui.fadeBuilt; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
@@ -4272,6 +4275,57 @@
       pill(q.x, q.y + R + fs * 0.7, 'Sanctuary +' + s.inc + ' ★/turn', 'rgba(170,0,110,.95)', fs);
     }
   }
+  // v52 (user): Elyrion can build Markets (Trade is only replaced for Polaris and Cymanti) – but is it worth it? Compared:
+  // A) the Market plan + its Sanctuaries, B) only Sanctuaries, every city on its best tile with all forests left for
+  // animals (no Lumber Huts, no Markets, no Trade). Costs include the techs you don't have yet. Sanctuaries fill up
+  // slowly (one animal every 3 turns), so the yardstick is the ★ you have gained after ELY_H turns.
+  const ELY_H = 20;
+  const sanctAt = (n, t) => Math.min(n, Math.floor(t / 3));
+  function needTechs(items) {
+    const have = ownedTechs(), list = [];
+    if (M().opts.elyrion) have.add('hunting'); // Elyrion starts with Forest Magic, which takes Hunting's place
+    for (const id of items) for (const t of techPath(id, have)) if (list.indexOf(t) < 0) list.push(t);
+    return { list, cost: list.length ? techCost(list, have) : 0 };
+  }
+  function elyStrats(p) {
+    const ok = JSON.stringify(M().opts || {}) + '|' + planSig() + '|' + [...ownedTechs()].join();
+    if (p._es && p._es.ok === ok) return p._es;
+    const TA = area('plan'), land = (a, b) => TA.ownerOf(a, b) >= 0 && cellAt(a, b).terrain === 'forest' && !cellAt(a, b).bld;
+    // B: only Sanctuaries
+    const blocked = new Set(), only = [];
+    TA.cities.forEach((ci, k) => { const b = sanctBest(TA, new Map(), k, land, blocked); if (b) { only.push(b); blocked.add(key(b.c, b.r)); b.spots.forEach(([a, c]) => blocked.add(key(a, c))); } });
+    const SA = sanctPlan(p);
+    const earn = (fix, sl, cost) => { let v = -cost; for (let t = 1; t <= ELY_H; t++) v += fix + sl.reduce((a, s) => a + sanctAt(s.inc, t), 0); return v; };
+    const itemsA = new Set(['trade', 'forestry']); p.steps.forEach(st => { const t = (ITEM(st.item) || {}).tech; if (t) itemsA.add(t); });
+    const tA = needTechs([...itemsA]), tB = needTechs(['forestry']);
+    const A = { inc: p.income + SA.inc, mk: p.income, sa: SA.inc, cost: p.cost + SA.cost, tech: tA, n: SA.list.length, forests: SA.list.reduce((a, s) => a + s.spots.length, 0) };
+    A.after = earn(p.income, SA.list, A.cost + tA.cost);
+    const B = { inc: only.reduce((a, s) => a + s.inc, 0), cost: only.length * SANCT_COST, tech: tB, n: only.length, list: only };
+    B.after = earn(0, only, B.cost + tB.cost);
+    p._es = { ok, A, B, best: B.after >= A.after ? 'B' : 'A' };
+    return p._es;
+  }
+  const elyShow = p => { const m = M(); if (!m.opts.elyrion || !p) return 'A'; const c = m.elyStrat; return c === 'A' || c === 'B' ? c : elyStrats(p).best; };
+  function elyHtml(p) {
+    const E = elyStrats(p), cur = elyShow(p), tn = t => (!t.list.length ? '' : t.list.length <= 3 ? ` + ${t.cost} ★ tech (${t.list.map(id => esc(PP.TECH && PP.TECH[id] ? PP.TECH[id].name : id)).join(', ')})` : ` + ${t.cost} ★ for ${t.list.length} techs`);
+    const card = (id, title, a, lines) => `<button class="ely-c ${cur === id ? 'on' : ''}" data-elys="${id}" aria-pressed="${cur === id}"><b>${title}${E.best === id ? ' <i>better</i>' : ''}</b>` +
+      `<span class="ely-n">${a.inc} ★/turn</span>${lines}<span>after ${ELY_H} turns: <b>${a.after >= 0 ? '+' : ''}${a.after} ★</b></span></button>`;
+    return '<div class="ely"><div class="ely-h">🦄 Elyrion: Markets or only Sanctuaries?</div><div class="ely-r">' +
+      card('A', 'Markets + Sanctuaries', E.A, `<span>${E.A.mk} Markets + ${E.A.sa} from ${plural(E.A.n, 'Sanctuary', 'Sanctuaries')}</span><span>cost ${E.A.cost} ★${tn(E.A.tech)}</span>`) +
+      card('B', 'Only Sanctuaries', E.B, `<span>${plural(E.B.n, 'Sanctuary', 'Sanctuaries')}, no Lumber Huts – forests stay free</span><span>cost ${E.B.cost} ★${tn(E.B.tech)}</span>`) +
+      `</div><small>Sanctuaries fill up slowly: one animal every 3 turns. “After ${ELY_H} turns” = ★ earned minus everything spent (as if all were built at once – the bigger plan really takes longer). Techs: what you haven't ticked in Costs. Tap a card to show it on the map.</small></div>`;
+  }
+  function drawSanctOnly(ctx, D, p, u, big) {
+    const E = elyStrats(p), fs = clamp(u * 0.2, 9, 13);
+    for (const s of E.B.list) {
+      for (const [a, b] of s.spots) { const q = PP.board.tileToScreen(a, b); diamondPath(ctx, a, b, 0.86); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,0,153,.55)'; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); emoji(ctx, '🦌', q.x, q.y, big * 0.45, 0.9); }
+      const q = PP.board.tileToScreen(s.c, s.r), R = big * 0.62;
+      diamondPath(ctx, s.c, s.r, 0.94); ctx.lineWidth = clamp(u * 0.07, 2.5, 5); ctx.strokeStyle = '#ff0099'; ctx.stroke();
+      disc(ctx, q.x, q.y, R, 'rgba(25,30,55,.88)', '#ff0099', 2.5);
+      emoji(ctx, '🦄', q.x, q.y, big * 0.7, 1);
+      if (D && D.pill) D.pill(ctx, q.x, q.y + R + fs * 0.7, 'Sanctuary +' + s.inc + ' ★/turn', 'rgba(170,0,110,.95)', fs);
+    }
+  }
   const ROI_COLS = [[2, '#16a34a'], [4, '#65a30d'], [6, '#ca8a04'], [10, '#ea580c'], [Infinity, '#dc2626']];
   const roiCol = e => (e.none || !e.turns ? '#991b1b' : ROI_COLS.find(([n]) => e.turns <= n)[1]);
   function drawRoi(ctx, p, u, big) {
@@ -4295,6 +4349,7 @@
     return h + '</div>';
   }
   function drawPlan(ctx, D, p, u, big) {
+    if (elyShow(p) === 'B') { drawSanctOnly(ctx, D, p, u, big); return; } // v52: Elyrion, only Sanctuaries
     if (ui.roi) { drawRoi(ctx, p, u, big); return; }
     const of = onlyOn(p), growOn = of === 'grow';
     // v52 (E2): Border Growth filter – the growth overlay and on top the buildings of the growing cities (always visible)
