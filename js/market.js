@@ -2203,7 +2203,7 @@
     l.push({ id: Date.now().toString(36), name, t: Date.now(), income: p.income, cost: p.cost, actions: p.actions, payback: p.payback || null,
       // v52 (user): the settings the plan was made with – "Edit" brings them back so it can be changed and saved again
       set: { opts: JSON.parse(JSON.stringify(M().opts || {})), cities: M().cities.map(sc => ({ k: key(sc.c, sc.r), rad: sc.rad, grow: sc.grow == null ? null : sc.grow })) },
-      plan: JSON.parse(JSON.stringify(p, (k, v) => (k === '_now' || k === '_ak' ? undefined : v))) });
+      plan: JSON.parse(JSON.stringify(p, (k, v) => (k === '_now' || k === '_ak' || k === '_roi' ? undefined : v))) });
     return name;
   }
   // v52 (tester E1): a saved plan you look at vs the current plan, per tile – 'same' (the same new building in both),
@@ -3589,6 +3589,7 @@
     if (a === 'tech') { ui.techMenu = false; startTech(); PP.app.refresh(); return; }
     if (a === 'barShow') { S().ui.barMin = false; PP.app.commit(); return; }
     if (a === 'tips') { PP.app.tips(['', 'cities', 'here', 'plan'][ui.step] || 'plan'); return; }
+    if (a === 'roi') { ui.roi = !ui.roi; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'fadeBuilt') { ui.fadeBuilt = !ui.fadeBuilt; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
     if (d.fold) { const u = S().ui || (S().ui = {}); u.fold = Object.assign({}, u.fold, { [d.fold]: !!(u.fold && u.fold[d.fold] === false) }); PP.app.commit(); return; }
@@ -4098,11 +4099,79 @@
     if (of && of !== 'grow') return '';
     if (of === 'grow') return '<p class="mk-vis-n">The buildings of the growing cities stay visible.</p>';
     const have = new Set(planTypes(p).values()), tys = PAL_ORDER.filter(k => have.has(k)), sel = ui.types || new Set();
-    return '<div class="mk-vis"><button class="mk-vb' + (ui.fadeBuilt ? ' on' : '') + '" data-a="fadeBuilt" aria-pressed="' + !!ui.fadeBuilt + '">Fade what\'s built</button>' +
+    if (ui.roi) return '<div class="mk-vis"><button class="mk-vb on" data-a="roi" aria-pressed="true">🗺️ ROI map</button></div>' + roiHtml(p);
+    return '<div class="mk-vis"><button class="mk-vb" data-a="roi" aria-pressed="false">🗺️ ROI map</button><button class="mk-vb' + (ui.fadeBuilt ? ' on' : '') + '" data-a="fadeBuilt" aria-pressed="' + !!ui.fadeBuilt + '">Fade what\'s built</button>' +
       '<span class="mk-vl">Only:</span>' + tys.map(k => `<button class="mk-vt${sel.has(k) ? ' on' : ''}" data-vtype="${k}" title="${esc(nm(k))}" aria-pressed="${sel.has(k)}">${iconHtml(k, 18)}<span>${esc(nm(k))}</span></button>`).join('') +
       (sel.size ? '<button class="lnk mk-vx" data-vtype="*">show all</button>' : '') + '</div>';
   }
+  // v52 (tester E3): ROI map – for every tile of the territories what building there would bring, measured against
+  // the finished plan: a tile the plan builds on → what the plan loses without it; any other tile → the best building
+  // that could go there (Farm / Mine / Lumber Hut, or a Market / workshop moved there) → extra ★/turn per ★.
+  // { map: key → { item, d (★/turn), cost, turns, plan } | { none: true } }
+  function roiIncome(F) {
+    let t = 0;
+    for (const [k, b] of F) {
+      if (b !== 'market') continue;
+      const [c, r] = k.split(',').map(Number); let raw = 0;
+      for (const [dc, dr] of NB) { const W = F.get(key(c + dc, r + dr)); if (!PROD[W]) continue; for (const [ec, er] of NB) if ((ec || er) && F.get(key(c + dc + ec, r + dr + er)) === PROD[W]) raw++; }
+      t += Math.min(CAP, raw);
+    }
+    return t;
+  }
+  function roiMap(p) {
+    const ok = JSON.stringify(M().opts || {}) + '|' + planSig();
+    if (p._roi && p._roi.ok === ok) return p._roi;
+    const P = prepare(optCells(areaCells()), M().opts), C = P.C, real = st => st.reduce((v, q) => v + (C[q] || 0), 0);
+    const F = new Map(); (p.final || []).forEach(f => F.set(key(f.c, f.r), f.bld));
+    const base = roiIncome(F), tiles = new Map((p.tiles || []).map(t => [key(t.c, t.r), t])), out = new Map();
+    const tryF = (k, fn) => { const G = new Map(F); fn(G); return roiIncome(G) - base; };
+    P.cells.forEach((x, i) => {
+      if (!P.canAct[i]) return;
+      const k = key(x.c, x.r), t = tiles.get(k), cur = F.get(k);
+      if (t && t.item) {
+        const d = base - roiIncome((G => { if (t.from) G.set(k, t.from); else G.delete(k); return G; })(new Map(F)));
+        const cost = t.steps.reduce((v, q) => v + (q.cost || 0), 0);
+        out.set(k, { item: t.item, d, cost, plan: true, turns: d > 0 ? Math.ceil(cost / d) : null }); return;
+      }
+      if (cur && !P.dOK[i]) return; // something stands there that may not be destroyed
+      let best = null;
+      const take = (item, d, cost) => { if (d > 0 && cost > 0 && (!best || d / cost > best.d / best.cost)) best = { item, d, cost }; };
+      for (const X of PRODS) { const pp = P.pProd[i][X]; if (pp && cur !== X) take(X, tryF(k, G => G.set(k, X)), real(pp.steps) + (cur ? C.destroy || 0 : 0)); }
+      const fp = P.pField[i];
+      if (fp) for (const U of UNIQUE) {
+        if (cur === U || P.o[U] === false) continue;
+        const d = tryF(k, G => { for (const [q, b] of [...G]) if (b === U) { const j = P.idx.get(q); if (j != null && P.owner[j] === P.owner[i]) G.delete(q); } G.set(k, U); });
+        take(U, d, (C[U] || 0) + real(fp.steps) + (cur ? C.destroy || 0 : 0));
+      }
+      out.set(k, best ? Object.assign(best, { turns: Math.ceil(best.cost / best.d) }) : { none: true });
+    });
+    p._roi = { ok, map: out };
+    return p._roi;
+  }
+  const ROI_COLS = [[2, '#16a34a'], [4, '#65a30d'], [6, '#ca8a04'], [10, '#ea580c'], [Infinity, '#dc2626']];
+  const roiCol = e => (e.none || !e.turns ? '#991b1b' : ROI_COLS.find(([n]) => e.turns <= n)[1]);
+  function drawRoi(ctx, p, u, big) {
+    const R = roiMap(p), fs = clamp(u * 0.22, 9, 14);
+    for (const [k, e] of R.map) {
+      const [c, r] = k.split(',').map(Number), q = PP.board.tileToScreen(c, r), sel = ui.sel && ui.sel.c === c && ui.sel.r === r;
+      diamondPath(ctx, c, r, 0.94); ctx.fillStyle = hexA(roiCol(e), e.none ? 0.28 : 0.6); ctx.fill();
+      if (e.plan) { ctx.lineWidth = clamp(u * 0.05, 2, 3.5); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke(); }
+      if (sel) { diamondPath(ctx, c, r, 1); ctx.lineWidth = clamp(u * 0.08, 3, 5.5); ctx.strokeStyle = '#fff'; ctx.stroke(); }
+      if (e.none || u < 16) continue;
+      drawIcon(ctx, e.item, q.x, q.y - fs * 0.45, big * 0.5, e.plan ? 1 : 0.75);
+      ctx.save(); ctx.font = `700 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; const tx = e.turns + 't'; ctx.strokeText(tx, q.x, q.y + fs * 0.7); ctx.fillStyle = '#fff'; ctx.fillText(tx, q.x, q.y + fs * 0.7); ctx.restore();
+    }
+  }
+  function roiHtml(p) {
+    const lg = ROI_COLS.map(([n, c], i) => `<span style="background:${c}">${n === Infinity ? '>' + ROI_COLS[i - 1][0] : '≤' + n}</span>`).join('');
+    let h = `<div class="mk-roi"><div class="mk-roi-lg">${lg}<span style="background:#991b1b;opacity:.6">no gain</span></div><small>Number = turns until the building pays for itself (what the plan would lose without it). White frame: the plan builds there. Dark red: nothing built there would add ★ to this plan. Tap a tile for details.</small>`;
+    const e = ui.sel ? roiMap(p).map.get(key(ui.sel.c, ui.sel.r)) : null;
+    if (e) h += `<div class="mk-roi-t">${e.none ? '<b>Nothing here adds ★</b> to this plan' : `${iconHtml(e.item, 18)} <b>${esc(nm(e.item))}</b> ${e.plan ? '(in the plan)' : 'would'} bring <b>+${e.d} ★/turn</b> for <b>${e.cost} ★</b> → pays back in <b>${plural(e.turns, 'turn', 'turns')}</b>`}</div>`;
+    return h + '</div>';
+  }
   function drawPlan(ctx, D, p, u, big) {
+    if (ui.roi) { drawRoi(ctx, p, u, big); return; }
     const of = onlyOn(p), growOn = of === 'grow';
     // v52 (E2): Border Growth filter – the growth overlay and on top the buildings of the growing cities (always visible)
     if (growOn) drawGrowOnly(ctx, D, u, big);
@@ -4270,5 +4339,6 @@
   PP.market.paint = (c, r, id, on) => { applyBrush(c, r, id, on !== false); PP.app.commit(); };
   PP.market.setOpts = o => { Object.assign(M().opts, o); PP.app.commit(); };
   PP.market.fitPlan = () => fitPlan();
+  PP.market.roi = () => { const p = curPlan(planResult()); return p ? [...roiMap(p).map].map(([k, e]) => Object.assign({ k }, e)) : null; }; // tests
   PP.market.setGrow = (c, r, n) => { const sc = M().cities.find(x => x.c === c && x.r === r); if (!sc) return false; sc.rad = 1; if (n) sc.grow = n; else delete sc.grow; M().touched = true; PP.app.commit(); return true; }; // tests
 })((typeof window !== 'undefined' ? window : globalThis).PP);
