@@ -3002,7 +3002,7 @@
     } else {
       const res = planResult(), p = curPlan(res), vp = viewedPlan();
       const added = p && p.actions && planAdded(p);
-      if (vp) h += `<div class="mk-view">👁 Showing the saved plan <b>${esc(vp.name)}</b> <small style="color:#ff8fe0">· pink dashed = different from the current plan</small> <button class="mk-btn sm pri" data-pview="">Back to the current plan</button></div>`;
+      if (vp) h += `<div class="mk-view">👁 Showing the saved plan <b>${esc(vp.name)}</b> <small>· coloured frames = comparison with the current plan (see below)</small> <button class="mk-btn sm pri" data-pview="">Back to the current plan</button></div>`;
       // phone: a small button on the sheet's top edge (sheetExtra); desktop: a quiet link here
       if (S().ui && S().ui.barMin && !(PP.drawer && PP.drawer.isSheet && PP.drawer.isSheet())) h += '<button class="lnk mk-barback" data-a="barShow">show the step bar</button>';
       h += `<div data-peek="plan:${ui.alt}:${ui.only || ''}:${ui.sel ? ui.sel.c + '/' + ui.sel.r : ''}:${res && res.pending ? 'p' : 'd'}">${stepsHtml()}<div class="mk-key"><div class="t">${keyLine(p, res)}</div>` +
