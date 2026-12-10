@@ -1013,6 +1013,7 @@
     const OFF_DEF = ['clear', 'burn', 'grow', 'destroy'];
     for (const k of OPT_KEYS.concat(WS_KEYS)) if (typeof m.opts[k] !== 'boolean') m.opts[k] = OFF_DEF.indexOf(k) < 0;
     // once for every saved game (they were saved when all were on by default): to the new defaults – after that what you set stays
+    if (m.opts.elyForce != null) delete m.opts.elyForce; // v52 (user): the switch was removed again
     if (m.optsV !== 2) { OFF_DEF.forEach(k => { m.opts[k] = false; }); m.opts.produce = true; m.optsV = 2; }
     if (!st.tiles || typeof st.tiles !== 'object' || Array.isArray(st.tiles)) st.tiles = {};
     if (!Array.isArray(st.cities)) st.cities = [];
@@ -1301,7 +1302,7 @@
       if (!freeB) return;
       const G = new Map(cur); freeB.spots.forEach(([a, b]) => { if (G.get(key(a, b)) === 'lumber') G.delete(key(a, b)); });
       const win = roiIncome(G) + freeB.inc - (roiIncome(cur) + (keepB ? keepB.inc : 0));
-      if (win >= 0 || M().opts.elyForce) { cur = G; /* a draw: the forests stay unused (user) */ sanct.add(key(freeB.c, freeB.r)); blocked.add(key(freeB.c, freeB.r)); freeB.spots.forEach(([a, b]) => { animal.add(key(a, b)); blocked.add(key(a, b)); }); by.push(freeB); }
+      if (win >= 0) { cur = G; /* a draw: the forests stay unused (user) */ sanct.add(key(freeB.c, freeB.r)); blocked.add(key(freeB.c, freeB.r)); freeB.spots.forEach(([a, b]) => { animal.add(key(a, b)); blocked.add(key(a, b)); }); by.push(freeB); }
     });
     return by.length ? { sanct, animal, by } : null;
   }
@@ -3043,7 +3044,7 @@
     let L = nDone ? liveNow(p) : null, live = L ? `<span class="km km-live">Now <b>${L.inc}/${p.income} ★/turn</b> · spent <b>${L.spent} ★</b> · <b>${L.left} ★</b> to go</span>` : '';
     if (M().opts.elyrion) { const SA = sanctPlan(p); if (SA.list.length) live += `<span class="km km-ely">+ <b>${SA.inc} ★/turn</b> from ${plural(SA.list.length, 'Sanctuary', 'Sanctuaries')} (${SA.cost} ★) – an animal comes every 3 turns</span>`;
       const kept = SA.list.filter(q => q.kept).length, dec = elyDec && elyDec.sig === elyFreeSig();
-      if (dec) live += `<span class="km km-ely2">${kept ? (M().opts.elyForce ? `${plural(kept, 'Sanctuary keeps its', 'Sanctuaries keep their')} forests free (your choice) – the Markets alone made ${elyDec.free} ★/turn without that` : `${plural(kept, 'Sanctuary keeps its', 'Sanctuaries keep their')} forests free – more ★ than Lumber Huts there`) : 'Checked every city: Lumber Huts bring at least as much as animals there (+1 ★ at once vs. +1 ★ every 3 turns) – the Sanctuaries get the forests left free'}</span>`; }
+      if (dec) live += `<span class="km km-ely2">${kept ? `${plural(kept, 'Sanctuary keeps its', 'Sanctuaries keep their')} forests free – at least as many ★ as Lumber Huts there` : 'Checked every city: Lumber Huts bring at least as much as animals there (+1 ★ at once vs. +1 ★ every 3 turns) – the Sanctuaries get the forests left free'}</span>`; }
     return hero + `<span class="km">cost <b>${p.cost} ★</b> · ${plural(p.actions, 'step', 'steps')}${built} · ${mk}${p.payback ? ' · pays off in ' + plural(p.payback, 'turn', 'turns') : ''}</span>` + live;
   }
 
@@ -3127,7 +3128,7 @@
       h += fa.h;
       const ely = !!m.opts.elyrion;
       if (fa.on) h += '<div class="mk-opts">' + `<button class="mk-opt wide ${ely ? 'on' : ''}" data-opt="elyrion" aria-pressed="${ely}"><span class="bx">${ely ? '✓' : ''}</span><span>I play Elyrion<small>Sanctuaries · no Clear / Burn Forest</small></span></button>` +
-        (ely ? `<button class="mk-opt wide ${m.opts.elyForce ? 'on' : ''}" data-opt="elyForce" aria-pressed="${!!m.opts.elyForce}"><span class="bx">${m.opts.elyForce ? '✓' : ''}</span><span>Always keep forests free for Sanctuaries<small>${m.opts.elyForce ? 'no Lumber Huts next to a Sanctuary' : 'off – per city: whichever brings more, Lumber Huts or animals'}</small></span></button>` : '') + OPT_KEYS.map(k => {
+        OPT_KEYS.map(k => {
         const [ic, lab, sub] = OPT_LABEL[k], no = ely && (k === 'clear' || k === 'burn');
         return `<button class="mk-opt ${isOn(k) && !no ? 'on' : ''} ${k === 'produce' ? 'wide' : ''}" data-opt="${k}" aria-pressed="${isOn(k) && !no}" ${no ? 'disabled title="Elyrion can\'t do this"' : ''}><span class="bx">${isOn(k) && !no ? '✓' : ''}</span><span>${lab}${no ? '<small>not for Elyrion</small>' : sub ? `<small>${sub}</small>` : ''}</span></button>`;
       }).join('') + '</div>';
