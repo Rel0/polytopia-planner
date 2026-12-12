@@ -37,12 +37,12 @@
 .ttctl .step button:active{background:#dfe8f5}
 .ttctl .step output{min-width:40px;text-align:center;font-weight:800;font-size:17px}
 .ttctl .chk{justify-content:flex-start;font-weight:500}
-.ttctl .chk small{color:#6a7891}
+.ttctl .chk small{color:#5f6a79}
 .ttsum{background:#f4f7fc;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .ttsum div{display:flex;justify-content:space-between;gap:10px}
 .ttsum em{font-style:normal}
 .ttsum span{font-weight:800;white-space:nowrap}
-.ttsum small{font-weight:500;color:#6a7891}
+.ttsum small{font-weight:500;color:#5f6a79}
 .ttsum .trb{margin:4px 0 0;font-size:13px;color:#3b4a66}
 .ttreset{align-self:flex-start;border:1px solid #c9d3e4;background:#fff;border-radius:10px;padding:6px 12px;font:inherit;cursor:pointer}
 .ttlist{margin-top:14px}
@@ -64,7 +64,7 @@
 .gc .gb.done{background:#7bd88f;box-shadow:0 3px 0 #3f9e55}
 .gc .gb.lock{background:#c9d3e4;box-shadow:0 3px 0 #94a3bd;color:#33405a}
 .gc .gm{margin:10px 0 0;color:#a9bbd8;font-size:11.5px}
-.tip h4,.ttinfo h4{margin:12px 14px 6px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:#6a7891}
+.tip h4,.ttinfo h4{margin:12px 14px 6px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:#5f6a79}
 .tip .rw,.ttinfo .rw{display:flex;gap:10px;align-items:center;margin:0 14px 7px}
 .tip .rw i,.ttinfo .rw i{flex:none;width:36px;height:36px;border-radius:10px;background:#eef3fa;display:flex;align-items:center;justify-content:center}
 .tip .rw i svg,.ttinfo .rw i svg{width:30px;height:30px}
@@ -72,7 +72,7 @@
 .tip .cp,.ttinfo .cp{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .tip .cp em,.ttinfo .cp em{font-style:normal;font-size:11.5px;font-weight:700;background:#eef3fa;color:#33405a;border-radius:6px;padding:1px 6px}
 .tip .cp em:first-child,.ttinfo .cp em:first-child{background:#fff1cc;color:#7a4b00}
-.tip .rw small,.ttinfo .rw small{display:block;color:#6a7891;font-size:11.5px;margin-top:2px}
+.tip .rw small,.ttinfo .rw small{display:block;color:#5f6a79;font-size:11.5px;margin-top:2px}
 .tip .ab,.ttinfo .ab{list-style:none;margin:0 14px;padding:0;display:flex;flex-direction:column;gap:4px}
 .tip .ab li,.ttinfo .ab li{display:flex;gap:7px}
 .tip .ab li::before,.ttinfo .ab li::before{content:'◆';color:#f5b83d;font-size:10px;line-height:1.8}

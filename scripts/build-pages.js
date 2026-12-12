@@ -81,7 +81,7 @@ function layout(p, o) {
 <meta name="twitter:image" content="${SITE}/og-image.png">
 <link rel="icon" type="image/png" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-180.png">
-<link rel="stylesheet" href="/css/pages.css?v=3">
+<link rel="stylesheet" href="/css/pages.css?v=4">
 <link rel="preload" href="/fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/sun.css?v=2">${o.css ? `\n<link rel="stylesheet" href="${o.css}">` : ''}
 <script type="application/ld+json">${JSON.stringify(ld.length === 1 ? ld[0] : ld)}</script>
@@ -131,20 +131,20 @@ function horizon() {
 
 // ======================================================================== battle calculator
 function battlePage(p) {
-  const KIND = [['None', '×1'], ['Forest (Archery)', '×1.5'], ['Mountain (Climbing)', '×1.5'], ['Water / ocean (Aquatism)', '×1.5'], ['City (units with Fortify)', '×1.5'], ['City Wall (units with Fortify)', '×4']];
+  const KIND = [['Open field', '×1'], ['Forest', '×1.5 with Archery'], ['Mountain', '×1.5 with Climbing'], ['Water / ocean', '×1.5 with Aquatism'], ['City', '×1.5 with Fortify'], ['City Wall', '×4 with Fortify']];
   const skillRows = [
-    ['Splash', 'Bomber, Fire Dragon', 'Every enemy next to the target takes half of the damage it would take from a normal hit – not rounded, so a unit can end up with x.5 HP.'],
-    ['Splash + Poison', 'Exida', 'The target is hit and poisoned, the enemies next to it are poisoned (no damage).'],
-    ['Explode', 'Boomchi, Doomux, Segment, Insect Egg', 'Half damage (not rounded) to every adjacent enemy, poisons them – the exploding unit dies.'],
-    ['Poison', 'Phychi, Exida, Moth, Living Island; Kiton poisons its attackers', 'A poisoned unit’s defense bonus is halved (×1 → 0.5, ×1.5 → 0.7, wall ×4 → 2) – later attacks deal more damage.'],
-    ['Freeze', 'Ice Archer', 'No damage, but the target is frozen and can’t strike back.'],
-    ['Convert', 'Mind Bender, Siren, Shaman', 'The target switches sides (the Shaman deals damage first).'],
-    ['Double attack', 'Phychi', 'Attacks twice per turn.'],
+    ['Splash', 'Bomber, Fire Dragon', 'Half damage to every enemy next to the target.'],
+    ['Splash + Poison', 'Exida', 'Hits and poisons the target, poisons its neighbours.'],
+    ['Explode', 'Boomchi, Doomux, Segment, Insect Egg', 'Dies – half damage and poison to all neighbours.'],
+    ['Poison', 'Phychi, Exida, Moth, Living Island; Kiton poisons its attackers', 'Halves the defense bonus, stops healing.'],
+    ['Freeze', 'Ice Archer', 'No damage – the target is frozen.'],
+    ['Convert', 'Mind Bender, Siren, Shaman', 'The target joins your side.'],
+    ['Double attack', 'Phychi', 'Two attacks per turn.'],
     ['Stiff', 'Catapult, Mind Bender, Bomber, Jelly, Puffer …', 'Never strikes back.'],
-    ['Surprise', 'Dagger, Pirate, Shark, Phychi, Larva', 'Its attacks never get retaliation.'],
-    ['Tentacles', 'Jelly', 'Melee units that move next to it are hit first.'],
-    ['Stomp', 'Juggernaut, Living Island', 'Damages adjacent enemies when it moves.'],
-    ['Persist', 'Knight, Tridention', 'May attack again after a kill.'],
+    ['Surprise', 'Dagger, Pirate, Shark, Phychi, Larva', 'No strike back on its attacks.'],
+    ['Tentacles', 'Jelly', 'Hits melee units moving next to it.'],
+    ['Stomp', 'Juggernaut, Living Island', 'Hits neighbours when it moves.'],
+    ['Persist', 'Knight, Tridention', 'Attacks again after a kill.'],
   ];
   const faq = [
     ['How is damage calculated in Polytopia?', 'attackForce = attack × HP / max HP; defenseForce = defense × HP / max HP × defense bonus. Damage = round(attackForce / (attackForce + defenseForce) × attack × 4.5). If the defender survives and the attacker is within its range, it strikes back with round(defenseForce / total × defense × 4.5).'],
@@ -185,40 +185,36 @@ ${CH.map(a => `<tr><th>${esc(U[a].name)}</th>${CH.map(d => cell(a, d)).join('')}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol></defs></svg>
 <section id="calculator" aria-label="Damage calculator"><div id="calc" class="calc"><noscript>Please turn on JavaScript to use the calculator.</noscript></div></section>
 ` + `
-<section><h2>What this battle calculator does</h2><ul class="feat">
-<li><b>Many against many</b><span>Put several attackers and defenders on the field – not just one fight at a time.</span></li>
-<li><b>Best attack order</b><span>It tries every order and every split of your units over the enemies and shows the plan with the most kills, the most damage or no own losses.</span></li>
-<li><b>Splash, poison, freeze, explosions</b><span>Bomber and Fire Dragon splash, Cymanti poison and explosions, the Ice Archer’s freeze – all counted, also for the next attacks.</span></li>
-<li><b>Defense bonus with the right tech</b><span>Forest, mountain and water only protect with Archery, Climbing or Aquatism – you see both results.</span></li>
-<li><b>From your screenshot</b><span>Open a screenshot of your game: the units and tiles are detected, you only check them.</span></li>
-</ul></section>
 <section><h2>On your own screenshot</h2><ol class="steps">
-<li><b>Add a screenshot</b><span>Take a screenshot in Polytopia and open it – the tiles, units and cities are detected automatically.</span></li>
-<li><b>Place units</b><span>Pick your tribe and the enemy’s, then tap tiles to place units. Set HP, veteran, poisoned or frozen.</span></li>
-<li><b>Battle</b><span>Tap your attackers in order, then the target: damage, retaliation, splash and kills appear instantly.</span></li>
+<li><b>Add a screenshot</b><span>Tiles and units are detected.</span></li>
+<li><b>Place units</b><span>Tribe, HP, veteran, poison.</span></li>
+<li><b>Battle</b><span>Tap attackers, then the target.</span></li>
 </ol></section>
-<section id="formula"><h2>Polytopia damage formula</h2>
-<p>The calculator uses the community-verified combat formula from the Polytopia wiki:</p>
-<pre>attackForce  = attack  × attackerHP / attackerMaxHP
-defenseForce = defense × defenderHP / defenderMaxHP × defenseBonus
-total        = attackForce + defenseForce
-damage       = round(attackForce  / total × attack  × 4.5)
-retaliation  = round(defenseForce / total × defense × 4.5)   (only if the defender survives and is in range)</pre>
-<p>A veteran has +5 max HP. Ships (Raft, Scout, Rammer, Bomber) use the HP of the unit they carry.</p>
-<h3>Example: Swordsman attacks a Defender in a forest</h3>
-<p>Swordsman (attack 3, 15/15 HP) against a Defender (defense 3, 15/15 HP) in a forest. If the defender’s tribe has <b>Archery</b>, the forest gives ×1.5: attackForce = 3, defenseForce = 3 × 1.5 = 4.5, total = 7.5. Damage = round(3 / 7.5 × 3 × 4.5) = <b>5</b>, the Defender strikes back with round(4.5 / 7.5 × 3 × 4.5) = <b>8</b>. Without Archery (×1) it is <b>7</b> damage and <b>7</b> back – the tech decides who wins this fight.</p>
-<h3>Defense bonus</h3>
-<div class="tw"><table><thead><tr><th>Where the defender stands</th><th class="n">Bonus</th></tr></thead><tbody>
-${KIND.map(k => `<tr><td>${esc(k[0])}</td><td class="n">${k[1]}</td></tr>`).join('')}
-</tbody></table></div></section>
+<section><h2>What this battle calculator does</h2><ul class="feat">
+<li><b>Many against many</b><span>Several attackers and defenders at once.</span></li>
+<li><b>Best attack order</b><span>Most kills, most damage or no losses.</span></li>
+<li><b>Splash, poison, freeze</b><span>Counted for every next attack.</span></li>
+<li><b>Defense bonus</b><span>Only with the right tech.</span></li>
+<li><b>From your screenshot</b><span>Units detected, you only check.</span></li>
+</ul></section>
 ${chartSec}
-<section><h2>Unit skills in battle</h2><p>The calculator also handles the special abilities that change a fight:</p>
-<div class="tw"><table><thead><tr><th>Skill</th><th>Units</th><th>Effect</th></tr></thead><tbody>
-${skillRows.map(r => `<tr><td><b>${esc(r[0])}</b></td><td class="sk">${esc(r[1])}</td><td class="sk">${esc(r[2])}</td></tr>`).join('')}
-</tbody></table></div></section>`;
+<section id="skills"><h2>What splash, poison, freeze and other skills do</h2>
+<ul class="skl">${skillRows.map(r => `<li><b>${esc(r[0])}</b><span>${esc(r[2])}</span><small>${esc(r[1])}</small></li>`).join('')}</ul></section>
+<section id="formula"><h2>Polytopia damage formula</h2>
+<ol class="steps">
+<li><b>Attack force</b><span>ATK × HP ÷ max HP</span></li>
+<li><b>Defense force</b><span>DEF × HP ÷ max HP × bonus</span></li>
+<li><b>Damage</b><span>ATK × 4.5 × ① ÷ (① + ②), rounded</span></li>
+<li><b>Strike back</b><span>DEF × 4.5 × ② ÷ (① + ②), if it survives and is in range</span></li>
+</ol>
+<h3>Defense bonus</h3>
+<ul class="feat">${KIND.map(k => `<li><b>${esc(k[0])}</b><span>${k[1]}</span></li>`).join('')}</ul>
+<h3>Example: Swordsman attacks a Defender in a forest</h3>
+<ul class="feat"><li><b>Defender has Archery</b><span>5 damage, 8 back</span></li><li><b>No Archery</b><span>7 damage, 7 back</span></li></ul>
+<p class="muted">Veteran: +5 max HP. Ships use the HP of the unit they carry.</p></section>`;
   return layout(p, {
-    title: 'Polytopia Damage Calculator – Battle Calculator & Best Attack Order',
-    desc: 'Free Polytopia damage and battle calculator for all units: any number of attackers and defenders, the best attack order, retaliation, splash, poison, terrain and the tech for the defense bonus – also from your screenshot.',
+    title: 'Polytopia Damage Calculator – Battle & Attack Calculator, Best Attack Order',
+    desc: 'Free Polytopia damage, battle and attack calculator for all units: any number of attackers and defenders, the best attack order, retaliation, splash, poison, terrain and the tech for the defense bonus – also from your screenshot.',
     appName: 'Polytopia Damage Calculator', crumb: 'Damage Calculator', body, faq, bodyClass: 'narrow', css: '/css/dmg.css?v=91',
     scripts: '<script src="/js/data.js?v=1"></script>\n<script src="/js/engine.js?v=1"></script>\n<script src="/js/dmgpage.js?v=1"></script>'
   });
@@ -319,10 +315,17 @@ function techSvg() {
 ${lines}
 <g class="cap"><circle r="46"/>${cap}<text y="32">Capital</text></g>${nodes}</svg>`;
 }
+// v52 buildings and actions in the order the user chose: forest row (clear, hunt, grow, lumber hut, sawmill), field row
+// (fruit, burn, farm, windmill, road), mountain + water row (mine, forge, market, fish, port), then every temple (Forest Temple first)
+const COST_ORDER = ['clear', 'hunt', 'plant', 'lumber', 'sawmill', 'fruit', 'burn', 'farm', 'windmill', 'road', 'mine', 'forge', 'market', 'fish', 'port', 'foresttemple', 'temple', 'mountaintemple', 'watertemple'];
+function costTiles() {
+  const star = c => c < 0 ? '+' + (-c) + ' ★' : c + ' ★', tn = it => (PP.TECH[it.tech] || {}).name || '';
+  const tile = it => `<li>${PP.art.svg(ITEM_ART[it.id] || it.id, 40)}<span>${esc(it.name)}</span><b>${star(it.cost)}${it.pop ? ` <small>+${it.pop} pop</small>` : ''}</b><small>${esc(tn(it))}</small></li>`;
+  return COST_ORDER.map(k => PP.ITEM[k]).filter(Boolean).concat(PP.ITEMS.filter(it => !COST_ORDER.includes(it.id))).map(tile).join('');
+}
 function techPage(p) {
   const N = [1, 2, 3, 4, 5, 6, 8, 10];
   const tc = (tier, n, phil) => { const b = tier * n + 4; return phil ? Math.ceil(b * 2 / 3) : b; };
-  const train = PP.tribeUnits('standard').filter(PP.trainable);
   const items = PP.ITEMS;
   const data = techData();
   // text version of the tree (for search engines and screen readers – the same data as the hover cards)
@@ -363,19 +366,13 @@ function techPage(p) {
 ${[1, 2, 3].map(t => `<tr><td><b>Tier ${t}</b></td>${N.map(n => `<td class="n">${tc(t, n)} ★</td>`).join('')}</tr>`).join('')}
 ${[1, 2, 3].map(t => `<tr><td class="muted">Tier ${t} + Literacy</td>${N.map(n => `<td class="n muted">${tc(t, n, 1)} ★</td>`).join('')}</tr>`).join('')}
 </tbody></table></div></section>
-<section><h2>Unit costs</h2>
-<div class="tw"><table><thead><tr><th>Unit</th><th class="n">Cost</th><th>Needs</th></tr></thead><tbody>
-${train.map(k => `<tr><td class="u">${icon(k)}${esc(U[k].name)}</td><td class="n">${U[k].cost} ★</td><td>${esc(techName(k))}</td></tr>`).join('')}
-</tbody></table></div><p class="muted">Special tribes have their own units – see <a href="/units/">all units and costs</a>.</p></section>
-<section><h2>Building &amp; action costs</h2>
-<div class="tw"><table><thead><tr><th>Building / action</th><th class="n">Cost</th><th class="n">Population</th><th>Needs</th></tr></thead><tbody>
-${items.map(it => `<tr><td>${esc(it.name)}</td><td class="n">${it.cost < 0 ? '+' + (-it.cost) + ' ★' : it.cost + ' ★'}</td><td class="n">${it.pop ? '+' + it.pop : it.adj ? 'see note' : '–'}</td><td class="sk">${esc((PP.TECH[it.tech] || {}).name || '')}${it.note ? ' · ' + esc(it.note) : ''}</td></tr>`).join('')}
-</tbody></table></div></section>`;
+<section id="buildings"><h2>Building &amp; action costs</h2>
+<ul class="vals c5">${costTiles()}</ul></section>`;
   return layout(p, {
     title: 'Polytopia Tech Tree – Interactive, With Tech Costs & Starting Techs',
     desc: 'Interactive Polytopia tech tree: all 25 techs with their units, buildings and abilities, the cost of every tech for your number of cities, and the starting tech of every tribe.',
     appName: 'Polytopia Tech Tree & Star Planner', crumb: 'Tech Tree & Costs', body, faq,
-    css: '/css/techtree.css?v=4', scripts: '<script src="/js/techpage.js?v=4"></script>'
+    css: '/css/techtree.css?v=5', scripts: '<script src="/js/techpage.js?v=4"></script>'
   });
 }
 
@@ -394,7 +391,7 @@ function scorePage(p) {
   const starts = TRIBES16.map(scoreStart).sort((a, b) => a.total - b.total || a.name.localeCompare(b.name));
   const byTotal = {}; starts.forEach(s => (byTotal[s.total] = byTotal[s.total] || []).push(s.name));
   const unitCosts = [...new Set(Object.values(U).filter(u => u.cost != null && u.train !== false).map(u => u.cost))].sort((a, b) => a - b);
-  const ex = (k, v, note) => `<tr><td>${k}</td><td class="n"><b>${v}</b></td><td class="sk">${note || ''}</td></tr>`;
+  const ex = (k, v, note) => `<li${v[0] === '−' ? ' class="neg"' : ''}><span>${k}</span><b>${v}</b>${note ? `<small>${note}</small>` : ''}</li>`;
   const faq = [
     ['How is the score calculated in Polytopia?', 'Units give 5 points per star of their cost (super units 50), every territory tile 20, every explored tile 5, a city 100 plus 50 per level above 1, a park 250, a monument 400, a temple 100 to 500, and every tech 100 points per tier. Losing units, cities or buildings takes their points away again.'],
     ['How do I see what my opponent did?', 'Write down every opponent’s score at the start of your turn. The difference to last turn tells you what they did: +100 / +200 / +300 is a tech, +50 a city level-up, +5 steps are explored tiles or population, +10 to +50 a new unit. The score decoder on this page lists the likely combinations.'],
@@ -429,7 +426,7 @@ function scorePage(p) {
 </ol></section>
 <section id="values"><h2>How the Polytopia score is made</h2>
 <p>Every number below is from the official Polytopia wiki. The score only goes up by these steps – that is why you can read it like a diary of your opponent’s turn.</p>
-<div class="tw"><table><thead><tr><th>What</th><th class="n">Points</th><th>Note</th></tr></thead><tbody>
+<ul class="vals">
 ${ex('Explored tile', '+5', 'every tile you see for the first time')}
 ${ex('Territory tile', '+20', 'a new city brings 9 tiles, Border Growth up to 16')}
 ${ex('Population', '+5', 'per population a city gets')}
@@ -442,7 +439,7 @@ ${ex('Monument', '+400', '')}
 ${ex('Temple', '+100 per level', 'up to 500 at level 5')}
 ${ex('Unit lost / disbanded', '−5 per ★', 'boat upgrades and converted units change nothing')}
 ${ex('City lost', '−100 − 50 per level', '+ the territory: −20 per tile')}
-</tbody></table></div></section>
+</ul></section>
 <section id="video"><h2>Video: score counting explained</h2>
 <div class="sc-vid"><button type="button" class="yt" data-v="${vids[0][0]}" aria-label="Play: ${esc(vids[0][1])}"><span class="pl">▶</span><b>${esc(vids[0][1])}</b><small>${esc(vids[0][2])} · YouTube – loads only when you click</small></button></div>
 <p class="muted">More: ${vids.slice(1).map(v => `<a href="https://www.youtube.com/watch?v=${v[0]}" rel="noopener" target="_blank">${esc(v[1])}</a> (${esc(v[2])})`).join(' · ')}. Point values: <a href="https://wiki.polytopia.com/wiki/score" rel="noopener" target="_blank">official Polytopia wiki</a>.</p></section>
@@ -468,13 +465,11 @@ function marketPage(p) {
   ];
   const body = hero('Polytopia Market Calculator &amp; Planner', 'Find the Market layout with the most stars per turn: the planner tries every position for Market, Windmill, Forge and Sawmill in your territory – including clearing, burning or growing forest.',
     'market', 'Open the Market Calculator') + `
-<section><h2>How markets work</h2>
-<div class="grid2">
-<div class="card"><b>Market</b><span>Earns ★ per turn = the levels of the Windmills, Forges and Sawmills on the 8 tiles around it – max. 8 ★ per turn.</span></div>
-<div class="card"><b>Windmill · Forge · Sawmill</b><span>Level = number of adjacent Farms, Mines or Lumber Huts. One of each per city, built on empty land.</span></div>
-<div class="card"><b>Farm · Mine · Lumber Hut</b><span>Farms need crops, Mines need metal on a mountain, Lumber Huts need a forest.</span></div>
-<div class="card"><b>Terrain changes</b><span>Clear Forest (+1 ★), Burn Forest (field with crop) and Grow Forest can create better layouts – the planner can use them.</span></div>
-</div></section>
+<section><h2>How to use the Market Planner</h2><ol class="steps">
+<li><b>Cities</b><span>Load a screenshot and tap your cities – their territory is marked automatically.</span></li>
+<li><b>What’s here</b><span>Paint fields, forests, mountains, crops, metal and existing buildings.</span></li>
+<li><b>Plan</b><span>The calculator shows the best layout, its stars per turn, the cost and the steps to build it.</span></li>
+</ol></section>
 <section><h2>How to get an 8 ★ market</h2>
 <div class="chain">${['lumber', 'sawmill', 'market', 'windmill', 'farm'].map((k, i) => `${i ? '<i>' + (i < 3 ? '→' : '←') + '</i>' : ''}<figure>${PP.art.svg(k, 72)}<figcaption>${{ lumber: 'Lumber Hut', sawmill: 'Sawmill', market: 'Market', windmill: 'Windmill', farm: 'Farm' }[k]}</figcaption></figure>`).join('')}</div>
 <ol class="steps">
@@ -484,9 +479,15 @@ function marketPage(p) {
 <li><b>Share between cities</b><span>A producer between two workshops counts for both – also across city borders. Two cities can feed each other’s Markets.</span></li>
 <li><b>Build in the right order</b><span>Start with what earns soonest: finish one workshop and the Market before spreading out. The planner lists the steps income-first.</span></li>
 </ol></section>
-<section><h2>What a market layout costs</h2><div class="tw"><table><thead><tr><th>Building</th><th class="n">Cost</th><th>Tech</th><th>Needs</th></tr></thead><tbody>
-${[['market', 'empty field next to workshops'], ['sawmill', 'field; level = adjacent Lumber Huts'], ['windmill', 'field; level = adjacent Farms'], ['forge', 'field; level = adjacent Mines'], ['lumber', 'forest'], ['farm', 'field with crops'], ['mine', 'mountain with metal']].map(([k, n]) => { const it = PP.ITEM[k]; return `<tr><td class="u">${PP.art.svg(k, 30)} ${esc(it.name)}</td><td class="n">${it.cost} ★</td><td>${esc(PP.TECH[it.tech] ? PP.TECH[it.tech].name : it.tech)}</td><td>${esc(n)}</td></tr>`; }).join('')}
-</tbody></table></div>
+<section><h2>How do markets work in Polytopia?</h2>
+<div class="grid2">
+<div class="card"><b>Market</b><span>Earns ★ per turn = the levels of the Windmills, Forges and Sawmills on the 8 tiles around it – max. 8 ★ per turn.</span></div>
+<div class="card"><b>Windmill · Forge · Sawmill</b><span>Level = number of adjacent Farms, Mines or Lumber Huts. One of each per city, built on empty land.</span></div>
+<div class="card"><b>Farm · Mine · Lumber Hut</b><span>Farms need crops, Mines need metal on a mountain, Lumber Huts need a forest.</span></div>
+<div class="card"><b>Terrain changes</b><span>Clear Forest (+1 ★), Burn Forest (field with crop) and Grow Forest can create better layouts – the planner can use them.</span></div>
+</div></section>
+<section><h2>What a market layout costs</h2><ul class="vals">
+${[['market', 'empty field next to workshops'], ['sawmill', 'field; level = adjacent Lumber Huts'], ['windmill', 'field; level = adjacent Farms'], ['forge', 'field; level = adjacent Mines'], ['lumber', 'forest'], ['farm', 'field with crops'], ['mine', 'mountain with metal']].map(([k, n]) => { const it = PP.ITEM[k]; return `<li>${PP.art.svg(k, 40)}<span>${esc(it.name)}</span><b>${it.cost} ★</b><small>${esc(PP.TECH[it.tech] ? PP.TECH[it.tech].name : it.tech)} · ${esc(n)}</small></li>`; }).join('')}</ul>
 <p class="muted">Example: Market + Sawmill + Windmill (15 ★) with 4 Lumber Huts (12 ★) and 4 Farms (20 ★) = 47 ★ for 8 ★ per turn – back in 6 turns.</p></section>
 <section><h2>Common market mistakes</h2><ul class="skills">
 <li><b>A workshop two tiles away</b> adds nothing – only the 8 tiles directly around the Market count.</li>
@@ -494,11 +495,7 @@ ${[['market', 'empty field next to workshops'], ['sawmill', 'field; level = adja
 <li><b>No room around the Market</b> – a Market squeezed between water and mountains can’t reach level 8.</li>
 <li><b>Building workshops too early</b> – a Sawmill without huts earns nothing. Producers and workshop together, then the Market.</li>
 </ul></section>
-<section><h2>How to use the Market Planner</h2><ol class="steps">
-<li><b>Cities</b><span>Load a screenshot and tap your cities – their territory is marked automatically.</span></li>
-<li><b>What’s here</b><span>Paint fields, forests, mountains, crops, metal and existing buildings.</span></li>
-<li><b>Plan</b><span>The calculator shows the best layout, its stars per turn, the cost and the steps to build it.</span></li>
-</ol></section>`;
+`;
   return layout(p, {
     title: 'Polytopia Market Calculator & Planner – Best Market Layout',
     desc: 'Free Polytopia market calculator: finds the Market, Windmill, Forge and Sawmill layout with the most stars per turn in your territory. Plus: how markets work.',
@@ -518,9 +515,16 @@ function unitsPage(p) {
     list.forEach(k => shown.add(k));
     return { t, list, sea };
   });
-  const table = list => `<div class="tw"><table><thead><tr><th>Unit</th><th class="n">Cost</th><th class="n">HP</th><th class="n">Atk</th><th class="n">Def</th><th class="n">Move</th><th class="n">Range</th><th>Skills</th><th>Tech</th></tr></thead><tbody>
-${list.map(k => { const u = U[k]; return `<tr><td class="u">${icon(k)}<a href="/units/${unitSlug(k)}/">${esc(u.name)}</a></td><td class="n">${esc(costTxt(k))}</td><td class="n">${u.hp == null ? 'carried' : u.hp}</td><td class="n">${u.atk}</td><td class="n">${u.def}</td><td class="n">${u.mov}</td><td class="n">${u.rng}</td><td class="sk">${esc(skills(k).join(', ') || '–')}</td><td>${esc(techName(k))}</td></tr>`; }).join('')}
-</tbody></table></div>`;
+  // v52 unit cards instead of 9-column tables: name + cost, the five numbers, skills and tech in one small line
+  const st = (v, l) => `<div><dt>${l}</dt><dd>${v}</dd></div>`;
+  const table = list => `<ul class="ucards">${list.map(k => { const u = U[k], sk = skills(k), t = techName(k); return `<li><div class="hd">${icon(k)}<a href="/units/${unitSlug(k)}/">${esc(u.name)}</a><span class="cost">${esc(costTxt(k))}</span></div>
+<dl>${st(u.hp == null ? '=' : u.hp, 'HP')}${st(u.atk, 'Atk')}${st(u.def, 'Def')}${st(u.mov, 'Mov')}${st(u.rng, 'Rng')}</dl><p>${esc([t !== '–' ? t : '', sk.join(' · ')].filter(Boolean).join(' · ') || 'no skills')}</p></li>`; }).join('\n')}</ul>`;
+  // skills explained ("what does poison do?" is a common search): the effect and every unit that has it
+  const SKILL_EXTRA = { heal: 'heals the friendly units next to it', autoFreeze: 'freezes the enemies next to it' };
+  const glossary = Object.keys(PP.SKILL_NAMES).filter(s => s !== 'carry' && (PP.SKILL_INFO[s] || SKILL_EXTRA[s])).map(s => {
+    const has = Object.keys(U).filter(k => U[k][s]);
+    return has.length ? `<li><b>${esc(PP.SKILL_NAMES[s])}</b><span>${esc(PP.SKILL_INFO[s] || SKILL_EXTRA[s])}</span></li>` : '';
+  }).join('');
   const count = Object.keys(U).length;
   const faq = [
     ['How many units are there in Polytopia?', `The planner knows all ${count} current unit types: the standard land units, ships (Raft, Scout, Rammer, Bomber, Juggernaut, Pirate, Dinghy), super units and the special units of Aquarion, ∑∫ỹriȱŋ, Polaris and Cymanti.`],
@@ -530,11 +534,12 @@ ${list.map(k => { const u = U[k]; return `<tr><td class="u">${icon(k)}<a href="/
   ];
   const body = hero(`All Polytopia Units – Stats &amp; Skills`, `Cost, HP, attack, defense, movement, range and skills of all ${count} units – standard tribes, ships, Aquarion, ∑∫ỹriȱŋ, Polaris and Cymanti. Try any matchup in the damage calculator.`,
     'units', 'Try them in the Damage Calculator') + `
-<ul class="chips" style="margin-top:22px">${groups.map(g => `<li><a href="#${g.t.id}">${esc(NAMES[g.t.id])}</a></li>`).join('')}<li><a href="#ships">Ships</a></li></ul>
+<ul class="chips" style="margin-top:22px">${groups.map(g => `<li><a href="#${g.t.id}">${esc(NAMES[g.t.id])}</a></li>`).join('')}<li><a href="#ships">Ships</a></li><li><a href="#skills">Skills explained</a></li></ul>
 ${groups.map(g => `<section id="${g.t.id}"><h2>${esc(NAMES[g.t.id])}</h2>${g.t.id === 'standard' ? `<p class="muted">${esc(g.t.title)}</p>` : `<p class="muted">Plus the standard units it shares: ${PP.tribeUnits(g.t.id).filter(k => PP.tribeUnits('standard').includes(k)).map(k => U[k].name).join(', ') || 'none – all Aquarion units are their own (amphibious) versions'}.</p>`}
-${table(g.list)}</section>${g.sea.length ? `<section id="ships"><h2>Ships (naval units)</h2><p class="muted">A land unit that moves into a port becomes a Raft; upgrade it to Scout, Rammer or Bomber. Giants become a Juggernaut, Daggers a Pirate, Cloaks a Dinghy.</p>${table(g.sea)}</section>` : ''}`).join('\n')}`;
+${table(g.list)}</section>${g.sea.length ? `<section id="ships"><h2>Ships (naval units)</h2><p class="muted">A land unit that moves into a port becomes a Raft; upgrade it to Scout, Rammer or Bomber. Giants become a Juggernaut, Daggers a Pirate, Cloaks a Dinghy.</p>${table(g.sea)}</section>` : ''}`).join('\n')}
+<section id="skills"><h2>Polytopia unit skills explained</h2><p class="muted">What each skill does in battle. HP / Atk / Def · Mov = movement · Rng = range. “=” means the ship has the HP of the unit it carries.</p><ul class="skl">${glossary}</ul></section>`;
   return layout(p, {
-    title: `Polytopia Units – All ${count} Units with Stats, Costs & Skills`,
+    title: `Polytopia Units List – Stats, Costs & Skills of All ${count} Units`,
     desc: `Complete Polytopia unit list: cost, HP, attack, defense, movement, range and skills of all ${count} units incl. ships and the Aquarion, ∑∫ỹriȱŋ, Polaris and Cymanti special units.`,
     appName: 'Polytopia Units & Battle Calculator', crumb: 'All Units', body, faq
   });
@@ -566,16 +571,11 @@ function unitPage(k) {
   const canVet = !(u.noVet || u.carry || u.super || u.train === false);
   const art = PP.art && PP.art.has(k) ? PP.art.svg(k, 150) : icon(k, 90);
   const attacks = u.atk > 0 || !!u.convert;
-  // matchups against every unit (attacking and defending), sorted for "strong against" / "watch out for"
+  // matchups against every unit (attacking and defending)
   const others = ALL.filter(x => x !== k && U[x].atk >= 0);
   const out = attacks ? others.map(d => ({ d, o: fight(k, d, 1), b: fight(k, d, 1.5) })) : [];
   const inc = others.map(a => ({ a, o: fight(a, k, 1), b: fight(a, k, 1.5) })).filter(x => x.o);
-  // strong against: kills of valuable units first, then the biggest share of HP taken; dangerous: who kills it cheapest
-  const score = x => (x.o.kill ? 1000 + (U[x.d].cost || 0) * 10 : 0) + x.o.dmg / Math.max(1, full(x.d)) * 100 - x.o.ret;
-  // a standard unit is compared with the standard units first (what most games meet), special units with everything
-  const STDSET = new Set(PP.tribeUnits('standard')), pool = list => (!special && list.filter(x => STDSET.has(x.d || x.a)).length >= 4 ? list.filter(x => STDSET.has(x.d || x.a)) : list);
-  const strong = attacks ? pool(out.filter(x => x.o && U[x.d].cost != null)).sort((x, y) => score(y) - score(x)).slice(0, 4) : [];
-  const danger = pool(inc.filter(x => U[x.a].cost != null)).sort((x, y) => (y.o.kill - x.o.kill) || (x.o.kill ? U[x.a].cost - U[y.a].cost : y.o.dmg - x.o.dmg)).slice(0, 4);
+  const STDSET = new Set(PP.tribeUnits('standard'));
   const cell = r => !r ? '<td class="n">–</td>' : `<td class="n${r.kill ? ' kill' : ''}">${r.convert ? 'converts' : fmtN(r.dmg) + (r.kill ? ' ☠' : '')}${!r.kill && r.ret ? `<small> / ${fmtN(r.ret)}</small>` : ''}</td>`;
   const hitsTd = r => `<td class="n">${r && r.hits ? r.hits : '–'}</td>`;
   const link = x => `<a href="/units/${unitSlug(x)}/">${esc(U[x].name)}</a>`;
@@ -585,39 +585,46 @@ function unitPage(k) {
   const vsW = attacks ? fight(k, 'warrior', 1) : null, vsD = attacks ? fight(k, 'defender', 1) : null;
   const statLine = `${hp == null ? 'the HP of the unit it carries' : hp + ' HP'}, attack ${u.atk}, defense ${u.def}, movement ${u.mov}, range ${u.rng}`;
   const costS = costTxt(k), techS = techName(k);
-  const skillList = Object.keys(PP.SKILL_NAMES).filter(s => u[s] && s !== 'carry').map(s => `<li><b>${esc(PP.SKILL_NAMES[s])}</b>${PP.SKILL_INFO[s] ? ' – ' + esc(PP.SKILL_INFO[s]) : ''}</li>`).join('');
   const faq = [
     [`How much does a ${name} cost in Polytopia?`, `${name}: ${costS}${u.tech ? ', unlocked with ' + techS : ''}.`],
     [`What are the ${name}'s stats?`, `${name}: ${statLine}.${canVet ? ` As a veteran it has ${(hp || 10) + 5} HP.` : ` It can't become a veteran.`}`],
   ];
   if (vsW || vsD) faq.push([`How much damage does a ${name} do?`, `At full HP in the open field a ${name} deals ${vsW ? fmtN(vsW.dmg) + ' damage to a Warrior' + (vsW.kill ? ' (kill)' : vsW.ret ? ` (${fmtN(vsW.ret)} back)` : '') : ''}${vsW && vsD ? ' and ' : ''}${vsD ? fmtN(vsD.dmg) + ' to a Defender' + (vsD.kill ? ' (kill)' : vsD.ret ? ` (${fmtN(vsD.ret)} back)` : '') : ''}. The tables on this page list its damage against all ${ALL.length} units.`]);
-  if (strong.length) faq.push([`What is the ${name} good against?`, `Against full-HP units in the open field it does best against ${strong.map(x => U[x.d].name).join(', ')}.`]);
-  if (danger.length) faq.push([`What counters the ${name}?`, `The units that hurt a full-HP ${name} most in the open field: ${danger.map(x => U[x.a].name + ' (' + (x.o.convert ? 'converts it' : x.o.kill ? 'kill' : fmtN(x.o.dmg) + ' damage') + ')').join(', ')}.`]);
   const calcLink = d => `/damage-calculator/?a=${k}&d=${d}`;
+  // v52 at a glance: stat tiles instead of a key/value table, matchups as unit chips grouped by hits, the full tables folded
+  const chip = (x, badge, kill) => `<li><a href="/units/${unitSlug(x)}/">${icon(x, 20)}${esc(U[x].name)}${badge ? ` <em${kill ? (badge === 'converts' ? ' class="k c"' : ' class="k"') : ''}>${badge}</em>` : ''}</a></li>`;
+  const chips = list => `<ul class="uchips">${list.join('')}</ul>`;
+  const tile = (v, l, small) => `<li${small ? ' class="sm"' : ''}><b>${v}</b><span>${l}</span></li>`;
+  const longCost = !/^\d+ ★$/.test(costS);
+  const tiles = `<ul class="stats">${tile(esc(costS), 'Cost', longCost)}${tile(hp == null ? '=' : hp + (canVet ? `<small> / ${(hp || 10) + 5}</small>` : ''), hp == null ? 'HP (carried unit)' : canVet ? 'HP / veteran' : 'HP')}${tile(u.atk, 'Attack')}${tile(u.def, 'Defense')}${tile(u.mov, 'Movement')}${tile(u.rng, 'Range')}</ul>`;
+  const meta = `<ul class="meta"><li>Tech <b>${esc(techS)}</b></li><li>${canVet ? 'Veteran <b>after 3 kills</b>' : '<b>No veteran</b> (static unit)'}</li></ul>`;
+  const skillCards = Object.keys(PP.SKILL_NAMES).filter(s => u[s] && s !== 'carry').map(s => `<li><b>${esc(PP.SKILL_NAMES[s])}</b>${PP.SKILL_INFO[s] ? `<span>${esc(PP.SKILL_INFO[s])}</span>` : ''}</li>`).join('');
+  // matchups shown as chips: the units a player meets most (standard units; a special unit also its own tribe's)
+  const sameTribe = x => special && tribesOf(x).some(t => tribes.includes(t));
+  const seen = x => STDSET.has(x) || sameTribe(x);
+  const outG = out.filter(x => x.o && seen(x.d));
+  const hitGroup = r => r.convert || (r.hits && r.hits <= 2) ? (r.hits || 1) : r.hits >= 3 && r.hits <= 4 ? 3 : r.dmg > 0 ? 5 : 0;
+  const byHits = [[1, 'Kills in one hit'], [2, 'Two hits'], [3, 'Three or four hits'], [5, 'Five or more hits'], [0, 'No damage']].map(([n, label]) => [label, outG.filter(x => hitGroup(x.o) === n)]).filter(g => g[1].length);
+  const oneShot = inc.filter(x => x.o.kill && seen(x.a) && U[x.a].cost != null);
   const body = `<div class="sky unit-sky"><div class="unit-art">${art}</div><h1><span>Polytopia</span>${esc(name)}</h1>
 <div class="ctas">${attacks ? `<a class="cta" href="${calcLink('defender')}">Try the ${esc(name)} in the damage calculator →</a>` : `<a class="cta" href="/damage-calculator/?a=warrior&d=${k}">Attack a ${esc(name)} in the damage calculator →</a>`}</div>
 <p class="note">Rules checked ${CHECKED_HUMAN} · worked out by the calculator's own engine</p>${horizon()}</div>
-<section><h2>${esc(name)} stats</h2><div class="tw"><table class="kv"><tbody>
-<tr><th>Cost</th><td>${esc(costS)}</td></tr><tr><th>Tech</th><td>${esc(techS)}</td></tr><tr><th>HP</th><td>${hp == null ? 'same as the unit it carries' : hp}${canVet ? ` (veteran ${(hp || 10) + 5})` : ''}</td></tr>
-<tr><th>Attack</th><td>${u.atk}</td></tr><tr><th>Defense</th><td>${u.def}</td></tr><tr><th>Movement</th><td>${u.mov}</td></tr><tr><th>Range</th><td>${u.rng}</td></tr>
-<tr><th>Tribes</th><td>${esc(tribes.join(', '))}</td></tr><tr><th>Veteran</th><td>${canVet ? 'yes – after 3 kills, +5 max HP' : 'no (static unit)'}</td></tr>
-</tbody></table></div>${skillList ? `<h3>Skills</h3><ul class="skills">${skillList}</ul>` : ''}</section>
-${strong.length || danger.length ? `<section><h2>Strong against · watch out for</h2><div class="grid2">
-${strong.length ? `<div class="card"><b>The ${esc(name)} is strong against</b><span>${strong.map(x => `${link(x.d)} (${x.o.convert ? 'converts it' : x.o.kill ? 'kill' : fmtN(x.o.dmg) + ' damage'}${!x.o.kill && x.o.ret ? ', ' + fmtN(x.o.ret) + ' back' : ''})`).join(' · ')}</span></div>` : ''}
-${danger.length ? `<div class="card"><b>Dangerous for the ${esc(name)}</b><span>${danger.map(x => `${link(x.a)} (${x.o.convert ? 'converts it' : x.o.kill ? 'kill' : fmtN(x.o.dmg) + ' damage'})`).join(' · ')}</span></div>` : ''}
-</div><p class="muted">One attack at full HP in the open field. Terrain, veterans, poison and several attackers change everything – <a href="${calcLink(std[0] || 'warrior')}">try a matchup in the calculator</a>.</p></section>` : ''}
+<section><h2>${esc(name)} stats</h2>${tiles}${meta}${skillCards ? `<ul class="skl">${skillCards}</ul>` : ''}</section>
 ${attacks ? `<section id="damage-dealt"><h2>${esc(name)} damage against every unit</h2>
-<p>One attack at full HP: <b>damage</b> / <small>damage back</small> · ☠ = kill. “Bonus” = the defender stands on forest, a mountain or in a city with the right tech (×1.5). “Hits” = how many full-HP ${esc(name)}s it takes to kill it.</p>
+<p class="muted">How many full-HP ${esc(name)}s it takes to kill each unit in the open field · the number is the damage of one attack (/ damage back) · ☠ = kill.</p>
+${byHits.map(([label, list]) => `<div class="hits"><h3>${label}</h3>${chips(list.map(x => chip(x.d, x.o.convert ? 'converts' : x.o.kill ? fmtN(x.o.dmg) : fmtN(x.o.dmg) + (x.o.ret ? ' / ' + fmtN(x.o.ret) : ''), x.o.kill)))}</div>`).join('')}
+<details class="fold"><summary>Full damage table – all ${out.length} units, open field and ×1.5 bonus</summary>
+<p class="muted" style="margin:0 14px 8px"><b>damage</b> / <small>damage back</small> · ☠ = kill. “Bonus” = the defender stands on forest, a mountain or in a city with the right tech (×1.5). “Hits” = full-HP ${esc(name)}s needed.</p>
 <div class="tw"><table class="chart"><thead><tr><th>Defender</th><th class="n">HP</th><th class="n">Open field</th><th class="n">Bonus ×1.5</th><th class="n">Hits</th></tr></thead><tbody>
-${rowsOut}</tbody></table></div></section>` : `<section><h2>Attack</h2><p>The ${esc(name)} has no attack of its own${u.carry ? ' – a ship with attack 0 moves units over water' : ''}.</p></section>`}
+${rowsOut}</tbody></table></div></details></section>` : `<section><h2>Attack</h2><p>The ${esc(name)} has no attack of its own${u.carry ? ' – a ship with attack 0 moves units over water' : ''}.</p></section>`}
 <section id="damage-taken"><h2>Damage a ${esc(name)} takes</h2>
-<p>Every unit attacking a full-HP ${esc(name)}: <b>damage</b> / <small>damage back</small>${u.fort ? ' · with the bonus the ' + esc(name) + ' stands on forest, a mountain or fortified in a city' : ''}.</p>
-<details class="fold"><summary>All ${inc.length} attackers</summary><div class="tw"><table class="chart"><thead><tr><th>Attacker</th><th class="n">Open field</th><th class="n">Bonus ×1.5</th></tr></thead><tbody>
+${oneShot.length ? `<div class="hits"><h3>Kill a full-HP ${esc(name)} in one hit</h3>${chips(oneShot.map(x => chip(x.a, x.o.convert ? 'converts' : fmtN(x.o.dmg), true)))}</div>` : `<p>No unit kills a full-HP ${esc(name)} with a single attack in the open field.</p>`}
+<details class="fold"><summary>All ${inc.length} attackers – damage to the ${esc(name)}${u.fort ? ', open field and fortified' : ''}</summary><div class="tw"><table class="chart"><thead><tr><th>Attacker</th><th class="n">Open field</th><th class="n">Bonus ×1.5</th></tr></thead><tbody>
 ${rowsIn}</tbody></table></div></details></section>
-<section><h2>More units</h2><ul class="chips">${ALL.filter(x => x !== k && (special ? tribesOf(x).join() === tribes.join() : std.includes(x))).slice(0, 12).map(x => `<li><a href="/units/${unitSlug(x)}/">${esc(U[x].name)}</a></li>`).join('')}<li><a href="/units/">All ${ALL.length} units</a></li></ul></section>`;
+<section><h2>More units</h2>${chips(ALL.filter(x => x !== k && (special ? tribesOf(x).join() === tribes.join() : std.includes(x))).slice(0, 12).map(x => chip(x)).concat(`<li><a href="/units/">All ${ALL.length} units →</a></li>`))}</section>`;
   return { slug, html: layout(p, {
     title: `Polytopia ${name} – Stats, Cost & Damage vs Every Unit`,
-    desc: `${name} in The Battle of Polytopia: ${costS}, ${statLine}. Its damage against all ${ALL.length} units, what it beats and what counters it.`,
+    desc: `${name} in The Battle of Polytopia: ${costS}, ${statLine}. Its damage against all ${ALL.length} units.`,
     appName: 'Polytopia Damage Calculator', crumbs: [['All Units', SITE + '/units/'], [name, SITE + '/units/' + slug + '/']], body, faq }) };
 }
 

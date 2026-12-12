@@ -104,3 +104,62 @@ body.sun .sky .unit-art svg{position:static;width:150px;height:150px}
 .chain figure{margin:0;text-align:center;font-size:13px;color:var(--ink2,#4a5868)}.chain figure svg{display:block;margin:0 auto}
 .chain i{font-style:normal;font-size:22px;color:var(--muted,#8592a1)}
 td.u svg.art{vertical-align:middle;margin-right:4px}
+/* v52 "at a glance" blocks: stat tiles, unit chips, value tiles, skill cards, unit cards (instead of long tables) */
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.stats li{background:var(--soft,var(--panel2));border-radius:12px;padding:10px 6px 8px;text-align:center;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.stats b{font-size:26px;line-height:1.1;font-weight:600;color:var(--ink,var(--text))}
+.stats b small{font-size:14px;font-weight:500;color:var(--muted)}
+.stats li.sm b{font-size:15px;line-height:1.25}
+.stats span{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:4px;line-height:1.2}
+@media (max-width:560px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.meta{display:flex;flex-wrap:wrap;gap:4px 20px;margin:12px 0 0;padding:0;list-style:none;font-size:14.5px;color:var(--muted)}
+.meta b{color:var(--ink,var(--text));font-weight:600;margin-left:4px}
+.skl{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:12px 0 4px;padding:0;list-style:none}
+.skl li{background:var(--soft,var(--panel2));border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.4}
+.skl b{display:block;font-weight:600;font-size:15px}
+.skl span{color:var(--ink2,var(--muted))}
+.skl small{display:block;margin-top:4px;color:var(--muted);font-size:12.5px}
+.uchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;padding:0;list-style:none}
+.uchips a{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 11px 3px 3px;text-decoration:none;color:var(--ink,var(--text));font-weight:600;font-size:14px;line-height:1.2;min-height:32px}
+.uchips a:hover{border-color:var(--blue,var(--accent))}
+.uchips .ic{width:26px;height:26px}
+.uchips em{font-style:normal;font-weight:500;font-size:12.5px;color:var(--muted)}
+.uchips em.k{color:#c0392b;font-weight:600}
+.uchips em.k::after{content:' ☠'}
+.vs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+.vs>div,.hits{background:var(--soft,var(--panel2));border-radius:14px;padding:10px 12px 12px}
+.hits{margin:8px 0}
+.vs h3,.hits h3{margin:0 0 4px;font-size:15px}
+.vals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.vals li{background:var(--soft,var(--panel2));border-radius:12px;padding:9px 12px 10px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.vals li>svg,.vals li>.ic{margin-bottom:4px}
+.vals span{font-weight:600;font-size:14.5px;line-height:1.25}
+.vals b{font-size:21px;font-weight:600;line-height:1.2;color:var(--ink,var(--text))}
+.vals small{color:var(--muted);font-size:12.5px;line-height:1.35}
+.vals .neg b{color:#c0392b}
+.ucards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:10px 0 0;padding:0;list-style:none}
+.ucards li{position:relative;background:var(--soft,var(--panel2));border-radius:14px;padding:9px 11px 10px}
+.ucards li:hover{box-shadow:inset 0 0 0 1.5px var(--blue,var(--accent))}
+.ucards .hd{display:flex;align-items:center;gap:8px}
+.ucards .hd a{font-weight:600;font-size:15.5px;color:var(--ink,var(--text));text-decoration:none;line-height:1.2}
+.ucards .hd a::after{content:'';position:absolute;inset:0;border-radius:14px}
+.ucards .cost{margin-left:auto;font-weight:600;font-size:13.5px;white-space:nowrap;color:var(--ink2,var(--muted))}
+.ucards dl{display:grid;grid-template-columns:repeat(5,1fr);margin:8px 0 0;text-align:center}
+.ucards dl div{display:flex;flex-direction:column-reverse}
+.ucards dt{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ucards dd{margin:0;font-weight:600;font-size:16px;line-height:1.2}
+.ucards p{margin:6px 0 0;font-size:12.5px;line-height:1.35;color:var(--muted)}
+.uchips em.c::after{content:''}
+@media (max-width:560px){.ucards{grid-template-columns:1fr 1fr;gap:6px}.ucards li{padding:8px 8px 9px}.ucards .hd{gap:6px}.ucards .hd .ic{width:24px;height:24px}.ucards .hd a{font-size:14px}.ucards .cost{font-size:12px}.ucards dd{font-size:14px}.ucards dt{font-size:11px;letter-spacing:0}.ucards p{font-size:12px}}
+.vals b small{font-size:12.5px;font-weight:500;color:var(--muted)}
+.vals li>svg{width:40px;height:40px}
+.vals span a{color:inherit;text-decoration:none}
+.vals.eq{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.vals.eq b{font-size:17px;line-height:1.35}
+@media (min-width:900px){.vals.c5{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* v52 one card style on the text pages: soft cards, title 16 px, text 14.5 px (fewer font sizes) */
+body.sun .feat li{background:var(--soft);border:0}
+.feat b,.steps b,.skl b{font-size:16px;font-weight:600}
+.skl li{font-size:14.5px;padding:12px 14px}
+.skl small{font-size:14.5px;margin-top:2px}
+.skl li{line-height:1.6}.skl b{margin-bottom:2px}.skl small{display:block}
