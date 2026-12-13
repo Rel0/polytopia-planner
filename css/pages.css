@@ -137,20 +137,23 @@ td.u svg.art{vertical-align:middle;margin-right:4px}
 .vals b{font-size:21px;font-weight:600;line-height:1.2;color:var(--ink,var(--text))}
 .vals small{color:var(--muted);font-size:12.5px;line-height:1.35}
 .vals .neg b{color:#c0392b}
-.ucards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:10px 0 0;padding:0;list-style:none}
-.ucards li{position:relative;background:var(--soft,var(--panel2));border-radius:14px;padding:9px 11px 10px}
-.ucards li:hover{box-shadow:inset 0 0 0 1.5px var(--blue,var(--accent))}
-.ucards .hd{display:flex;align-items:center;gap:8px}
+.ucards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:12px 0 0;padding:0;list-style:none}
+.ucards li{position:relative;background:#fff;border:1px solid #d6dee8;border-radius:14px;padding:10px 12px 10px;box-shadow:0 1px 2px rgba(28,38,51,.06),0 4px 12px rgba(28,38,51,.06)}
+.ucards li:hover{border-color:var(--blue,var(--accent));box-shadow:inset 0 0 0 1px var(--blue,var(--accent)),0 4px 12px rgba(28,38,51,.08)}
+.ucards .hd{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
 .ucards .hd a{font-weight:600;font-size:15.5px;color:var(--ink,var(--text));text-decoration:none;line-height:1.2}
 .ucards .hd a::after{content:'';position:absolute;inset:0;border-radius:14px}
-.ucards .cost{margin-left:auto;font-weight:600;font-size:13.5px;white-space:nowrap;color:var(--ink2,var(--muted))}
-.ucards dl{display:grid;grid-template-columns:repeat(5,1fr);margin:8px 0 0;text-align:center}
-.ucards dl div{display:flex;flex-direction:column-reverse}
-.ucards dt{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-.ucards dd{margin:0;font-weight:600;font-size:16px;line-height:1.2}
-.ucards p{margin:6px 0 0;font-size:12.5px;line-height:1.35;color:var(--muted)}
+.ucards .cost{margin-left:auto;font-weight:700;font-size:13px;white-space:nowrap;color:var(--ink2,var(--muted));background:#fff4dc;border:1px solid #f1dca8;border-radius:999px;padding:1px 8px}
+/* stats: combat (HP / Atk / Def) and movement (Mov / Rng) as two groups of small cells */
+.ucards dl{display:grid;grid-template-columns:repeat(3,1fr) 4px repeat(2,1fr);gap:4px;margin:9px 0 0;text-align:center}
+.ucards dl div{display:flex;flex-direction:column-reverse;background:#edf3fb;border-radius:8px;padding:5px 0 4px;min-width:0}
+.ucards dl div:nth-child(n+4){background:#f2f3f6}
+.ucards dl div:nth-child(4){grid-column:5}
+.ucards dt{font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ucards dd{margin:0;font-weight:700;font-size:16px;line-height:1.2}
+.ucards p{margin:9px 0 0;padding-top:7px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.35;color:var(--muted)}
 .uchips em.c::after{content:''}
-@media (max-width:560px){.ucards{grid-template-columns:1fr 1fr;gap:6px}.ucards li{padding:8px 8px 9px}.ucards .hd{gap:6px}.ucards .hd .ic{width:24px;height:24px}.ucards .hd a{font-size:14px}.ucards .cost{font-size:12px}.ucards dd{font-size:14px}.ucards dt{font-size:11px;letter-spacing:0}.ucards p{font-size:12px}}
+@media (max-width:560px){.ucards{grid-template-columns:1fr 1fr;gap:6px}.ucards li{padding:9px 8px 9px}.ucards .hd{gap:6px}.ucards .hd .ic{width:24px;height:24px}.ucards .hd a{font-size:14px}.ucards .cost{font-size:12px}.ucards dd{font-size:14px}.ucards dl{gap:3px;grid-template-columns:repeat(3,1fr) 2px repeat(2,1fr)}.ucards dt{font-size:10px}.ucards dt{font-size:11px;letter-spacing:0}.ucards p{font-size:12px}}
 .vals b small{font-size:12.5px;font-weight:500;color:var(--muted)}
 .vals li>svg{width:40px;height:40px}
 .vals span a{color:inherit;text-decoration:none}

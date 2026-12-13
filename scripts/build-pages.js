@@ -82,7 +82,7 @@ function layout(p, o) {
 <meta name="twitter:image" content="${SITE}/og-image.png">
 <link rel="icon" type="image/png" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-180.png">
-<link rel="stylesheet" href="/css/pages.css?v=4">
+<link rel="stylesheet" href="/css/pages.css?v=5">
 <link rel="preload" href="/fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/sun.css?v=2">${o.css ? `\n<link rel="stylesheet" href="${o.css}">` : ''}
 <script type="application/ld+json">${JSON.stringify(ld.length === 1 ? ld[0] : ld)}</script>
