@@ -29,7 +29,7 @@ window.PP = window.PP || {};
       ort.env.wasm.wasmPaths = { mjs: base + 'vendor/onnxruntime/ort-wasm-simd-threaded.mjs.js', wasm: base + 'vendor/onnxruntime/ort-wasm-simd-threaded.wasm' };
       ort.env.wasm.proxy = true;                     // inference in a web worker – the page stays smooth
       ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-      session = await ort.InferenceSession.create(base + 'js/tilecnn.onnx?v=2', { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+      session = await ort.InferenceSession.create(base + 'js/tilecnn.onnx?v=3', { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
       PP.tilecnn.stats.loadMs = Math.round(performance.now() - t0);
       return session;
     })().catch(e => { console.warn('tilecnn: not available', e); failed = true; session = null; notify(); });
