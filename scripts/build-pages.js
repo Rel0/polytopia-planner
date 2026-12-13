@@ -457,22 +457,22 @@ ${ex('City lost', '−100 − 50 per level', '+ the territory: −20 per tile')}
 // One page for all 16 tribes (people search "polytopia tribes"): starting tech, unit, stars, price, resource rates,
 // a few traits and the skin – facts from the official Polytopia wiki (CC BY-SA 3.0), written in our own words.
 const TRIBE_INFO = {
-  xinxi: { color: '#CC0000', price: 'free', year: 2016, skin: 'Sha-po', res: ['Mountain ×1.5', 'Metal ×1.5'] },
-  imperius: { color: '#0000FF', price: 'free', year: 2016, skin: 'Lirepacci', res: ['Fruit ×2', 'Wild animals ×0.5'] },
-  bardur: { color: '#352514', price: 'free', year: 2016, skin: 'Baergøff', res: ['Fruit ×1.5', 'No crops', 'Forest ×0.8'] },
-  oumaji: { color: '#FFFF00', price: 'free', year: 2016, skin: 'Khondor', res: ['Forest ×0.2', 'Wild animals ×0.2', 'Mountain ×0.5'] },
-  kickoo: { color: '#00FF00', price: '$0.99', year: 2016, skin: 'Ragoo', res: ['Fish ×1.5', 'Water ×2', 'Mountain ×0.5'] },
-  hoodrick: { color: '#996600', price: '$0.99', year: 2016, skin: 'Yorthwober', res: ['Forest ×1.5', 'Mountain ×0.5'] },
-  luxidoor: { color: '#AB3BD6', startNote: 'no tech · Lv 2 capital', price: '$2.99 – $3.99', year: 2016, skin: 'Aumux', res: ['Normal rates'] },
-  vengir: { color: '#FFFFFF', price: '$0.99', year: 2016, skin: 'Cultist', res: ['Metal ×2', 'Fruit / fish / animals ×0.1'] },
-  zebasi: { color: '#FF9900', price: '$0.99', year: 2016, skin: 'Anzala', res: ['Forest ×0.5', 'Mountain ×0.5', 'Fruit ×0.5'] },
-  aimo: { color: '#36E2AA', price: '$0.99', year: 2016, skin: 'To-Lï', res: ['Mountain ×1.5', 'Crop ×0.1'] },
-  quetzali: { color: '#275C4A', price: '$0.99', year: 2017, skin: 'Iqaruz', res: ['Fruit ×2', 'Crop ×0.1'] },
-  yadakk: { color: '#7D231C', price: '$0.99', year: 2018, skin: 'Ürkaz', res: ['Fruit ×1.5', 'Forest ×0.5', 'Mountain ×0.5'] },
-  aquarion: { color: '#F38381', price: 'special', year: 2017, skin: 'Forgotten', res: ['Forest ×0.5', 'Flooded tiles'], traits: ['Amphibious units that move on land and water, starting with a Mermaid', 'Builds on water; Lost Cities appear from ocean ruins'] },
-  elyrion: { color: '#FF0099', price: 'special', year: 2018, skin: '₼idŋighţ', res: ['Crop ×1.5', 'Mountain ×0.5'], traits: ['Turns wild animals into Polytaurs (Forest Magic)', 'Own super unit: the Dragon; Sanctuaries instead of clearing forest'] },
-  polaris: { color: '#B6A185', price: 'special', year: 2019, skin: 'Solaris', res: ['No land of its own', 'Freezes its neighbours’ land'], traits: ['Freezes land, water and enemy units into ice', 'Own units: Mooni, Ice Archer, Battle Sled, Ice Fortress, Gaami'] },
-  cymanti: { color: '#C2FD00', price: 'special', year: 2021, skin: 'New Dawn', res: ['Spores instead of crops', 'More mountains', 'Algae on water'], traits: ['Poison weakens enemy units', 'Bug tribe with its own units (Shaman, Hexapod, Kiton, Doomux, Centipede …)'] },
+  xinxi: { color: '#c4473f', price: 'free', year: 2016, skin: 'Sha-po', res: ['Mountain ×1.5', 'Metal ×1.5'] },
+  imperius: { color: '#3d5fbf', price: 'free', year: 2016, skin: 'Lirepacci', res: ['Fruit ×2', 'Wild animals ×0.5'] },
+  bardur: { color: '#5c4834', price: 'free', year: 2016, skin: 'Baergøff', res: ['Fruit ×1.5', 'No crops', 'Forest ×0.8'] },
+  oumaji: { color: '#dcb441', price: 'free', year: 2016, skin: 'Khondor', res: ['Forest ×0.2', 'Wild animals ×0.2', 'Mountain ×0.5'] },
+  kickoo: { color: '#4fae6b', price: '$0.99', year: 2016, skin: 'Ragoo', res: ['Fish ×1.5', 'Water ×2', 'Mountain ×0.5'] },
+  hoodrick: { color: '#a87a3d', price: '$0.99', year: 2016, skin: 'Yorthwober', res: ['Forest ×1.5', 'Mountain ×0.5'] },
+  luxidoor: { color: '#9a5cc2', startNote: 'no tech · Lv 2 capital', price: '$2.99 – $3.99', year: 2016, skin: 'Aumux', res: ['Normal rates'] },
+  vengir: { color: '#b9bdc7', price: '$0.99', year: 2016, skin: 'Cultist', res: ['Metal ×2', 'Fruit / fish / animals ×0.1'] },
+  zebasi: { color: '#dd8a3e', price: '$0.99', year: 2016, skin: 'Anzala', res: ['Forest ×0.5', 'Mountain ×0.5', 'Fruit ×0.5'] },
+  aimo: { color: '#3fbd9c', price: '$0.99', year: 2016, skin: 'To-Lï', res: ['Mountain ×1.5', 'Crop ×0.1'] },
+  quetzali: { color: '#2f6b57', price: '$0.99', year: 2017, skin: 'Iqaruz', res: ['Fruit ×2', 'Crop ×0.1'] },
+  yadakk: { color: '#8e3b33', price: '$0.99', year: 2018, skin: 'Ürkaz', res: ['Fruit ×1.5', 'Forest ×0.5', 'Mountain ×0.5'] },
+  aquarion: { color: '#df8a83', price: 'special', year: 2017, skin: 'Forgotten', res: ['Forest ×0.5', 'Flooded tiles'], traits: ['Amphibious units that move on land and water, starting with a Mermaid', 'Builds on water; Lost Cities appear from ocean ruins'] },
+  elyrion: { color: '#cf5897', price: 'special', year: 2018, skin: '₼idŋighţ', res: ['Crop ×1.5', 'Mountain ×0.5'], traits: ['Turns wild animals into Polytaurs (Forest Magic)', 'Own super unit: the Dragon; Sanctuaries instead of clearing forest'] },
+  polaris: { color: '#b3a185', price: 'special', year: 2019, skin: 'Solaris', res: ['No land of its own', 'Freezes its neighbours’ land'], traits: ['Freezes land, water and enemy units into ice', 'Own units: Mooni, Ice Archer, Battle Sled, Ice Fortress, Gaami'] },
+  cymanti: { color: '#a3c23e', price: 'special', year: 2021, skin: 'New Dawn', res: ['Spores instead of crops', 'More mountains', 'Algae on water'], traits: ['Poison weakens enemy units', 'Bug tribe with its own units (Shaman, Hexapod, Kiton, Doomux, Centipede …)'] },
 };
 // Skin figures: our own simple drawings of each tribe's starting unit in its skin look, made from the skin
 // descriptions in the official wiki – not the game's artwork.
@@ -493,25 +493,25 @@ const SKIN_ART = (() => {
   const A = {
     xinxi: body('#24242c', '#18181e') + P('M20 34Q18 13 32 13Q46 13 44 34L48 46Q32 40 16 46Z', '#1d1d24') + E(32, 28, 7.5, 4.2, SKIN) + eyes() +
       P('M23 31H41V36Q32 40 23 36Z', '#0c0c10') + P('M24 19l3-4 1.5 6Z', '#d22') + P('M40 19l-3-4-1.5 6Z', '#d22') + W.sword,
-    imperius: body('#f4f1e8', '#ddd8c8') + P('M19 47L45 61L47 57L22 44Z', '#1d4fd6') + head() + eyes() + P('M22 26Q23 16 32 16Q41 16 42 26Q37 20 32 20Q27 20 22 26Z', '#6b4426') +
+    imperius: body('#f4f1e8', '#ddd8c8') + P('M19 47L45 61L47 57L22 44Z', '#3d5fbf') + head() + eyes() + P('M22 26Q23 16 32 16Q41 16 42 26Q37 20 32 20Q27 20 22 26Z', '#6b4426') +
       [[22, 25, -60], [23.5, 20.5, -40], [27, 17, -20], [37, 17, 20], [40.5, 20.5, 40], [42, 25, 60]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="3.2" ry="1.7" fill="#e2b53a" transform="rotate(${r} ${x} ${y})"/>`).join('') + W.sword,
     bardur: body('#4a3220', '#3a2618') + head() + eyes() + P('M20 31L15 46L23 43Z', '#6b4a2e') + P('M44 31L49 46L41 43Z', '#6b4a2e') +
       C(21, 14, 4.2, '#6b4a2e') + C(43, 14, 4.2, '#6b4a2e') + C(21, 14, 2, '#3a2618') + C(43, 14, 2, '#3a2618') +
       P('M20 31Q17 11 32 11Q47 11 44 31Q40 22 32 22Q24 22 20 31Z', '#6b4a2e') + E(32, 20, 5, 3.6, '#8a6644') + C(32, 18.6, 1.6, '#1a1a1a') + W.sword,
-    oumaji: body('#f2d43a', '#d9b82a') + P('M18 24Q32 11 46 24L48 46L16 46Z', '#f6e27a') + P('M23 23L21 7L30 18Z', '#9aa0a8') + P('M41 23L43 7L34 18Z', '#9aa0a8') +
-      E(32, 28, 9, 10, '#9aa0a8') + P('M25.5 31Q32 46 38.5 31Z', '#8a9098') + C(32, 41, 1.7, '#222') + P('M31 19H33V31H31Z', '#f2d43a') + eyes('#111', 1.5) + W.spear,
-    kickoo: body('#3fcf4a', '#2fae3a') + belt('#6b4426') + head() + C(28, 29, 1.3, '#3b2a20') + L('M23 24L42 33', '#111', 1.2) + C(36, 29.5, 2.8, '#111') +
+    oumaji: body('#dcb441', '#c29d33') + P('M18 24Q32 11 46 24L48 46L16 46Z', '#e9d08e') + P('M23 23L21 7L30 18Z', '#9aa0a8') + P('M41 23L43 7L34 18Z', '#9aa0a8') +
+      E(32, 28, 9, 10, '#9aa0a8') + P('M25.5 31Q32 46 38.5 31Z', '#8a9098') + C(32, 41, 1.7, '#222') + P('M31 19H33V31H31Z', '#dcb441') + eyes('#111', 1.5) + W.spear,
+    kickoo: body('#4fae6b', '#3f945a') + belt('#6b4426') + head() + C(28, 29, 1.3, '#3b2a20') + L('M23 24L42 33', '#111', 1.2) + C(36, 29.5, 2.8, '#111') +
       P('M22 25Q32 17 42 25V27H22Z', '#d33b2c') + P('M13 23Q32 1 51 23Q32 16 13 23Z', '#15151a') + C(32, 13, 2, '#f4f1e8') + W.sword,
     hoodrick: P('M14 44L9 64H55L50 44Z', '#3f5a2a') + body('#9a6a2a', '#7d5520') + belt('#5a3a1e', '#e2b53a') + head() + eyes() + P('M23 31H41V35Q32 40 23 35Z', '#3f8a3a') +
       P('M23 23Q24 9 34 8Q38 12 41 23Z', '#8a5a22') + P('M17 24Q32 17 47 24L45 26.5Q32 21 19 26.5Z', '#6b4a1e') + W.bow('#4a2c16', '#c0392b'),
-    luxidoor: body('#ab3bd6', '#8e2cb6') + P('M24 41Q32 45 40 41L41 44Q32 48 23 44Z', '#e2b53a') + E(32, 29, 9.5, 10.5, '#e2b53a') + P('M32 18.5A9.5 10.5 0 0 1 32 39.5Z', '#c99a26') +
-      L('M26 28.5h4.5M33.5 28.5h4.5', '#3b2a20', 1.6) + P('M20 25Q19 11 32 11Q45 11 44 25Q32 19 20 25Z', '#7a2aa0') + L('M22 19Q32 14 42 19', '#5e1f80', 1.4) +
+    luxidoor: body('#9a5cc2', '#8049a8') + P('M24 41Q32 45 40 41L41 44Q32 48 23 44Z', '#e2b53a') + E(32, 29, 9.5, 10.5, '#e2b53a') + P('M32 18.5A9.5 10.5 0 0 1 32 39.5Z', '#c99a26') +
+      L('M26 28.5h4.5M33.5 28.5h4.5', '#3b2a20', 1.6) + P('M20 25Q19 11 32 11Q45 11 44 25Q32 19 20 25Z', '#6b3f8f') + L('M22 19Q32 14 42 19', '#5e1f80', 1.4) +
       P('M30 11L32 2L34 11Z', '#e2b53a') + P('M23.5 14.5L22 7L28.5 12.5Z', '#e2b53a') + P('M40.5 14.5L42 7L35.5 12.5Z', '#e2b53a') + C(32, 16.5, 2.6, '#2fbf5a') + W.sword,
     vengir: body('#2a2a30', '#1d1d22') + L('M32 44V62M26 48H38M25 52.5H39M26 57H38', '#e8e4d8', 1.6) + P('M13 47L17 38L20 44L23 36L26 44Z', '#e8e4d8') + P('M51 47L47 38L44 44L41 36L38 44Z', '#e8e4d8') +
       E(32, 27, 9.5, 10.5, '#ece7da') + E(28, 28, 2.6, 3.1, '#1a1a1a') + E(36, 28, 2.6, 3.1, '#1a1a1a') + P('M31 34L32 31.5L33 34Z', '#1a1a1a') + L('M27 37H37M29.5 35.5V38.5M32 35.5V38.5M34.5 35.5V38.5', '#1a1a1a', 1) + W.big,
-    zebasi: body('#ff9900', '#e08400') + P('M17 52H47V55H17Z', '#1a1a1a') + head('#d79a6a') + eyes() + P('M22 25Q22 7 32 7Q42 7 42 25Z', '#ff9900') +
-      P('M22 20H42V23.5H22Z', '#ff5fa2') + P('M23 14.5H41V17.5H23Z', '#3fcf4a') + C(32, 7.5, 2.6, '#1a1a1a') + W.sword,
-    aimo: body('#36e2aa', '#22c48f') + head() + eyes() + P('M9 26L32 5L55 26Z', '#e8c873') + P('M32 5L55 26H32Z', '#cfae55') + L('M18 22H46', '#b8963f', 1.2) + W.staff('#7fe3ff'),
+    zebasi: body('#dd8a3e', '#c37532') + P('M17 52H47V55H17Z', '#1a1a1a') + head('#d79a6a') + eyes() + P('M22 25Q22 7 32 7Q42 7 42 25Z', '#dd8a3e') +
+      P('M22 20H42V23.5H22Z', '#de7ea6') + P('M23 14.5H41V17.5H23Z', '#4fae6b') + C(32, 7.5, 2.6, '#1a1a1a') + W.sword,
+    aimo: body('#3fbd9c', '#32a284') + head() + eyes() + P('M9 26L32 5L55 26Z', '#e8c873') + P('M32 5L55 26H32Z', '#cfae55') + L('M18 22H46', '#b8963f', 1.2) + W.staff('#7fe3ff'),
     quetzali: P('M15 46Q1 30 9 18Q14 34 23 40Z', '#f4f4f0') + P('M49 46Q63 30 55 18Q50 34 41 40Z', '#f4f4f0') + body('#275c4a', '#1e4a3b') + P('M26 44H38L36 56H28Z', '#d33b2c') +
       head() + eyes() + P('M20 33Q17 11 32 11Q47 11 44 33Q40 22 32 21Q24 22 20 33Z', '#2f7a5e') + C(25.5, 16.5, 1.5, '#e2b53a') + C(32, 13.5, 1.8, '#e2b53a') + C(38.5, 16.5, 1.5, '#e2b53a') + W.shield('#275c4a', '#e2b53a'),
     yadakk: body('#7d231c', '#651b15') + P('M14 53h7v7h-7Z', '#8a5a2e') + P('M43 53h7v7h-7Z', '#8a5a2e') + head() + eyes() +
@@ -521,14 +521,14 @@ const SKIN_ART = (() => {
       P('M25 21L22 8L29.5 18Z', '#4f7a32') + P('M30 19L32 4L34 19Z', '#4f7a32') + P('M39 21L42 8L34.5 18Z', '#4f7a32') +
       C(26, 34, 1.1, '#3b78c2') + C(38, 34, 1.1, '#3b78c2') + C(24.5, 31.5, .9, '#3b78c2') + C(39.5, 31.5, .9, '#3b78c2') +
       E(28, 29, 2.3, 2.7, '#111') + E(36, 29, 2.3, 2.7, '#111') + C(27.3, 28, .8, '#fff') + C(35.3, 28, .8, '#fff'),
-    elyrion: body('#2a2540', '#1f1b33') + P('M24 41Q32 45 40 41L41 43.5Q32 47.5 23 43.5Z', '#ff0099') + head('#e2d8ea') + eyes('#2a2232') +
+    elyrion: body('#2a2540', '#1f1b33') + P('M24 41Q32 45 40 41L41 43.5Q32 47.5 23 43.5Z', '#cf5897') + head('#e2d8ea') + eyes('#2a2232') +
       P('M21 31Q19 13 32 13Q45 13 43 31Q40 21 32 20Q24 21 21 31Z', '#f2f2f6') + P('M21 31L19 42L23 38Z', '#f2f2f6') + P('M43 31L45 42L41 38Z', '#f2f2f6') +
       L('M27.5 21.5L29 25M36.5 21.5L35 25', '#6b6b7a', 1.2) + C(32, 22, 1.9, '#3fa9ff') +
       P('M23 17Q9 13 11 1Q15 10 26 13Z', '#2a2232') + P('M41 17Q55 13 53 1Q49 10 38 13Z', '#2a2232') + W.sword,
     polaris: body('#3a2a26', '#2a1e1a') + E(32, 28, 10, 11, '#ff7a1a') + E(32, 29, 6.5, 7.5, '#ffc23a') +
       P('M22 22L25 14L31 18L28 24Z', '#1d1716') + P('M34 15L41 13.5L43 22L36.5 21Z', '#1d1716') + P('M21.5 31L26 37L21 37.5Z', '#1d1716') + P('M42.5 31L38 37.5L43 37Z', '#1d1716') + P('M29.5 37.5H34.5L32 40Z', '#1d1716') +
       C(28.5, 28.5, 1.6, '#fff2a8') + C(35.5, 28.5, 1.6, '#fff2a8'),
-    cymanti: body('#c2fd00', '#a3d600') + head('#f4e9c8') + E(27.5, 30, 3.4, 4.1, '#111') + E(36.5, 30, 3.4, 4.1, '#111') + C(26.3, 28.4, 1.2, '#fff') + C(35.3, 28.4, 1.2, '#fff') +
+    cymanti: body('#a3c23e', '#8aa634') + head('#f4e9c8') + E(27.5, 30, 3.4, 4.1, '#111') + E(36.5, 30, 3.4, 4.1, '#111') + C(26.3, 28.4, 1.2, '#fff') + C(35.3, 28.4, 1.2, '#fff') +
       L('M28 15Q26 9 22.5 9M36 15Q38 9 41.5 9', '#333', 1.3) + E(32, 18, 7.5, 4.6, '#7fd3e8') + L('M27 18H37M28.5 15.5V20.5M32 14V22M35.5 15.5V20.5', '#4fa9c0', 1) + W.staff('#ffe08a'),
   };
   return id => `<svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true">${A[id] || ''}</svg>`;
