@@ -39,6 +39,7 @@ const PAGES = [
   { slug: 'market-planner', nav: 'Market Calculator', tool: 'market' },
   { slug: 'units', nav: 'All Units', tool: 'units' },
   { slug: 'score-guide', nav: 'Score Guide', tool: 'cost' },
+  { slug: 'tribes', nav: 'Tribes', tool: 'cost' },
 ];
 // when the unit / combat data was last changed (shown on the pages and in the footer)
 const CHECKED = changed(['js/data.js']);
@@ -452,6 +453,77 @@ ${ex('City lost', '−100 − 50 per level', '+ the territory: −20 per tile')}
   });
 }
 
+// ======================================================================== tribes overview (v1)
+// One page for all 16 tribes (people search "polytopia tribes"): starting tech, unit, stars, price, resource rates,
+// a few traits and the skin – facts from the official Polytopia wiki (CC BY-SA 3.0), written in our own words.
+const TRIBE_INFO = {
+  xinxi: { color: '#CC0000', price: 'free', year: 2016, skin: 'Sha-po', res: ['Mountain ×1.5', 'Metal ×1.5'], traits: ['Can climb mountains from turn 1 – great vision and defence', 'More mountains and metal than anyone else'] },
+  imperius: { color: '#0000FF', price: 'free', year: 2016, skin: 'Lirepacci', res: ['Fruit ×2', 'Wild animals ×0.5'], traits: ['Fruit right from the start – fast early city growth', 'The classic beginner tribe'] },
+  bardur: { color: '#352514', price: 'free', year: 2016, skin: 'Baergøff', res: ['Fruit ×1.5', 'No crops', 'Forest ×0.8'], traits: ['Hunts wild animals from turn 1', 'No crops at all – farming is not a plan'] },
+  oumaji: { color: '#FFFF00', price: 'free', year: 2016, skin: 'Khondor', res: ['Forest ×0.2', 'Wild animals ×0.2', 'Mountain ×0.5'], traits: ['Starts with a Rider – the fastest explorer', 'Open desert: almost no forest or mountains'] },
+  kickoo: { color: '#00FF00', price: '$0.99', year: 2016, skin: 'Ragoo', res: ['Fish ×1.5', 'Water ×2', 'Mountain ×0.5'], traits: ['Fishing from the start – lots of water and fish', 'Strong early navy and ports'] },
+  hoodrick: { color: '#996600', price: '$0.99', year: 2016, skin: 'Yorthwober', res: ['Forest ×1.5', 'Mountain ×0.5'], traits: ['Starts with an Archer', 'Lots of forest: defence and Lumber Huts'] },
+  luxidoor: { color: '#AB3BD6', price: '$2.99 – $3.99', year: 2016, skin: 'Aumux', res: ['Normal rates'], traits: ['No starting tech – a level 2 capital (+2 population) instead', 'Its capital makes 3 stars a turn from the start – pick any first tech'] },
+  vengir: { color: '#FFFFFF', price: '$0.99', year: 2016, skin: 'Cultist', res: ['Metal ×2', 'Fruit / fish / animals ×0.1'], traits: ['Starts with Smithery and a Swordsman', 'Very little food – hard economy, strong army'] },
+  zebasi: { color: '#FF9900', price: '$0.99', year: 2016, skin: 'Anzala', res: ['Forest ×0.5', 'Mountain ×0.5', 'Fruit ×0.5'], traits: ['Farming from the start – crops grow cities fast', 'Flat savanna land'] },
+  aimo: { color: '#36E2AA', price: '$0.99', year: 2016, skin: 'To-Lï', res: ['Mountain ×1.5', 'Crop ×0.1'], traits: ['Starts with Philosophy and a Mind Bender', 'The Mind Bender converts enemy units and heals friends'] },
+  quetzali: { color: '#275C4A', price: '$0.99', year: 2017, skin: 'Iqaruz', res: ['Fruit ×2', 'Crop ×0.1'], traits: ['Starts with Strategy and a Defender', 'Lots of fruit for quick growth'] },
+  yadakk: { color: '#7D231C', price: '$0.99', year: 2018, skin: 'Ürkaz', res: ['Fruit ×1.5', 'Forest ×0.5', 'Mountain ×0.5'], traits: ['Starts with Roads – connect cities early', 'Trade-focused: Roads lead to Trade and Markets'] },
+  aquarion: { color: '#F38381', price: 'special', year: 2017, skin: 'Forgotten', res: ['Forest ×0.5', 'Flooded tiles'], traits: ['Amphibious units that move on land and water, starting with a Mermaid', 'Builds on water; Lost Cities appear from ocean ruins'] },
+  elyrion: { color: '#FF0099', price: 'special', year: 2018, skin: '₼idŋighţ', res: ['Crop ×1.5', 'Mountain ×0.5'], traits: ['Turns wild animals into Polytaurs (Forest Magic)', 'Own super unit: the Dragon; Sanctuaries instead of clearing forest'] },
+  polaris: { color: '#B6A185', price: 'special', year: 2019, skin: 'Solaris', res: ['No land of its own', 'Freezes its neighbours’ land'], traits: ['Freezes land, water and enemy units into ice', 'Own units: Mooni, Ice Archer, Battle Sled, Ice Fortress, Gaami'] },
+  cymanti: { color: '#C2FD00', price: 'special', year: 2021, skin: 'New Dawn', res: ['Spores instead of crops', 'More mountains', 'Algae on water'], traits: ['Bug tribe with its own units (Shaman, Hexapod, Kiton, Doomux, Centipede …)', 'Poison weakens enemy units'] },
+};
+function tribesPage(p) {
+  const startTech = t => t.start ? ((TECH_SPECIAL[t.start] || []).find(x => x[0] === t.id && x[1]) || [0, PP.TECH[t.start].name])[1] : null;
+  const priceTxt = i => i.price === 'free' ? 'Free' : i.price === 'special' ? '$1.99 · Steam $2.99' : i.price;
+  const priceShort = i => i.price === 'free' ? 'Free' : i.price === 'special' ? '$1.99 / $2.99' : i.price;
+  const unitLink = n => { const k = Object.keys(U).find(k => U[k].name === n); return k ? `<a href="/units/${unitSlug(k)}/">${esc(n)}</a>` : esc(n); };
+  const card = t => { const i = TRIBE_INFO[t.id], st = startTech(t);
+    return `<li id="${t.id}" style="--tc:${i.color}"><div class="tr-hd"><span class="tr-sw" aria-hidden="true"></span><h3>${esc(t.name)}${t.id === 'elyrion' ? ' <small>(Elyrion)</small>' : ''}</h3><span class="tr-pr${i.price === 'free' ? ' free' : ''}">${esc(priceTxt(i))}</span></div>
+<dl><div><dt>Starts with</dt><dd>${st ? `<a href="/tech-tree/">${esc(st)}</a>` : 'no tech'}</dd></div><div><dt>Unit</dt><dd>${unitLink(t.unit)}</dd></div><div><dt>Stars</dt><dd>${t.stars} ★</dd></div></dl>
+<ul class="tr-res">${i.res.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+<ul class="tr-tr">${i.traits.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+<p class="tr-skin">Skin: <b>${esc(i.skin)}</b> · since ${i.year}</p></li>`; };
+  const reg = TRIBES16.filter(t => !t.special), spec = TRIBES16.filter(t => t.special);
+  const free = reg.filter(t => TRIBE_INFO[t.id].price === 'free').map(t => t.name);
+  const faq = [
+    ['How many tribes are there in Polytopia?', `16: twelve regular tribes (${reg.map(t => t.name).join(', ')}) and four special tribes (${spec.map(t => t.name === '∑∫ỹriȱŋ' ? '∑∫ỹriȱŋ (Elyrion)' : t.name).join(', ')}).`],
+    ['Which Polytopia tribes are free?', `On phones and tablets ${free.join(', ')} are free. On Steam (PC/Mac) all twelve regular tribes come with the game; only the four special tribes are paid extras.`],
+    ['How much do Polytopia tribes cost?', 'In the mobile app most regular tribes cost $0.99, Luxidoor more ($2.99 – $3.99), and each special tribe $1.99. On Steam the special tribes are DLC for $2.99 each. There are bundles with all tribes (and with all skins) at a discount. Prices are in US dollars and vary by country and store.'],
+    ['What are the special tribes?', 'Aquarion, ∑∫ỹriȱŋ (Elyrion), Polaris and Cymanti. They play by their own rules – own units, own techs or terrain – while the twelve regular tribes share the same units and differ mainly in their start and their land.'],
+    ['Which tribes start without a tech?', 'Luxidoor (it gets a level 2 capital instead) and Aquarion (its starting tech is hidden). Every other tribe starts with one tech – see the tech tree.'],
+    ['What is the best tribe for beginners?', 'Imperius or Bardur: simple, free, and their starting tech (fruit or hunting) grows the capital fast. Xin-xi is a strong free choice too, thanks to mountains and metal.'],
+    ['What are tribe skins?', 'Every tribe has one alternative look (skin) that only changes how it looks, not how it plays. Aquarion’s Forgotten skin also changes the tribe colour.'],
+  ];
+  const row = t => { const i = TRIBE_INFO[t.id]; return `<tr><td class="u"><span class="tr-dot" style="--tc:${i.color}"></span><a href="#${t.id}">${esc(t.name)}</a></td><td>${esc(startTech(t) || '–')}</td><td>${esc(t.unit)}</td><td class="n">${t.stars}</td><td>${esc(priceShort(i))}</td><td>${esc(i.skin)}</td></tr>`; };
+  const body = hero('Polytopia Tribes – All 16 Tribes Compared', 'Every tribe of The Battle of Polytopia at a glance: starting tech, starting unit, stars, what their land is like, their skin – and what each tribe costs.',
+    'cost', 'Plan your tribe’s techs') + `
+<ul class="chips" style="margin-top:22px"><li><a href="#regular">Regular tribes</a></li><li><a href="#special">Special tribes</a></li><li><a href="#compare">Comparison table</a></li><li><a href="#prices">Prices</a></li><li><a href="#skins">Skins</a></li></ul>
+<section id="regular"><h2>The 12 regular tribes</h2><p class="muted">They all use the same units and tech tree – the difference is the start (tech, unit, stars) and the land around them. “Fruit ×2” means twice as much fruit as normal.</p>
+<ul class="tribes">${reg.map(card).join('\n')}</ul></section>
+<section id="special"><h2>The 4 special tribes</h2><p class="muted">Special tribes change the rules: own units, own techs or a terrain only they have. They are paid extras on every platform.</p>
+<ul class="tribes">${spec.map(card).join('\n')}</ul></section>
+<section id="compare"><h2>All tribes compared</h2><div class="tw"><table><thead><tr><th>Tribe</th><th>Starting tech</th><th>Unit</th><th class="n">★</th><th>Price</th><th>Skin</th></tr></thead><tbody>
+${TRIBES16.map(row).join('\n')}</tbody></table></div>
+<p class="muted">What each tribe’s start is worth in points: <a href="/score-guide/#start">starting score of every tribe</a>. Their techs: <a href="/tech-tree/">tech tree &amp; costs</a>.</p></section>
+<section id="prices"><h2>Which tribes are free – and what the others cost</h2><ul class="feat">
+<li><b>Free on mobile</b><span>${free.join(', ')} – four tribes come with the free app.</span></li>
+<li><b>Regular tribes: $0.99</b><span>Kickoo, Hoodrick, Vengir, Zebasi, Ai-Mo, Quetzali and Yădakk. Luxidoor costs more ($2.99 – $3.99).</span></li>
+<li><b>Special tribes: $1.99</b><span>Aquarion, ∑∫ỹriȱŋ, Polaris and Cymanti – on Steam $2.99 each as DLC.</span></li>
+<li><b>Steam</b><span>All twelve regular tribes are included in the Steam game; only the special tribes cost extra.</span></li>
+<li><b>Bundles</b><span>The game offers bundles with all tribes, and with all tribes plus skins, for less than buying them one by one.</span></li>
+</ul><p class="muted">Prices in US dollars as listed in the App Store and the wiki; they differ by country and store and can change.</p></section>
+<section id="skins"><h2>Tribe skins</h2><p>Each tribe has one skin – a different look for its people, buildings and units. Skins are cosmetic only.</p>
+<ul class="chips tr-skins">${TRIBES16.map(t => `<li><span><i class="tr-dot" style="--tc:${TRIBE_INFO[t.id].color}"></i>${esc(t.name)}: <b>${esc(TRIBE_INFO[t.id].skin)}</b></span></li>`).join('')}</ul>
+<p class="muted">Tribe facts: <a href="https://wiki.polytopia.com/wiki/Tribes" rel="noopener" target="_blank">official Polytopia wiki</a> (CC BY-SA 3.0), summarised in our own words.</p></section>`;
+  return layout(p, {
+    title: 'Polytopia Tribes – All 16 Tribes, Starting Techs, Prices & Skins',
+    desc: 'All 16 Polytopia tribes compared: starting tech, unit and stars, terrain and resources, special abilities, skins, and which tribes are free or how much they cost.',
+    appName: 'Polytopia Planner', crumb: 'Tribes', body, faq, css: '/css/tribes.css?v=1'
+  });
+}
+
 // ======================================================================== market planner
 function marketPage(p) {
   const faq = [
@@ -629,7 +701,7 @@ ${rowsIn}</tbody></table></div></details></section>
 }
 
 // ======================================================================== write
-const BUILD = { 'damage-calculator': battlePage, 'tech-tree': techPage, 'market-planner': marketPage, units: unitsPage, 'score-guide': scorePage };
+const BUILD = { 'damage-calculator': battlePage, 'tech-tree': techPage, 'market-planner': marketPage, units: unitsPage, 'score-guide': scorePage, tribes: tribesPage };
 for (const p of PAGES) {
   const dir = path.join(ROOT, p.slug);
   fs.mkdirSync(dir, { recursive: true });
@@ -638,7 +710,7 @@ for (const p of PAGES) {
 const UNIT_PAGES = ALL.map(unitPage);
 for (const up of UNIT_PAGES) { const dir = path.join(ROOT, 'units', up.slug); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'index.html'), up.html); }
 const PAGE_SRC = ['scripts/build-pages.js', 'js/data.js', 'css/pages.css', 'css/sun.css'];
-const SRC = { 'damage-calculator': PAGE_SRC.concat('js/dmgpage.js', 'js/engine.js', 'css/dmg.css'), 'tech-tree': PAGE_SRC.concat('js/techpage.js', 'css/techtree.css', 'js/art.js'), 'market-planner': PAGE_SRC, units: PAGE_SRC, 'score-guide': PAGE_SRC.concat('js/scorepage.js', 'css/score.css') };
+const SRC = { 'damage-calculator': PAGE_SRC.concat('js/dmgpage.js', 'js/engine.js', 'css/dmg.css'), 'tech-tree': PAGE_SRC.concat('js/techpage.js', 'css/techtree.css', 'js/art.js'), 'market-planner': PAGE_SRC, units: PAGE_SRC, 'score-guide': PAGE_SRC.concat('js/scorepage.js', 'css/score.css'), tribes: PAGE_SRC.concat('css/tribes.css') };
 const urls = [['/', '1.0', changed(['index.html'])]].concat(PAGES.map(p => ['/' + p.slug + '/', '0.9', changed(SRC[p.slug])]),
   UNIT_PAGES.map(up => ['/units/' + up.slug + '/', '0.6', changed(PAGE_SRC.concat('js/engine.js', 'js/art.js'))]), [['/privacy.html', '0.2', changed(['privacy.html'])]]);
 fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>

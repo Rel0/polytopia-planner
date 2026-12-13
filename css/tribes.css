@@ -1,0 +1,22 @@
+/* /tribes/ – one card per tribe; --tc = the tribe colour */
+.tribes{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;padding:0;margin:14px 0 0;list-style:none}
+.tribes>li{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;overflow:hidden;scroll-margin-top:70px}
+.tribes>li::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:var(--tc)}
+.tr-hd{display:flex;align-items:center;gap:9px;margin:2px 0 10px}
+.tr-hd h3{margin:0;font-size:19px;line-height:1.2;margin-right:auto}
+.tr-hd h3 small{font-size:13px;font-weight:600;color:var(--muted)}
+.tr-sw,.tr-dot{flex:none;width:22px;height:22px;border-radius:50%;background:var(--tc);box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.25)}
+.tr-dot{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:6px}
+.tr-pr{font-size:12.5px;font-weight:800;white-space:nowrap;padding:3px 9px;border-radius:999px;background:var(--panel2);color:var(--text)}
+.tr-pr.free{background:#2a9d5c;color:#fff}
+.tribes dl{display:grid;grid-template-columns:1.3fr 1.2fr .6fr;gap:6px;margin:0 0 10px}
+.tribes dl div{background:var(--panel2);border-radius:10px;padding:6px 8px;min-width:0}
+.tribes dt{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700}
+.tribes dd{margin:1px 0 0;font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
+.tribes dd a{color:inherit}
+.tr-res{display:flex;flex-wrap:wrap;gap:5px;padding:0;margin:0 0 8px;list-style:none}
+.tr-res li{font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.tr-tr{margin:0 0 8px;padding-left:18px;font-size:14.5px;line-height:1.45}
+.tr-tr li{margin:2px 0}
+.tr-skin{margin:0;font-size:13px;color:var(--muted)}
+.tr-skins span{display:inline-block;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px}
