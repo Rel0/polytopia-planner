@@ -25,7 +25,8 @@ window.PP = window.PP || {};
     loading = (async () => {
       if (!window.ort) await loadScript(base + 'vendor/onnxruntime/ort.wasm.min.js');
       const ort = window.ort;
-      ort.env.wasm.wasmPaths = base + 'vendor/onnxruntime/';
+      // .mjs renamed to .mjs.js: the server sends .js as JavaScript (module scripts are refused with any other type)
+      ort.env.wasm.wasmPaths = { mjs: base + 'vendor/onnxruntime/ort-wasm-simd-threaded.mjs.js', wasm: base + 'vendor/onnxruntime/ort-wasm-simd-threaded.wasm' };
       ort.env.wasm.proxy = true;                     // inference in a web worker – the page stays smooth
       ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
       session = await ort.InferenceSession.create(base + 'js/tilecnn.onnx?v=2', { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
