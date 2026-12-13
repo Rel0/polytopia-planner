@@ -16,7 +16,7 @@ tar -C server/sync -czf - server.py polytopia-sync.service nginx-sync.conf | $SS
     python3 - "$SITE" <<PY
 import sys
 p = sys.argv[1]; s = open(p).read()
-loc = """    # sync between a player's own devices -> local service (encrypted on the device; no client address passed on)
+loc = """    # sync between the devices of one player -> local service (encrypted on the device; no client address passed on)
     location /api/sync/ {
         limit_req zone=psync burst=40 nodelay;
         client_max_body_size 7m;
