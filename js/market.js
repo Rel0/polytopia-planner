@@ -92,6 +92,9 @@
     if (x.sanct && t !== 'city') o.sanct = true;
     if (x.animal && t === 'forest') o.animal = true;
     if (x.keep && bld && t !== 'city') o.keep = true; // v52 (A8): built in the game (✓ Built) – never destroyed or replaced
+    // v53 (player idea): a locked tile – it already holds what the plan wanted there (lockSteps, still to build); the
+    // solver leaves it alone and plans the rest around it, the steps come back into the plan in materialize()
+    if (x.lock && t !== 'city') { o.lock = true; if (Array.isArray(x.lockSteps) && x.lockSteps.length) o.lockSteps = x.lockSteps.slice(); if (x.lockWas) o.lockWas = String(x.lockWas); }
     return o;
   }
   // v36 tech limits (only set by the tech advisor): market = new Markets (Trade), farm / mine / lumber = new producers
@@ -159,7 +162,7 @@
     // explicit territory (cell.own = city key) or nearest city within RANGE
     const owner = cells.map((x, i) => (implicit ? 0 : x.t === 'city' ? cIdx.indexOf(i) : x.own != null ? cKeys.indexOf(x.own) : nearestCity(x, cities, RANGE)));
     const home = owner.map((w, i) => (w >= 0 ? w : implicit ? 0 : nearestCity(cells[i], cities, 1e9)));
-    const canAct = cells.map((x, i) => owner[i] >= 0 && x.t !== 'city' && !x.sanct);
+    const canAct = cells.map((x, i) => owner[i] >= 0 && x.t !== 'city' && !x.sanct && !x.lock);
     const dOK = canAct.map((a, i) => a && o.destroy && !cells[i].keep);
     // v49: harvesting fruit also gives +1 population – for the choice of tiles it counts FRUIT_POP ★ less (the shown cost
     // stays the real ★), so a building goes on a fruit tile you harvest anyway rather than on a forest you clear
@@ -547,6 +550,8 @@
       stepsAt[p.t].push(...P.pProd[p.t][p.X].steps);
     }
     destroyed.forEach(x => stepsAt[x].unshift('destroy'));
+    // v53 locked tiles: their steps (already applied to the tile) are part of the plan again
+    cells.forEach((x, i) => { if (!x.lockSteps) return; stepsAt[i].unshift(...x.lockSteps); if (x.bld && x.lockSteps.indexOf(x.bld) >= 0) isNew[i] = true; });
     // incomes from the final layout (independent recomputation)
     const at = i => ({ c: cells[i].c, r: cells[i].r });
     const level = i => { const X = PROD[fin[i]]; let k = 0; for (const t of nb[i]) if (fin[t] === X) k++; return k; };
@@ -567,7 +572,7 @@
     // ordered steps
     const steps = [];
     cells.forEach((x, i) => stepsAt[i].forEach((item, q) => steps.push({ i, c: x.c, r: x.r, item, q, cost: C[item], city: home[i],
-      what: item === 'destroy' ? cells[i].bld : null })));
+      what: item === 'destroy' ? cells[i].lockWas || cells[i].bld : null })));
     // v49 order: income first. Market by market (with its workshops and their producers) – the one that earns the most per
     // star still to spend first, so cheap ones on existing resources come early and burning comes later, when you have
     // more stars. Shared workshops count for the first market only. Inside a market the phases (burn before farm …).
@@ -777,7 +782,7 @@
         if (ci != null) { out.push({ c: x.c, r: x.r, terrain: 'city', name: o.name }); return; }
         if (inWin(i)) {
           const k = P.owner[i], cc = P.cities[k];
-          out.push({ c: x.c, r: x.r, terrain: o.t, res: (o.crop ? ['crop'] : []).concat(o.ore ? ['ore'] : [], o.fruit ? ['fruit'] : []), bld: o.bld, own: key(cc.c, cc.r), noWs: o.noWs, sanct: o.sanct, animal: o.animal, keep: o.keep });
+          out.push({ c: x.c, r: x.r, terrain: o.t, res: (o.crop ? ['crop'] : []).concat(o.ore ? ['ore'] : [], o.fruit ? ['fruit'] : []), bld: o.bld, own: key(cc.c, cc.r), noWs: o.noWs, sanct: o.sanct, animal: o.animal, keep: o.keep, lock: o.lock });
           return;
         }
         if (o.t === 'city') { out.push({ c: x.c, r: x.r, terrain: 'water', own: '-' }); return; } // another city: blocked
@@ -1008,6 +1013,7 @@
     if (!m.opts || typeof m.opts !== 'object') m.opts = {};
     // steps the player has marked as built (checklist only – the plan is not computed again): { 'c,r:item': 1 }
     if (!m.done || typeof m.done !== 'object' || Array.isArray(m.done)) m.done = {};
+    if (!m.lock || typeof m.lock !== 'object' || Array.isArray(m.lock)) m.lock = {}; // v53 locked tiles (see withLock)
     // v52 (tester D5): Clear / Burn / Grow / Destroy are off until switched on (new games); new producers stay allowed
     // (shown as "Forbid new Farms, Mines, Lumber Huts", off); the workshops you can build stay on
     const OFF_DEF = ['clear', 'burn', 'grow', 'destroy'];
@@ -1022,7 +1028,7 @@
     // A v16 rectangle → the cities inside it with the old territory (radius 2). (Not deleted: core would re-add null.)
     if (m.region !== false) {
       const reg = normRegion(m.region);
-      m.cities = []; m.edits = {}; m.done = {}; m.touched = false;
+      m.cities = []; m.edits = {}; m.done = {}; m.lock = {}; m.touched = false;
       m.enemies = []; m.enemyT = []; m.unitT = []; m.ruinT = []; m.noRuin = []; delete m.growUndo; // v51: these belong to the old screenshot too (an old enemy city showed up at a random place)
       if (reg) {
         st.cities.forEach(ci => { if (ci && inRegion(reg, ci.c, ci.r) && noCity().indexOf(key(ci.c, ci.r)) < 0) m.cities.push({ c: ci.c, r: ci.r, rad: 2 }); });
@@ -1372,18 +1378,36 @@
     return cells.map(x => {
       const items = x.terrain === 'city' ? null : by.get(key(x.c, x.r)); if (!items) return x;
       const y = Object.assign({}, x, { res: (x.res || []).slice() });
-      items.slice().sort((a, b) => (PHASE[a] || 0) - (PHASE[b] || 0)).forEach(it => {
-        if (it === 'destroy') { y.bld = null; y.keep = false; }
-        else if (it === 'fruit') y.res = y.res.filter(q => q !== 'fruit');
-        else if (it === 'plant') { y.terrain = 'forest'; y.res = []; }
-        else if (it === 'clear') { y.terrain = 'field'; y.res = y.res.filter(q => q !== 'ore'); }
-        else if (it === 'burn') { y.terrain = 'field'; if (y.res.indexOf('crop') < 0) y.res.push('crop'); }
-        else if (BASE[it]) { y.bld = it; y.terrain = BASE[it]; y.keep = true; if (it === 'farm' && y.res.indexOf('crop') < 0) y.res.push('crop'); if (it === 'mine' && y.res.indexOf('ore') < 0) y.res.push('ore'); }
-      });
+      applyItems(y, items);
       return y;
     });
   }
-  const optCells = list => withBuilt(optCellsRaw(list)).map(x => (x.keep ? x : (delete x.keep, x)));
+  // the tile after these steps (in phase order: destroy, harvest, terrain, building)
+  function applyItems(y, items) {
+    items.slice().sort((a, b) => (PHASE[a] || 0) - (PHASE[b] || 0)).forEach(it => {
+      if (it === 'destroy') { y.bld = null; y.keep = false; }
+      else if (it === 'fruit') y.res = y.res.filter(q => q !== 'fruit');
+      else if (it === 'plant') { y.terrain = 'forest'; y.res = []; }
+      else if (it === 'clear') { y.terrain = 'field'; y.res = y.res.filter(q => q !== 'ore'); }
+      else if (it === 'burn') { y.terrain = 'field'; if (y.res.indexOf('crop') < 0) y.res.push('crop'); }
+      else if (BASE[it]) { y.bld = it; y.terrain = BASE[it]; y.keep = true; if (it === 'farm' && y.res.indexOf('crop') < 0) y.res.push('crop'); if (it === 'mine' && y.res.indexOf('ore') < 0) y.res.push('ore'); }
+    });
+    return y;
+  }
+  // v53 (player idea) locked tiles: { 'c,r': [the plan's steps there when it was locked] } – the new plan keeps exactly
+  // these steps on the tile (nothing else is built, cut down or destroyed there) and plans everything else around them
+  const lockNow = () => { const l = M().lock; return l && typeof l === 'object' && !Array.isArray(l) ? l : {}; };
+  function withLock(cells) {
+    const L = lockNow(), d = M().done || {}; if (!Object.keys(L).length) return cells;
+    return cells.map(x => {
+      const items = x.terrain === 'city' ? null : L[key(x.c, x.r)]; if (!Array.isArray(items)) return x;
+      const todo = items.filter(it => typeof it === 'string' && PHASE[it] != null && !d[x.c + ',' + x.r + ':' + it]); // what is ✓ Built is the tile already
+      const y = Object.assign({}, x, { res: (x.res || []).slice(), lock: true, lockWas: x.bld || null });
+      applyItems(y, todo); y.lockSteps = todo; if (y.bld) y.keep = true;
+      return y;
+    });
+  }
+  const optCells = list => withLock(withBuilt(optCellsRaw(list))).map(x => (x.keep ? x : (delete x.keep, x)));
   // tiles next to the area (8-neighbourhood) that could be added
   function fringe(A) {
     const out = new Map();
@@ -1404,7 +1428,8 @@
   const MAX_COMBOS = 20000, QUICK_EXACT = 300, EXACT_MS = 30000; // exact search ≤ MAX_COMBOS (≤ EXACT_MS in the background); below QUICK_EXACT right away
   function planSig() {
     const m = M();
-    return JSON.stringify([optCellsRaw(areaCells(area('plan'))), m.opts]); // v52: without the ✓ Built marks – ticking one doesn't re-plan
+    const L = lockNow(), lk = Object.keys(L).sort().map(k => k + '=' + L[k].join('+')); // v53: locked tiles (only when there are any – old saved plans stay valid)
+    return JSON.stringify(lk.length ? [optCellsRaw(areaCells(area('plan'))), m.opts, lk] : [optCellsRaw(areaCells(area('plan'))), m.opts]); // v52: without the ✓ Built marks – ticking one doesn't re-plan
   }
   // v29 Border Growth check – only on request (button). Greedy over combinations: start from the plan as it is, add the
   // city whose growth to 5×5 brings the most ★ TOGETHER with the ones already chosen, repeat. Plus "all of them" to
@@ -2897,6 +2922,7 @@
           toast((ci ? cityName(ci, o) : inRing(t.c, t.r) ? 'Border Growth ring' : 'Outside the territories') + ' · ' + t.c + '/' + t.r, 1200); }
         PP.app.commit(); return;
       }
+      if (ui.step === 3 && ui.lockMode) { lockToggle(t.c, t.r); return; }
       ui.sel = ui.sel && ui.sel.c === t.c && ui.sel.r === t.r ? null : (inArea(t.c, t.r) ? { c: t.c, r: t.r } : null);
       // v51: a tapped tile in ③ wants its "✓ Built" – the step bar comes back if it was folded away (on the phone the
       // way back was a small button on the sheet's edge, so the bar – and "Built" – seemed to be missing)
@@ -3167,7 +3193,7 @@
       if (vp) h += `<div class="mk-view">👁 Showing the saved plan <b>${esc(vp.name)}</b> <small>· coloured frames = comparison with the current plan (see below)</small> <button class="mk-btn sm pri" data-pview="">Back to the current plan</button></div>`;
       // phone: a small button on the sheet's top edge (sheetExtra); desktop: a quiet link here
       if (S().ui && S().ui.barMin && !(PP.drawer && PP.drawer.isSheet && PP.drawer.isSheet())) h += '<button class="lnk mk-barback" data-a="barShow">show the step bar</button>';
-      h += `<div data-peek="plan:${ui.alt}:${ui.only || ''}:${ui.sel ? ui.sel.c + '/' + ui.sel.r : ''}:${res && res.pending ? 'p' : 'd'}">${stepsHtml()}<div class="mk-key"><div class="t">${keyLine(p, res)}</div>` +
+      h += `<div data-peek="plan:${ui.alt}:${ui.only || ''}:${ui.sel ? ui.sel.c + '/' + ui.sel.r : ''}:${res && res.pending ? 'p' : 'd'}:${ui.lockMode ? 'L' : ''}">${stepsHtml()}${ui.lockMode ? lockHtml() : ''}<div class="mk-key"><div class="t">${keyLine(p, res)}</div>` +
         (p && p.actions ? `<button class="mk-btn ${added ? 'ok' : 'pri'}" data-a="${added ? 'fromPlan' : 'toPlan'}">${added ? '✓ In plan' : '➕ Cost plan'}</button>` : '') + '</div>';
       if (p && m.opts.elyrion && res && !res.pending && !res.altPending) h += elyHtml(p);
       // v49: the plan builds on tiles the detection is unsure about → say so right at the top (they have a ? on the map)
@@ -3323,6 +3349,8 @@
       const ws = p.workshops.find(w => w.producers.some(q => q.c === c && q.r === r));
       h += ws ? 'counts for the ' + nm(ws.item) + ' at ' + ws.c + '/' + ws.r : 'not used by this plan';
     }
+    // v53: lock this tile (and then more) – the next plan keeps it as it is planned now
+    if (x.terrain !== 'city' && own >= 0) h += lockNow()[key(c, r)] ? ' · <b>🔒 locked</b> <button class="lnk" data-a="lockMode">change</button>' : ` <button class="mk-btn sm" data-lk="${c},${r}">🔒 Lock</button>`;
     return h + '</div>';
   }
   function bldText(b, p) {
@@ -3569,7 +3597,7 @@
       PP.app.commit(); chkGo(); return;
     }
     if (b.dataset.ma === 'step') {
-      ui.step = +b.dataset.to; ui.sel = null; ui.only = null; ui.chk = null; ui.hl = null; ui.view = null; ui.borders = false;
+      lockEnd(); ui.step = +b.dataset.to; ui.sel = null; ui.only = null; ui.chk = null; ui.hl = null; ui.view = null; ui.borders = false;
       PP.app.refresh(); requestAnimationFrame(ui.step === 3 ? fitPlan : fitRegion); return;
     }
     if (b.dataset.ma === 'open') { if (PP.drawer && PP.drawer.open) PP.drawer.open(); return; }
@@ -3623,7 +3651,7 @@
     const b = ev.target.closest('button,[data-go]'); if (!b || b.disabled) return;
     const d = b.dataset, m = M();
     if (d.step) {
-      ui.step = +d.step; ui.sel = null; ui.only = null; ui.chk = null; ui.hl = null; ui.view = null; if (ui.step !== 1) ui.borders = false;
+      if (+d.step !== 3) lockEnd(); ui.step = +d.step; ui.sel = null; ui.only = null; ui.chk = null; ui.hl = null; ui.view = null; if (ui.step !== 1) ui.borders = false;
       PP.app.refresh();
       requestAnimationFrame(ui.step === 3 ? fitPlan : fitRegion);
       return;
@@ -3728,6 +3756,12 @@
     if (a === 'tips') { PP.app.tips(['', 'cities', 'here', 'plan'][ui.step] || 'plan'); return; }
     if (d.elys) { M().elyStrat = d.elys; PP.board.redraw(); PP.app.commit(); return; }
     if (a === 'roi') { ui.roi = !ui.roi; PP.board.redraw(); PP.app.refresh(); return; }
+    // v53 lock tiles
+    if (d.lk) { const [c, r] = d.lk.split(',').map(Number); lockStart(); lockToggle(c, r, true); return; }
+    if (a === 'lockMode') { if (ui.lockMode) lockEnd(); else lockStart(); PP.board.redraw(); PP.app.refresh(); return; }
+    if (a === 'lockAll') { const p = curPlan(planResult()); if (!p) return; (p.tiles || []).forEach(t => { if (!ui.lockDraft[key(t.c, t.r)]) ui.lockDraft[key(t.c, t.r)] = lockItemsAt(p, t.c, t.r); }); PP.board.redraw(); PP.app.refresh(); return; }
+    if (a === 'lockNone') { ui.lockDraft = {}; PP.board.redraw(); PP.app.refresh(); return; }
+    if (a === 'lockCancel') { ui.lockMode = false; ui.lockDraft = null; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'fadeBuilt') { ui.fadeBuilt = !ui.fadeBuilt; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
     if (d.fold) { const u = S().ui || (S().ui = {}); u.fold = Object.assign({}, u.fold, { [d.fold]: !!(u.fold && u.fold[d.fold] === false) }); PP.app.commit(); return; }
@@ -4074,6 +4108,14 @@
         ctx.stroke(); ctx.restore();
       }
       drawGrowBadges(ctx, D, u, big, true);
+      // v53 locked tiles: a small lock top left (while locking also an amber frame)
+      for (const k of Object.keys(lockShown())) {
+        const [c, r] = k.split(',').map(Number), q = PP.board.tileToScreen(c, r); if (!vis(q)) continue;
+        if (ui.lockMode) { ctx.save(); diamondPath(ctx, c, r, 0.94); ctx.fillStyle = 'rgba(255,183,3,.16)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffb703'; ctx.stroke(); ctx.restore(); }
+        const R = clamp(big * 0.4, 7, 13), bx = q.x - big * 0.7, by = q.y - big * 0.45;
+        disc(ctx, bx, by, R, 'rgba(255,255,255,.95)', '#b7791f', 1.4);
+        ctx.save(); ctx.font = `${Math.round(R * 1.2)}px ${EMOJI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🔒', bx, by + 1); ctx.restore();
+      }
     }
     if (ui.step === 2) drawBuiltInStep2(ctx, u, big);
     if (ui.step === 2 && ui.chk) {
@@ -4231,11 +4273,46 @@
     };
   }
   const nmPl = k => ({ lumber: 'Lumber Huts', sawmill: 'Sawmills', farm: 'Farms', windmill: 'Windmills', mine: 'Mines', forge: 'Forges', market: 'Markets' })[k] || nm(k) + 's';
+  // ------------------------------------------------------------------ v53 lock tiles (player idea)
+  // "Build part of the plan, then add Forges without the whole plan changing": tiles you lock keep exactly the steps the
+  // plan has there now; a new plan (other switches, Border Growth …) changes only the other tiles. While you tap, the
+  // taps go to ui.lockDraft – the plan is computed again once, when you press Done.
+  const lockItemsAt = (p, c, r) => { const tp = (p.tiles || []).find(t => t.c === c && t.r === r); return tp ? tp.steps.map(s => s.item) : []; };
+  function lockStart() { if (ui.lockMode) return; ui.lockMode = true; ui.lockDraft = JSON.parse(JSON.stringify(lockNow())); ui.sel = null; ui.only = null; ui.roi = false;
+    if (PP.drawer && PP.drawer.yieldMap) PP.drawer.yieldMap(); requestAnimationFrame(fitPlan); } // phone: the map is where you tap
+  function lockEnd() {
+    if (!ui.lockMode) return;
+    const was = JSON.stringify(lockNow()), now = JSON.stringify(ui.lockDraft || {});
+    ui.lockMode = false; const dr = ui.lockDraft; ui.lockDraft = null;
+    if (was !== now) { M().lock = dr || {}; ui.alt = 0; PP.app.commit(); }
+  }
+  function lockToggle(c, r, on) {
+    const k = key(c, r), L = ui.lockDraft;
+    if (isCityAt(c, r)) { toast('Cities stay as they are anyway – tap the tiles around them'); return; }
+    if (!inArea(c, r)) { toast('Outside the cities’ territories'); return; }
+    if (L[k] && on !== true) { delete L[k]; toast('🔓 ' + c + '/' + r + ' unlocked', 1000); }
+    else if (!L[k]) {
+      const p = curPlan(planResult()); if (!p) { toast('Wait until the plan is ready'); return; }
+      const it = lockItemsAt(p, c, r); L[k] = it;
+      toast('🔒 ' + c + '/' + r + (it.length ? ' locked: ' + it.map(nm).join(' → ') : ' locked: stays as it is'), 1400);
+    }
+    PP.board.redraw(); PP.app.refresh();
+  }
+  const lockShown = () => (ui.lockMode ? ui.lockDraft || {} : lockNow());
+  function lockHtml() {
+    const n = Object.keys(ui.lockDraft || {}).length;
+    return `<div class="mk-lock"><b>🔒 Lock tiles</b> – tap the tiles that must stay as planned (e.g. what you are already building). ` +
+      `The next plan keeps them exactly and changes only the rest. <small>${plural(n, 'tile', 'tiles')} locked</small>` +
+      `<div class="mk-lock-b"><button class="mk-btn sm" data-a="lockAll">Lock the whole plan</button>${n ? '<button class="mk-btn sm" data-a="lockNone">Unlock all</button>' : ''}` +
+      `<button class="mk-btn sm" data-a="lockCancel">Cancel</button><button class="mk-btn sm pri" data-a="lockMode">✓ Done</button></div></div>`;
+  }
   function visHtml(p, of) {
     if (of && of !== 'grow') return '';
     if (of === 'grow') return '<p class="mk-vis-n">The buildings of the growing cities stay visible.</p>';
     if (ui.roi) return '<div class="mk-vis"><button class="mk-vb on" data-a="roi" aria-pressed="true">🗺️ ROI map</button></div>' + roiHtml(p);
-    return '<div class="mk-vis"><button class="mk-vb" data-a="roi" aria-pressed="false">🗺️ ROI map</button><button class="mk-vb' + (ui.fadeBuilt ? ' on' : '') + '" data-a="fadeBuilt" aria-pressed="' + !!ui.fadeBuilt + '">Fade what\'s built</button></div>';
+    const nL = Object.keys(lockNow()).length;
+    return '<div class="mk-vis"><button class="mk-vb" data-a="roi" aria-pressed="false">🗺️ ROI map</button><button class="mk-vb' + (ui.fadeBuilt ? ' on' : '') + '" data-a="fadeBuilt" aria-pressed="' + !!ui.fadeBuilt + '">Fade what\'s built</button>' +
+      '<button class="mk-vb' + (nL ? ' on' : '') + '" data-a="lockMode" aria-pressed="false">🔒 Lock tiles' + (nL ? ' (' + nL + ')' : '') + '</button></div>';
   }
   // v52 (tester E3): ROI map – for every tile of the territories what building there would bring, measured against
   // the finished plan: a tile the plan builds on → what the plan loses without it; any other tile → the best building

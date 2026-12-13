@@ -500,3 +500,7 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 .mk .ely-c b i{font-style:normal;font-size:10.5px;background:#16a34a;color:#fff;border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:middle}
 .mk .ely-n{font-size:20px;font-weight:700;color:#be0077}
 .mk .ely small{display:block;margin-top:6px;font-size:11.5px;opacity:.8}
+/* v53 lock tiles (market ③) */
+.mk .mk-lock{margin:0 0 10px;padding:10px 12px;border:2px solid #ffb703;background:rgba(255,183,3,.12);font-size:13px;line-height:1.45}
+.mk .mk-lock small{display:block;margin-top:3px;opacity:.8}
+.mk .mk-lock-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
