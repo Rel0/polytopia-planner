@@ -175,7 +175,11 @@ window.PP = window.PP || {};
     const a = MY_GAME ? idb.set('img.' + MY_GAME, blob) : Promise.resolve(true), b = !stale ? idb.set('img', blob) : Promise.resolve(true);
     const ok = (await a) && (await b);
     const back = ok ? await idb.get(MY_GAME ? 'img.' + MY_GAME : 'img') : null;
-    if (!ok || !back || !back.size) PP.ui && PP.ui.toast && PP.ui.toast('⚠ This browser could not keep the screenshot – after closing the app it has to be loaded again (storage full or private mode?)', 6000);
+    // v53 (tester): calm note, only once per device (private mode / in-app browsers hit this every time)
+    if (!ok || !back || !back.size) {
+      let seen = false; try { seen = !!localStorage.getItem('polyplan.noKeepSeen'); localStorage.setItem('polyplan.noKeepSeen', '1'); } catch (e) { /* no storage */ }
+      if (!seen && PP.ui && PP.ui.toast) PP.ui.toast('Note: this browser won’t keep the screenshot after you close the app – just load it again next time.', 5000);
+    }
     // ask the browser to keep our data (phones clear site storage when space is short)
     try { if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) navigator.storage.persist(); } catch (e) { /* not supported */ }
     return ok;
