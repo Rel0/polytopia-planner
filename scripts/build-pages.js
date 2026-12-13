@@ -214,8 +214,8 @@ ${chartSec}
 <ul class="feat"><li><b>Defender has Archery</b><span>5 damage, 8 back</span></li><li><b>No Archery</b><span>7 damage, 7 back</span></li></ul>
 <p class="muted">Veteran: +5 max HP. Ships use the HP of the unit they carry.</p></section>`;
   return layout(p, {
-    title: 'Polytopia Damage Calculator – Battle & Attack Calculator, Best Attack Order',
-    desc: 'Free Polytopia damage, battle and attack calculator for all units: any number of attackers and defenders, the best attack order, retaliation, splash, poison, terrain and the tech for the defense bonus – also from your screenshot.',
+    title: 'Polytopia Damage Calculator – Battle Calculator & Best Attack Order',
+    desc: 'Free Polytopia calculator for fights: damage and retaliation for every unit, the best attack order for several attackers, splash, poison, terrain and defense bonus – also from your screenshot.',
     appName: 'Polytopia Damage Calculator', crumb: 'Damage Calculator', body, faq, bodyClass: 'narrow', css: '/css/dmg.css?v=91',
     scripts: '<script src="/js/data.js?v=1"></script>\n<script src="/js/engine.js?v=1"></script>\n<script src="/js/dmgpage.js?v=1"></script>'
   });
@@ -339,11 +339,12 @@ function techPage(p) {
   const tribeOpts = `<option value="">Any tribe</option><optgroup label="Tribes">${TRIBES16.filter(t => !t.special).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</optgroup><optgroup label="Special tribes">${TRIBES16.filter(t => t.special).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</optgroup>`;
   const faq = [
     ['What does the Polytopia tech tree look like?', 'There are five tier 1 techs – Climbing, Fishing, Hunting, Organization and Riding. Each one leads to two tier 2 techs, and each tier 2 tech to one tier 3 tech: 25 technologies in total.'],
+    ['Is the tech tree the same as the skill tree?', 'Yes – players also call the Polytopia tech tree the skill tree. You don’t level up skills; you research technologies with stars, and every tech unlocks units, buildings or abilities.'],
     ['How much does a technology cost in Polytopia?', 'Tech cost = tier × number of cities + 4 stars. Tier 1 techs (e.g. Riding, Fishing) are cheapest, tier 3 techs (e.g. Chivalry, Mathematics) the most expensive.'],
     ['Why do techs get more expensive?', 'Every city you own increases the price of every tech by its tier: with 5 cities a tier 3 tech costs 3 × 5 + 4 = 19 stars instead of 7.'],
     ['Does Philosophy make techs cheaper?', 'Yes – Philosophy gives Literacy: all techs cost 33 % less (rounded up). Set your number of cities in the tree above and research Philosophy to see the new prices.'],
     ['Which tribe starts with which tech?', TRIBES16.map(t => `${t.name}: ${t.start ? (TECH_SPECIAL[t.start] || []).filter(x => x[0] === t.id && x[1]).map(x => x[1])[0] || PP.TECH[t.start].name : 'none'}`).join(' · ') + '.'],
-    ['Do special tribes have a different tech tree?', 'Aquarion, ∑∫ỹriȱŋ, Polaris and Cymanti replace some techs with their own (e.g. Polaris Frostwork instead of Fishing). They sit in the same place in the tree and cost the same – pick the tribe in the tree to see them.'],
+    ['Do special tribes have a different tech tree?', 'Aquarion, ∑∫ỹriȱŋ, Polaris and Cymanti replace some techs with their own (e.g. Polaris Frostwork instead of Fishing, Cymanti Recycling instead of Construction). So the Cymanti tech tree and the Polaris tech tree have the same shape – the techs sit in the same place in the tree and cost the same – pick the tribe in the tree to see them.'],
   ];
   const body = hero('Polytopia Tech Tree &amp; Tech Costs', 'The full tech tree: hover a tech to see what it unlocks, set your number of cities to see every price, and pick your tribe to see its starting tech.',
     'cost', 'Open the Star &amp; Tech Planner') + `
@@ -370,8 +371,8 @@ ${[1, 2, 3].map(t => `<tr><td class="muted">Tier ${t} + Literacy</td>${N.map(n =
 <section id="buildings"><h2>Building &amp; action costs</h2>
 <ul class="vals c5">${costTiles()}</ul></section>`;
   return layout(p, {
-    title: 'Polytopia Tech Tree – Interactive, With Tech Costs & Starting Techs',
-    desc: 'Interactive Polytopia tech tree: all 25 techs with their units, buildings and abilities, the cost of every tech for your number of cities, and the starting tech of every tribe.',
+    title: 'Polytopia Tech Tree (Skill Tree) – All Techs, Costs & Special Tribes',
+    desc: 'The full Polytopia tech tree (skill tree): what all 25 techs unlock, what each tech costs for your number of cities, every tribe’s starting tech – and the Cymanti, Polaris, Aquarion and ∑∫ỹriȱŋ versions.',
     appName: 'Polytopia Tech Tree & Star Planner', crumb: 'Tech Tree & Costs', body, faq,
     css: '/css/techtree.css?v=5', scripts: '<script src="/js/techpage.js?v=4"></script>'
   });
@@ -446,8 +447,8 @@ ${ex('City lost', '−100 − 50 per level', '+ the territory: −20 per tile')}
 <p class="muted">More: ${vids.slice(1).map(v => `<a href="https://www.youtube.com/watch?v=${v[0]}" rel="noopener" target="_blank">${esc(v[1])}</a> (${esc(v[2])})`).join(' · ')}. Point values: <a href="https://wiki.polytopia.com/wiki/score" rel="noopener" target="_blank">official Polytopia wiki</a>.</p></section>
 <script>window.SC = ${JSON.stringify({ starts, unitCosts }).replace(/</g, '\\u003c')};</script>`;
   return layout(p, {
-    title: 'Polytopia Score Guide – Score Calculator & Starting Scores',
-    desc: 'How the Polytopia score works: points for units, cities, territory, exploration and techs, the starting score of every tribe, and a decoder that shows what your opponent did last turn.',
+    title: 'Polytopia Score Guide – Points Chart, Starting Scores & Score Counting',
+    desc: 'How many points everything gives in Polytopia, the starting score of every tribe, and score counting made easy: enter two scores and see what your opponent did last turn.',
     appName: 'Polytopia Score Calculator', crumb: 'Score Guide', body, faq,
     css: '/css/score.css?v=8', scripts: '<script src="/js/scorepage.js?v=9"></script>'
   });
@@ -514,6 +515,7 @@ ${i.traits ? `<ul class="tr-tr">${i.traits.map(r => `<li>${esc(r)}</li>`).join('
 function marketPage(p) {
   const faq = [
     ['How do markets work in Polytopia?', 'A Market earns stars every turn: one per level of each Windmill, Forge and Sawmill next to it (the 8 surrounding tiles), up to 8 stars per turn.'],
+    ['Where should I place markets in Polytopia?', 'On a tile with as many free spots for workshops around it as possible – ideally between two cities, so both can feed it. Plan the Market first and build Windmill, Forge and Sawmill around it, not the other way round. The Market Planner tries every placement in your territory and shows the best one.'],
     ['What is the market range in Polytopia?', 'The Market only counts the workshops on the 8 tiles directly around it. A Windmill, Forge or Sawmill two tiles away adds nothing.'],
     ['How do I get a level 8 market?', 'Surround the Market with high-level workshops: Windmills next to many Farms, Forges next to many Mines, Sawmills next to many Lumber Huts. The Market Planner tries every layout in your territory and shows the best one.'],
     ['What does the Market Planner need?', 'Load a screenshot, tap your cities, paint what is on each tile (field, forest, mountain, crops, metal …) and press Plan. It finds the layout with the most stars per turn and the lowest cost.'],
@@ -555,8 +557,8 @@ ${[['market', 'empty field next to workshops'], ['sawmill', 'field; level = adja
 </ul></section>
 `;
   return layout(p, {
-    title: 'Polytopia Market Calculator & Planner – Best Market Layout',
-    desc: 'Free Polytopia market calculator: finds the Market, Windmill, Forge and Sawmill layout with the most stars per turn in your territory. Plus: how markets work.',
+    title: 'Polytopia Markets – Market Calculator, Best Placement & How They Work',
+    desc: 'How markets work in Polytopia and where to place them: the free market calculator finds the Market, Windmill, Forge and Sawmill layout with the most stars per turn in your territory.',
     appName: 'Polytopia Market Calculator', crumb: 'Market Calculator', body, faq
   });
 }
@@ -597,8 +599,8 @@ ${groups.map(g => `<section id="${g.t.id}"><h2>${esc(NAMES[g.t.id])}</h2>${g.t.i
 ${table(g.list)}</section>${g.sea.length ? `<section id="ships"><h2>Ships (naval units)</h2><p class="muted">A land unit that moves into a port becomes a Raft; upgrade it to Scout, Rammer or Bomber. Giants become a Juggernaut, Daggers a Pirate, Cloaks a Dinghy.</p>${table(g.sea)}</section>` : ''}`).join('\n')}
 <section id="skills"><h2>Polytopia unit skills explained</h2><p class="muted">What each skill does in battle. HP / Atk / Def · Mov = movement · Rng = range. “=” means the ship has the HP of the unit it carries.</p><ul class="skl">${glossary}</ul></section>`;
   return layout(p, {
-    title: `Polytopia Units List – Stats, Costs & Skills of All ${count} Units`,
-    desc: `Complete Polytopia unit list: cost, HP, attack, defense, movement, range and skills of all ${count} units incl. ships and the Aquarion, ∑∫ỹriȱŋ, Polaris and Cymanti special units.`,
+    title: `All Polytopia Units – Stats, Costs & Skills (incl. Cymanti & Polaris)`,
+    desc: `Every Polytopia unit at a glance: cost, HP, attack, defense, movement, range and skills of all ${count} units – ships, super units and the Cymanti, Polaris, Aquarion and ∑∫ỹriȱŋ units. Tap a unit for its damage against all others.`,
     appName: 'Polytopia Units & Battle Calculator', crumb: 'All Units', body, faq
   });
 }
