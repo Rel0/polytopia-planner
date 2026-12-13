@@ -1069,6 +1069,34 @@
   // v29: terrain of an unmarked tile from the screenshot (PP.tilemodel, in the browser) → { terrain, conf, sure }
   // Cloud / space / foreign cities and villages count as unusable (water). Cached per screenshot + grid.
   let autoMemo = { sig: '', m: new Map() };
+  // v53: result of the tile network → the same shape as below. Thresholds from the 5-fold check by screenshot
+  // (cnn/thr.py): terrain sure ≥ 0.9 → 91 % of the tiles, 1.5 % of them wrong; a resource / building only when the
+  // network is sure (precision ≈ 85–97 % on hand-labelled tiles). Windmill / forge are not recognised reliably yet.
+  const CNN = { SURE: 0.9, RES: { fruit: 0.8, crop: 0.6, metal: 0.8 }, BLD: { farm: ['field', 0.7], lumber: ['forest', 0.8], mine: ['mountain', 0.8], sawmill: ['field', 0.8], market: ['field', 0.7] } };
+  // v53: the network's resource / building probabilities in the shape of TM.subProbs (for the "what else could it be" list)
+  function cnnSub(q, t) {
+    if (t === 'field') { const f = q.res.fruit, c = q.res.crop, n = Math.max(0, 1 - f - c); const s = f + c + n || 1; return { res: { fruit: f / s, crop: c / s, none: n / s }, bld: { farm: q.bld.farm } }; }
+    if (t === 'mountain') return { res: { metal: q.res.metal, none: 1 - q.res.metal } };
+    return { bld: { lumber: q.bld.lumber } };
+  }
+  function cnnTile(q) {
+    const CN = PP.tilecnn, pr = {}; let best = 0;
+    CN.TER.forEach((t, i) => { if (q.ter[i] > q.ter[best]) best = i; });
+    const P = i => +q.ter[i].toFixed(3);
+    Object.assign(pr, { field: P(0), forest: P(1), mountain: P(2), water: +(q.ter[3] + q.ter[4] + q.ter[5]).toFixed(3), cloud: P(6), outside: P(7) });
+    const m = CN.TER[best], conf = q.ter[best];
+    const t = /^(field|forest|mountain|water)$/.test(m) ? m : m === 'edge' ? 'space' : 'water';   // black space around the map: never usable, so no need to ask
+    let res = null, resConf = 0;
+    CN.RES.forEach((r, i) => { const th = CNN.RES[r], rt = r === 'metal' ? 'mountain' : 'field'; if (th && rt === t && q.res[i] >= th && q.res[i] > resConf) { res = r === 'metal' ? 'ore' : r; resConf = q.res[i]; } });
+    let bld = null, bi = 0; q.bld.forEach((v, i) => { if (v > q.bld[bi]) bi = i; });
+    const bn = CN.BLD[bi], br = CNN.BLD[bn]; if (br && br[0] === t && q.bld[bi] >= br[1]) bld = bn;
+    if (bld === 'farm') { res = 'crop'; resConf = Math.max(resConf, q.res[1]); }
+    else if (bld === 'mine') { res = 'ore'; resConf = Math.max(resConf, q.res[2]); }
+    else if (bld && bld !== 'lumber') res = null;   // a building stands on the tile, no free resource
+    const sub = { res: { fruit: q.res[0], crop: q.res[1], metal: q.res[2] }, bld: { farm: q.bld[2], lumber: q.bld[1] } };
+    return { terrain: t, model: m, conf: +conf.toFixed(3), probs: pr, bld, leaves: null, resConf, sure: conf >= CNN.SURE || m === 'edge', res: res ? [res] : [], cloud: m === 'cloud', cnn: sub, monument: bn === 'monument' && q.bld[bi] >= 0.7 };
+  }
+  if (PP.tilecnn) PP.tilecnn.onDone(() => { autoMemo = { sig: '', m: new Map() }; PP.board.redraw(); PP.app.refresh(); });
   function autoTerrain(c, r) {
     const TM = PP.tilemodel, g = S().grid;
     if (!TM || !TM.ready || !g || !PP.board || !PP.board.pixels || S().board !== 'image') return null;
@@ -1082,7 +1110,10 @@
     // v33: a tile whose centre is not on the screenshot is outside the map → Space (never part of a territory)
     if (!(ctr.x >= 0 && ctr.y >= 0 && ctr.x < P.w && ctr.y < P.h)) { out = { terrain: 'space', model: 'outside', conf: 1, sure: true, res: [] }; autoMemo.m.set(k, out); return out; }
     try {
-      const p = TM.classify(P, ctr.x, ctr.y, w);
+      // v53: the tile network (js/tilecnn.js) – all tiles at once in the background; the old model until it is done
+      const cm = PP.tilecnn ? PP.tilecnn.lookup(P, g, sig + '|' + P.w + 'x' + P.h) : false, cq = cm && cm.get(k);
+      if (cq) out = cnnTile(cq);
+      const p = out ? null : TM.classify(P, ctr.x, ctr.y, w);
       if (p) {
         // "outside" (space / map edge): only when the model is sure – unsure stays water (also not usable)
         const t = /^(field|forest|mountain|water)$/.test(p.terrain) ? p.terrain : p.terrain === 'outside' && p.conf >= TM.SURE ? 'space' : 'water';
@@ -1124,6 +1155,7 @@
     const unitHere = a && a.res && a.res.length && a.resConf < 0.8 && ((Array.isArray(S().units) && S().units.some(u => u && u.c === c && u.r === r)) || unitMarked(c, r));
     // v52: under a ruin the terrain is often guessed wrong and the rubble looks like fruit → "please check", no resource / building
     if (a && ruinAt(c, r, a)) return { c, r, terrain: a.terrain, res: [], bld: null, stored: false, auto: true, unsure: true, conf: a.conf, cloud: false, ruin: true };
+    if (a && a.monument && a.sure) return { c, r, terrain: 'water', res: [], bld: null, stored: false, auto: true, monument: true, conf: a.conf }; // v53: detected monument
     if (a) return { c, r, terrain: a.terrain, res: a.bld === 'farm' ? ['crop'] : unitHere ? a.res.filter(q => q === 'ore') : a.res || [], bld: a.bld || null, stored: false, auto: true, unsure: !a.sure, conf: a.conf, cloud: !!(a.cloud && a.sure) };
     return { c, r, terrain: 'field', res: [], bld: null, stored: false };
   }
@@ -3352,7 +3384,7 @@
     const add = (t, res, bld, p) => { if (p >= 0.02) out.push({ t, res, bld, p }); };
     for (const t of ['field', 'forest', 'mountain', 'water', 'cloud']) {
       const pt = (pr[t] || 0) + (t === 'water' ? pr.outside || 0 : 0); if (pt < 0.02) continue;
-      const sub = t === 'field' || t === 'forest' || t === 'mountain' ? TM.subProbs(P, ctr.x, ctr.y, w, t) : null;
+      const sub = t !== 'field' && t !== 'forest' && t !== 'mountain' ? null : a.cnn ? cnnSub(a.cnn, t) : TM.subProbs(P, ctr.x, ctr.y, w, t);
       if (t === 'field' && sub && sub.res) {
         const pf = (sub.bld && sub.bld.farm) || 0, rp = sub.res;
         add(t, ['crop'], 'farm', pt * pf); add(t, ['crop'], null, pt * (1 - pf) * (rp.crop || 0));
