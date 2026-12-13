@@ -1014,6 +1014,7 @@
     for (const k of OPT_KEYS.concat(WS_KEYS)) if (typeof m.opts[k] !== 'boolean') m.opts[k] = OFF_DEF.indexOf(k) < 0;
     // once for every saved game (they were saved when all were on by default): to the new defaults – after that what you set stays
     if (m.opts.elyForce != null) delete m.opts.elyForce; // v52 (user): the switch was removed again
+    if (typeof m.opts.elyrion !== 'boolean') m.opts.elyrion = false; // v53 (user): "I play Elyrion" is off until you switch it on
     if (m.optsV !== 2) { OFF_DEF.forEach(k => { m.opts[k] = false; }); m.opts.produce = true; m.optsV = 2; }
     if (!st.tiles || typeof st.tiles !== 'object' || Array.isArray(st.tiles)) st.tiles = {};
     if (!Array.isArray(st.cities)) st.cities = [];
