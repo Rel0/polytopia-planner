@@ -3106,16 +3106,16 @@
     if (!p) return '<b>No income possible</b> <small>– check the tiles and the options below</small>';
     // v49: what the Markets could earn at most (8 each) – shows how close the plan gets
     // v52 (user): with the share of the maximum and how much is built (the "Building" block is gone)
-    const mk = plural(p.marketCount, 'market', 'markets') + (p.marketCount ? ` · <b>${p.income}/${p.marketCount * CAP} ★ = ${Math.round(100 * p.income / (p.marketCount * CAP))} %</b>` : '');
-    const nDone = p.steps.filter(isDone).length, built = nDone ? ` · <b>${nDone}/${p.steps.length} built</b>` : '';
-    // Daylight: the result as one big number, the details as a quiet line below
-    const hero = `<span class="kh"><b>${p.income}</b><i>★</i><em>per turn</em><small class="kt">${TAG[p.tag]}</small></span>`;
-    if (!p.actions) return hero + `<span class="km">${mk} · all built already</span>`;
-    let L = nDone ? liveNow(p) : null, live = L ? `<span class="km km-live">Now <b>${L.inc}/${p.income} ★/turn</b> · spent <b>${L.spent} ★</b> · <b>${L.left} ★</b> to go</span>` : '';
+    // v53 (user): always the same lines – cost · steps / of the maximum · % / (built) now · built · spent
+    const max = p.marketCount * CAP, share = p.marketCount ? `<span class="km"><b>${p.income}/${max} ★</b> · <b>${Math.round(100 * p.income / max)} %</b> of the maximum</span>` : '';
+    const nDone = p.steps.filter(isDone).length;
+    const hero = `<span class="kh"><b>${p.income}</b><i>★</i><em>per turn</em></span>`;
+    if (!p.actions) return hero + `<span class="km">all built already</span>` + share;
+    let L = nDone ? liveNow(p) : null, live = L ? `<span class="km km-live">Now <b>${L.inc}/${p.income} ★/turn</b> · <b>${nDone}/${p.steps.length}</b> built · <b>${L.spent}/${L.spent + L.left} ★</b> spent</span>` : '';
     if (M().opts.elyrion) { const SA = sanctPlan(p); if (SA.list.length) live += `<span class="km km-ely">+ <b>${SA.inc} ★/turn</b> from ${plural(SA.list.length, 'Sanctuary', 'Sanctuaries')} (${SA.cost} ★) – an animal comes every 3 turns</span>`;
       const kept = SA.list.filter(q => q.kept).length, dec = elyDec && elyDec.sig === elyFreeSig();
       if (dec) live += `<span class="km km-ely2">${kept ? `${plural(kept, 'Sanctuary keeps its', 'Sanctuaries keep their')} forests free – at least as many ★ as Lumber Huts there` : 'Checked every city: Lumber Huts bring at least as much as animals there (+1 ★ at once vs. +1 ★ every 3 turns) – the Sanctuaries get the forests left free'}</span>`; }
-    return hero + `<span class="km">cost <b>${p.cost} ★</b> · ${plural(p.actions, 'step', 'steps')}${built} · ${mk}${p.payback ? ' · pays off in ' + plural(p.payback, 'turn', 'turns') : ''}</span>` + live;
+    return hero + `<span class="km">cost <b>${p.cost} ★</b> · <b>${p.actions}</b> ${p.actions === 1 ? 'step' : 'steps'}</span>` + share + live;
   }
 
   function renderPanel(el) {
@@ -3234,11 +3234,16 @@
   // planned Border Growth in more than one step (different order numbers) → show the numbers
   const planNo = () => new Set(M().cities.filter(sc => sc.grow > 0).map(sc => sc.grow)).size;
   // v53 (user): enemy cities are listed too (3×3 / 5×5, ✕) – so their borders can be edited like ours
-  const enemyName = e => { const ce = e && cityEntry(e.c, e.r); return (ce && ce.name) || 'Enemy ' + (e ? e.c + '/' + e.r : ''); };
+  // v53 (user): named like our cities – Enemy A, B … (in the order they were marked), or the name from the plate
+  const enemyName = e => {
+    const ce = e && cityEntry(e.c, e.r); if (ce && ce.name) return ce.name;
+    const i = liveEnemies().findIndex(x => e && x.c === e.c && x.r === e.r);
+    return 'Enemy ' + (i < 0 ? '' : i < 26 ? String.fromCharCode(65 + i) : i + 1);
+  };
   function enemyChipsHtml(A) {
     return A.enemies.map(e => {
       const ck = key(e.c, e.r), n = [...A.enemy.values()].filter(v => v === ck).length - 1, at = e.c + ',' + e.r;
-      return `<div class="mk-chip en" style="--cc:#ef476f"><span class="dot"></span><span class="nmx">🚩 ${esc(enemyName(e))}<small>enemy · ${e.c}/${e.r} · ${n} tiles</small></span>` +
+      return `<div class="mk-chip en" style="--cc:#ef476f"><span class="dot"></span><span class="nmx">🚩 ${esc(enemyName(e))}<small>${e.c}/${e.r} · ${n} tiles</small></span>` +
         `<span class="seg"><button data-erad="${at},1" class="${e.rad !== 2 ? 'on' : ''}">3×3</button><button data-erad="${at},2" class="${e.rad === 2 ? 'on' : ''}">5×5</button></span>` +
         `<button class="x" data-unen="${at}" title="Not an enemy city" aria-label="Remove ${esc(enemyName(e))}">✕</button></div>`;
     }).join('');
@@ -3978,7 +3983,7 @@
           const q = PP.board.tileToScreen(e.c, e.r); if (!vis(q)) continue; seen.add(key(e.c, e.r));
           const R = clamp(u * 0.42, 10, 28), fs = clamp(u * 0.17, 9, 11);
           disc(ctx, q.x, q.y, R, 'rgba(60,10,20,.8)', '#ef476f', 3); drawIcon(ctx, 'city', q.x, q.y, R * 1.3, 0.85);
-          if (D && D.pill) { const t = 'Enemy · ' + (e.rad === 2 ? '5×5' : '3×3'), y = q.y + R + fs * 0.8; D.pill(ctx, q.x, y, t, 'rgba(239,71,111,.92)', fs); ctx.save(); ctx.font = `bold ${fs}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(t, q.x, y + 1); ctx.restore(); }
+          if (D && D.pill) { const t = enemyName(e) + ' · ' + (e.rad === 2 ? '5×5' : '3×3'), y = q.y + R + fs * 0.8; D.pill(ctx, q.x, y, t, 'rgba(239,71,111,.92)', fs); ctx.save(); ctx.font = `bold ${fs}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(t, q.x, y + 1); ctx.restore(); }
         }
       }
       const ring = (c, r, me) => {
@@ -4112,7 +4117,8 @@
   const onlySteps = (p, f) => (p && ONLY[f] ? p.steps.filter(s => ONLY[f].items.indexOf(s.item) >= 0) : []);
   // cities with planned Border Growth (sc.grow = order) → [{ ci, k, no }]
   const growCities = () => { const A = area(); return A.cities.filter(ci => ci.seq).map(ci => ({ ci, k: ci.k, no: selAt(ci.c, ci.r).grow })).sort((a, b) => a.no - b.no); };
-  const onlyAvail = p => Object.keys(ONLY).filter(f => (f === 'grow' ? growCities().length > 0 : onlySteps(p, f).length > 0));
+  // v53 (user): Border Growth is no "Show only" choice any more – it is always drawn on the plan
+  const onlyAvail = p => Object.keys(ONLY).filter(f => f !== 'grow' && onlySteps(p, f).length > 0);
   const onlyOn = p => (ui.only && onlyAvail(p).indexOf(ui.only) >= 0 ? ui.only : null);
   function drawForest(ctx, D, p, u, big, f) {
     const rad = clamp(u * 0.15, 6.5, 11), byTile = new Map();
@@ -4405,6 +4411,7 @@
     // v52 (E2): Border Growth filter – the growth overlay and on top the buildings of the growing cities (always visible)
     if (growOn) drawGrowOnly(ctx, D, u, big);
     else if (of) { drawForest(ctx, D, p, u, big, of); return; }
+    else if (growCities().length) drawGrowOnly(ctx, D, u, big); // v53: the planned Border Growth is part of the plan view
     const PC = growOn ? null : cmpPair(planResult()), CMP = PC ? planCompare(PC.shown, PC.other) : null;
     const cmpOut = (c, r) => { if (!CMP || !ui.cmp || ui.cmp === 'all') return false; const e = CMP.cat.get(key(c, r)); return ui.cmp === 'same' ? !(e && e.c === 'same') : !(e && e.c !== 'same'); };
     const TA = area(), VF = visFilter(p, TA, growOn);
