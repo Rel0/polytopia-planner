@@ -1,3 +1,7 @@
+> **Dec 2026 (v53):** the tile models below (random forests, `js/tilemodel-data.js`) are no longer used by the app – the tile
+> network `js/tilecnn.js` (`js/tilecnn.onnx`) replaced them, and `js/tilemodel-data.js` was deleted. The city detector
+> (`city.py` → `js/citymodel-data.js`) and the ruin detector (`ruin.py`) are still in use.
+
 # Tile terrain model
 
 The Market planner fills in the terrain of unmarked tiles from the screenshot. This runs fully in the

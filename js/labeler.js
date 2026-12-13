@@ -52,7 +52,11 @@ window.PP = window.PP || {};
     const k = S().labeler.sig + '|' + tileW().toFixed(2) + '|' + t.c + ',' + t.r;
     if (guessMemo.has(k)) return guessMemo.get(k);
     let g = { t: 'field', conf: 0 };
-    try { const p = PP.tilemodel && PP.tilemodel.classify(P, t.x, t.y, tileW()); if (p) g = { t: MODEL_MAP[p.terrain] || 'field', conf: p.conf }; } catch (e) { /* default */ }
+    // v53: the tile network's guess (js/tilecnn.js) once it is done for this board – not cached before that
+    const m = PP.tilecnn ? PP.tilecnn.current() : false, q = m && m.get(t.c + ',' + t.r);
+    if (!q) return g;
+    let b = 0; q.ter.forEach((v, i) => { if (v > q.ter[b]) b = i; });
+    const n = PP.tilecnn.TER[b]; g = { t: MODEL_MAP[n] || n, conf: q.ter[b] };
     guessMemo.set(k, g); return g;
   }
   function labelOf(P, L, t) {

@@ -2,7 +2,7 @@
 // that looks at each tile of the screenshot. Trained (PyTorch, outside this repo) on the labelled tiles of the
 // training screenshots + the user contributions (5-fold check by screenshot: land terrain 97 % right vs 88 % for the
 // random forests in js/tilemodel.js). Runs fully in the browser (ONNX Runtime Web, vendor/onnxruntime), no upload.
-// All tiles of a screenshot + grid are classified once, in the background; until then js/tilemodel.js answers.
+// All tiles of a screenshot + grid are classified once, in the background (the app shows "Recognising tiles…").
 // PP.tilecnn.lookup(P, g, sig) → Map("c,r" → { ter: Float32Array(8), res: Float32Array(5), bld: Float32Array(10) })
 //   | null (not ready yet – the run is started, onDone is called when it is finished) | false (not available)
 window.PP = window.PP || {};
@@ -32,7 +32,7 @@ window.PP = window.PP || {};
       session = await ort.InferenceSession.create(base + 'js/tilecnn.onnx?v=2', { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
       PP.tilecnn.stats.loadMs = Math.round(performance.now() - t0);
       return session;
-    })().catch(e => { console.warn('tilecnn: not available', e); failed = true; session = null; });
+    })().catch(e => { console.warn('tilecnn: not available', e); failed = true; session = null; notify(); });
     return loading;
   }
 
@@ -113,20 +113,32 @@ window.PP = window.PP || {};
     if (job !== my) return;
     job = null; done = { sig, src: P.src, map };
     PP.tilecnn.stats.tiles = all.length; PP.tilecnn.stats.net = tiles.length; PP.tilecnn.stats.runMs = Math.round(performance.now() - t0);
-    listeners.forEach(f => { try { f(); } catch (e) { console.warn(e); } });
+    notify();
   }
+  const notify = () => listeners.forEach(f => { try { f(); } catch (e) { console.warn(e); } });
 
   function lookup(P, g, sig) {
     if (failed || !PP.tilecnn.enabled) return false;
     if (done.sig === sig && done.src === P.src) return done.map;
-    if (!job || job.sig !== sig || job.src !== P.src) run(P, g, sig).catch(e => { console.warn('tilecnn run failed', e); job = null; });
+    if (!job || job.sig !== sig || job.src !== P.src) {
+      run(P, g, sig).catch(e => { console.warn('tilecnn run failed', e); job = null; failed = true; notify(); });
+      setTimeout(notify, 0);                         // the app shows "Recognising tiles…" now
+    }
     return null;
   }
 
+  // the results for the board as it is now (PP.state.grid + the screenshot) – same contract as lookup()
+  function current() {
+    const g = PP.state && PP.state.grid, P = PP.state && PP.state.board === 'image' && PP.board && PP.board.pixels ? PP.board.pixels() : null;
+    if (!g || !P) return false;
+    return lookup(P, g, [P.w, P.h, g.ox, g.oy, g.ux, g.uy, g.vx, g.vy].map(v => (+v).toFixed(2)).join(','));
+  }
+
   PP.tilecnn = {
-    TER, RES, BLD, lookup, init, stats: {},
+    TER, RES, BLD, lookup, current, init, stats: {},
     onDone(f) { listeners.add(f); },
     get busy() { return !!job; },
+    get failed() { return failed; },
     // ?cnn=0 in the address turns it off (compare with the old model)
     enabled: !/[?&]cnn=0\b/.test(location.search)
   };

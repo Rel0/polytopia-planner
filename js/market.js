@@ -1066,14 +1066,15 @@
   // terrain suggestion from the screenshot (only on request)
   const TERRAINS = ['field', 'forest', 'mountain', 'water', 'ocean', 'cloud', 'space'];
   // effective tile: { c, r, terrain, res, bld, stored, name?, cityId? } – unmarked tiles count as Empty
-  // v29: terrain of an unmarked tile from the screenshot (PP.tilemodel, in the browser) → { terrain, conf, sure }
-  // Cloud / space / foreign cities and villages count as unusable (water). Cached per screenshot + grid.
+  // v53: terrain of an unmarked tile from the screenshot (tile network js/tilecnn.js, in the browser) → { terrain, conf, sure }
+  // Cloud / space / foreign cities and villages count as unusable (water). Cached per screenshot + grid. The old random
+  // forests (js/tilemodel-data.js) are gone: until the network is done nothing is filled in ("Recognising tiles…").
   let autoMemo = { sig: '', m: new Map() };
   // v53: result of the tile network → the same shape as below. Thresholds from the 5-fold check by screenshot
   // (cnn/thr.py): terrain sure ≥ 0.9 → 91 % of the tiles, 1.5 % of them wrong; a resource / building only when the
   // network is sure (precision ≈ 85–97 % on hand-labelled tiles). Windmill / forge are not recognised reliably yet.
   const CNN = { SURE: 0.9, RES: { fruit: 0.8, crop: 0.6, metal: 0.8 }, BLD: { farm: ['field', 0.7], lumber: ['forest', 0.8], mine: ['mountain', 0.8], sawmill: ['field', 0.8], market: ['field', 0.7] } };
-  // v53: the network's resource / building probabilities in the shape of TM.subProbs (for the "what else could it be" list)
+  // v53: the network's resource / building probabilities in the shape the old models had (for the "what else could it be" list)
   function cnnSub(q, t) {
     if (t === 'field') { const f = q.res.fruit, c = q.res.crop, n = Math.max(0, 1 - f - c); const s = f + c + n || 1; return { res: { fruit: f / s, crop: c / s, none: n / s }, bld: { farm: q.bld.farm } }; }
     if (t === 'mountain') return { res: { metal: q.res.metal, none: 1 - q.res.metal } };
@@ -1094,14 +1095,18 @@
     else if (bld === 'mine') { res = 'ore'; resConf = Math.max(resConf, q.res[2]); }
     else if (bld && bld !== 'lumber') res = null;   // a building stands on the tile, no free resource
     const sub = { res: { fruit: q.res[0], crop: q.res[1], metal: q.res[2] }, bld: { farm: q.bld[2], lumber: q.bld[1] } };
-    return { terrain: t, model: m, conf: +conf.toFixed(3), probs: pr, bld, leaves: null, resConf, sure: conf >= CNN.SURE || m === 'edge', res: res ? [res] : [], cloud: m === 'cloud', cnn: sub, monument: bn === 'monument' && q.bld[bi] >= 0.7 };
+    return { terrain: t, model: m, conf: +conf.toFixed(3), probs: pr, bld, resConf, sure: conf >= CNN.SURE || m === 'edge', res: res ? [res] : [], cloud: m === 'cloud', cnn: sub, monument: bn === 'monument' && q.bld[bi] >= 0.7 };
   }
   if (PP.tilecnn) PP.tilecnn.onDone(() => { autoMemo = { sig: '', m: new Map() }; PP.board.redraw(); PP.app.refresh(); });
+  const gridSig = (P, g) => [P.w, P.h, g.ox, g.oy, g.ux, g.uy, g.vx, g.vy].map(v => (+v).toFixed(2)).join(',');
+  // the network's results for this screenshot + grid: Map | null (still recognising – started if needed) | false (none)
+  const cnnMap = () => (PP.tilecnn ? PP.tilecnn.current() : false);
+  const detecting = () => cnnMap() === null;
   function autoTerrain(c, r) {
-    const TM = PP.tilemodel, g = S().grid;
-    if (!TM || !TM.ready || !g || !PP.board || !PP.board.pixels || S().board !== 'image') return null;
+    const g = S().grid;
+    if (!g || !PP.board || !PP.board.pixels || S().board !== 'image') return null;
     const P = PP.board.pixels(); if (!P) return null;
-    const sig = [P.w, P.h, g.ox, g.oy, g.ux, g.uy, g.vx, g.vy].map(v => (+v).toFixed(2)).join(',');
+    const sig = gridSig(P, g);
     if (autoMemo.sig !== sig || autoMemo.src !== P.src) autoMemo = { sig, src: P.src, m: new Map() };
     const k = key(c, r);
     if (autoMemo.m.has(k)) return autoMemo.m.get(k);
@@ -1110,19 +1115,10 @@
     // v33: a tile whose centre is not on the screenshot is outside the map → Space (never part of a territory)
     if (!(ctr.x >= 0 && ctr.y >= 0 && ctr.x < P.w && ctr.y < P.h)) { out = { terrain: 'space', model: 'outside', conf: 1, sure: true, res: [] }; autoMemo.m.set(k, out); return out; }
     try {
-      // v53: the tile network (js/tilecnn.js) – all tiles at once in the background; the old model until it is done
-      const cm = PP.tilecnn ? PP.tilecnn.lookup(P, g, sig + '|' + P.w + 'x' + P.h) : false, cq = cm && cm.get(k);
-      if (cq) out = cnnTile(cq);
-      const p = out ? null : TM.classify(P, ctr.x, ctr.y, w);
-      if (p) {
-        // "outside" (space / map edge): only when the model is sure – unsure stays water (also not usable)
-        const t = /^(field|forest|mountain|water)$/.test(p.terrain) ? p.terrain : p.terrain === 'outside' && p.conf >= TM.SURE ? 'space' : 'water';
-        // v2 models: a resource is only filled in when the model is sure about it (crop / fruit on fields, metal on mountains)
-        const rs = p.res && p.resConf >= (p.res === 'crop' ? TM.CROP_SURE || 0.6 : p.res === 'fruit' ? TM.FRUIT_SURE || 0.6 : TM.RES_SURE || 0.7) ? (p.res === 'metal' ? 'ore' : p.res) : null; // v3: crop from 0.6
-        // v4 models: an existing Farm / Lumber Hut when the model is sure enough (only on the matching terrain)
-        const bld = p.bld && p.bldProb >= (TM.BLD_SURE || 0.5) && ((p.bld === 'farm' && t === 'field') || (p.bld === 'lumber' && t === 'forest')) ? p.bld : null;
-        out = { terrain: t, model: p.terrain, conf: p.conf, probs: p.probs || null, bld, leaves: p.leaves || null, resConf: p.resConf || 0, sure: p.conf >= (t === 'forest' ? TM.FOREST_SURE || TM.SURE : TM.SURE), res: rs && RES_TER[rs] === t ? [rs] : [], cloud: p.terrain === 'cloud' };
-      }
+      // v53: the tile network (js/tilecnn.js) – all tiles at once in the background; nothing until it is done
+      const cm = cnnMap(), cq = cm && cm.get(k);
+      if (!cq) return null;                        // not cached: comes once the network is done
+      out = cnnTile(cq);
       // v52: a ruin on the tile (template match, js/ruinmodel.js) – the terrain under it is often guessed wrong and the
       // rubble looks like fruit, so the tile is "please check" and gets no resource / building from the detection
       const RM = PP.ruinmodel;
@@ -2199,6 +2195,7 @@
   }
   function planResult() {
     const m = M(); if (!selCities().length) return null;
+    if (detecting()) return { pending: true, detecting: true }; // v53: no plan on half-known tiles
     const sig = planSig();
     if (cache && sig === cacheSig) return cache;
     // v49: the plan saved with this game, for exactly this board
@@ -2777,6 +2774,10 @@
     mapActClick,
     hintFade: () => ui.step === 3 && !ui.only,
     hint() {
+      // v53: the tile network is still at work (a few seconds) – the tiles are filled in when it is done
+      const det = detecting();                     // also starts the network once there is a screenshot + grid
+      if (det && !ui.borders && !ui.chk && ui.step !== 1 && selCities().length) return '🔍 Recognising the tiles on your screenshot…';
+      if (ui.step === 2 && !ui.brush && !ui.chk && cnnMap() === false && S().board === 'image' && S().grid && PP.tilecnn && PP.tilecnn.failed) return 'Automatic recognition is not available on this device – pick a brush and tap tiles';
       if (ui.step === 1 || !selCities().length) {
         if (ui.borders) { const A = area(), ek = editCityK(A), ci = A.cities.find(x => key(x.c, x.r) === ek); return ci ? 'Editing ' + cityName(ci, ci.k) + ': tap a tile to give it to ' + cityName(ci, ci.k) + ' · tap one of its tiles to remove it' : ''; }
         return selCities().length ? 'Tap a city: 3×3 → 5×5 → enemy → off · wrong tile? tap the right one' : 'Tap your own cities (the city tile) to plan their Markets';
@@ -3063,6 +3064,7 @@
     return { inc, spent, left };
   }
   function keyLine(p, res) {
+    if (res && res.detecting) return '<span class="mk-spin"></span><b>Recognising tiles…</b> <small>on your screenshot</small>';
     if (res && res.pending) return '<span class="mk-spin"></span><b>Searching all plans…</b> <small>exact search</small>';
     if (res && res.tooBig) return '<b>Too many possibilities</b> <small>– see below</small>';
     if (!p) return '<b>No income possible</b> <small>– check the tiles and the options below</small>';
@@ -3378,13 +3380,13 @@
   // v50: what else the tile could be, most likely first (the model's terrain probabilities × the resource / building
   // models for that terrain) – instead of always the same four terrains. → [{ t, res, bld, p }] without what is shown now
   function chkCands(x) {
-    const a = autoTerrain(x.c, x.r), TM = PP.tilemodel, g = S().grid, P = PP.board && PP.board.pixels ? PP.board.pixels() : null;
-    if (!a || !a.probs || !TM || !TM.subProbs || !P || !g) return null;
-    const ctr = PP.grid.center(x.c, x.r), w = Math.abs(g.ux - g.vx), pr = a.probs, out = [];
+    const a = autoTerrain(x.c, x.r);
+    if (!a || !a.probs || !a.cnn) return null;
+    const pr = a.probs, out = [];
     const add = (t, res, bld, p) => { if (p >= 0.02) out.push({ t, res, bld, p }); };
     for (const t of ['field', 'forest', 'mountain', 'water', 'cloud']) {
       const pt = (pr[t] || 0) + (t === 'water' ? pr.outside || 0 : 0); if (pt < 0.02) continue;
-      const sub = t !== 'field' && t !== 'forest' && t !== 'mountain' ? null : a.cnn ? cnnSub(a.cnn, t) : TM.subProbs(P, ctr.x, ctr.y, w, t);
+      const sub = t !== 'field' && t !== 'forest' && t !== 'mountain' ? null : cnnSub(a.cnn, t);
       if (t === 'field' && sub && sub.res) {
         const pf = (sub.bld && sub.bld.farm) || 0, rp = sub.res;
         add(t, ['crop'], 'farm', pt * pf); add(t, ['crop'], null, pt * (1 - pf) * (rp.crop || 0));
