@@ -2824,9 +2824,9 @@
         return;
       }
       if (ui.step === 2) {
-        if (phase === 'start') { ui.sim = null; ui.paint = { on: !brushOn(ui.brush, cellAt(t.c, t.r)), done: new Set(), first: true }; paintAt(t.c, t.r); }
+        if (phase === 'start') { ui.paint = { on: !brushOn(ui.brush, cellAt(t.c, t.r)), done: new Set(), first: true }; paintAt(t.c, t.r); }
         else if (phase === 'move' && ui.paint) paintAt(t.c, t.r);
-        else if (ui.paint) { if (phase === 'end') paintAt(t.c, t.r); const P0 = ui.paint; ui.paint = null; if (phase === 'end' && P0.on && P0.done.size) simPropose(null, null, ui.brush); PP.app.commit(); return; }
+        else if (ui.paint) { if (phase === 'end') paintAt(t.c, t.r); ui.paint = null; PP.app.commit(); return; }
         PP.board.redraw();
       }
     },
@@ -2845,17 +2845,11 @@
         } else tapCity(t.c, t.r);
         PP.app.commit(); return;
       }
-      if (ui.step === 2 && ui.sim) {
-        const k = key(t.c, t.r);
-        if (ui.sim.keys.has(k)) { ui.sim.keys.delete(k); ui.sim.out.add(k); PP.app.refresh(); return; }
-        if (ui.sim.out.has(k)) { ui.sim.out.delete(k); ui.sim.keys.add(k); PP.app.refresh(); return; }
-      }
       if (ui.step === 2 && ui.brush) {
         if (!inPaint(t.c, t.r)) { toast('Outside the cities’ territories – change them in ① Cities'); return; }
         ui.paint = null;
         const x0 = cellAt(t.c, t.r), on = !brushOn(ui.brush, x0);
         applyBrush(t.c, t.r, ui.brush, on);
-        if (on) simPropose(t.c, t.r, ui.brush); else ui.sim = null;
         // v44: say whose tile it is
         { const A = area(), o = A.ownerOf(t.c, t.r), ci = A.cities[o];
           toast((ci ? cityName(ci, o) : inRing(t.c, t.r) ? 'Border Growth ring' : 'Outside the territories') + ' · ' + t.c + '/' + t.r, 1200); }
@@ -3113,8 +3107,6 @@
       // v33: brushes grouped by what belongs together (16 = two rows of 8), the Plan button as a wide row below
       h += `<div data-peek="tiles">${stepsHtml()}` +
         `<div class="mk-pal all">` + PAL_ORDER.map(bt).join('') + '</div>' +
-        // v52 (user): the "… too?" switch sits right above "Show the plan"
-        `<button class="mk-opt wide ${M().noSpread ? '' : 'on'}" data-a="spread" style="margin:8px 0 0"><span class="bx">${M().noSpread ? '' : '✓'}</span><span>🪄 Offer similar-looking tiles<small>after you change a tile: “… too?”</small></span></button>` +
         '<button class="mk-btn pri mk-plan" data-step="3">Show the plan</button></div>' +
         // v37: the explanation is below the collapsed panel (Less shows only up to "Show the plan")
         chkPanelHtml();
@@ -3362,9 +3354,7 @@
   function chkGo() {
     const l = unsureList();
     if (!l.length) { ui.chk = null; ui.sel = null; if (PP.drawer && PP.drawer.open) PP.drawer.open(); toast(ui.chkSkip && ui.chkSkip.size ? 'No more tiles with ? (skipped ones stay)' : '✓ All tiles with ? checked'); PP.app.refresh(); return; }
-    // v51: while "… too?" is offered, the next tile is one of the offered look-alikes (not some crop elsewhere)
-    const simK = ui.sim && ui.sim.keys.size ? ui.sim.keys : null, simX = simK && (l.find(q => simK.has(key(q.c, q.r))) || (() => { const [c, r] = simK.values().next().value.split(',').map(Number); return cellAt(c, r); })());
-    const x = simX || l[0]; ui.chk = { c: x.c, r: x.r, n: l.length, edit: false }; ui.sel = null; ui.hl = null;
+    const x = l[0]; ui.chk = { c: x.c, r: x.r, n: l.length, edit: false }; ui.sel = null; ui.hl = null;
     if (PP.drawer && PP.drawer.isOverlay() && PP.drawer.isOpen() && !PP.drawer.isPeek()) PP.drawer.close();
     PP.app.refresh();
     // v49: the tile and its neighbours in the free part of the map (above the bar / the panel)
@@ -3412,33 +3402,7 @@
     if (ui.chk.edit) return `<div class="chkbar">${close}<span class="ma-tx"><b>What is it?</b><br><small>Tap a brush in the panel · ${ui.chk.n} to check · ${x.c}/${x.r}</small></span><button class="ma-alt" data-ma="chkskip" title="Leave this tile for later">Skip</button></div>`;
     return `<div class="chkbar">${close}<button class="ma-ok" data-ma="chkok" title="Yes, that's right" aria-label="Yes, that's right">✓</button><span class="ma-tx"><b>${cellText(x)}?</b><br>${sub}</span><button class="ma-no" data-ma="chkedit" title="No – pick what it is" aria-label="No – pick what it is">✗</button></div>`;
   }
-  // v49 "similar tiles follow", v51 "mark one, the look-alikes follow": after you mark a tile with a terrain brush, the
-  // unmarked tiles that still need work (the model says something else or is unsure) and that the model gives at least
-  // SIM_P for that terrain are offered for the same change – also when your tile was already detected right.
-  // Measured on 123 labelled screenshots (each left out of the training), one tap on a tile that needed work: ~11 tiles
-  // offered, 82 % right (forest: 85 %), they cover ~60 % of the other tiles of that terrain that need work, and a tile the
-  // model already had right is practically never offered for something else. Old rule (shared leaves ≥ 0.6) offered
-  // 0.1 tiles per tap. Still an offer you check (tap a tile to leave it out).
-  const SIM_P = 0.4, SIM_T = ['field', 'forest', 'mountain', 'water'];
-  function simPropose(c, r, ter) {
-    ui.sim = null;
-    if (SIM_T.indexOf(ter) < 0 || M().noSpread) return;
-    const keys = new Set(), seen = new Set(c == null ? [] : [key(c, r)]);
-    for (const x of areaCells().concat(ringCells())) {
-      const k = key(x.c, x.r); if (seen.has(k)) continue; seen.add(k);
-      if (x.stored || x.terrain === 'city' || x.cloud) continue;
-      const b = autoTerrain(x.c, x.r); if (!b || !b.probs) continue;
-      if (b.terrain === ter && b.sure) continue;                 // already shown as that, and sure → nothing to do
-      if (b.terrain !== ter && b.conf >= 0.9) continue;          // the model is very sure it is something else
-      if ((b.probs[ter] || 0) >= SIM_P) keys.add(k);
-    }
-    if (keys.size) ui.sim = { ter, keys, out: new Set() };
-  }
-  function simActHtml() {
-    const n = ui.sim.keys.size;
-    return `<span class="ma-tx"><b>🪄 ${plural(ui.sim.keys.size + ui.sim.out.size, 'similar tile', 'similar tiles')} – ${esc(nm(ui.sim.ter))} too?</b><br><small>they look like it on your screenshot · tap a tile to leave it out</small></span>` +
-      `<button class="ma-ok" data-ma="simok" ${n ? '' : 'disabled'}>✓ ${n}</button><button class="ma-alt" data-ma="simno" title="No">✕</button>`;
-  }
+  // v53 (user): the "similar tiles – … too?" offer after marking a tile is gone – you only confirm ✓ / ✗ the tile itself
   // v49: the ? tiles in the panel – check one by one, or per kind: show them, confirm them all
   function chkPanelHtml() {
     const l = unsureList(); if (!l.length) return '';
@@ -3449,7 +3413,6 @@
     return h + '</div>';
   }
   function stepActHtml() {
-    if (ui.step === 2 && ui.sim) return simActHtml();
     if (ui.step === 2 && ui.chk) return chkActHtml();
     if (!PP.drawer || (PP.drawer.isOpen() && !PP.drawer.isPeek())) return '';
     if (ui.step === 1) {
@@ -3463,7 +3426,7 @@
   }
   // v49: the bar can be folded into a small button (it is in the way of the map at times) – S().ui.barMin
   function mapActHtml() {
-    if (ui.step === 2 && (ui.sim || ui.chk)) return stepActHtml(); // checking tiles: always open
+    if (ui.step === 2 && ui.chk) return stepActHtml(); // checking tiles: always open
     const h = mapActOpen(); if (!h) return '';
     if (ui.step !== 3) return h; // ① / ②: only shown with the panel folded – that one stays
     if (M().opts.elyrion && elyShow(curPlan(planResult())) === 'B') return ''; // only Sanctuaries shown: no Market steps
@@ -3534,13 +3497,6 @@
       PP.app.refresh(); return;
     }
     if (b.dataset.ma === 'barmin' || b.dataset.ma === 'barmax') { S().ui.barMin = b.dataset.ma === 'barmin'; PP.app.commit(); return; }
-    if (b.dataset.ma === 'simok' && ui.sim) {
-      const S0 = ui.sim; S0.keys.forEach(k => { const [c, r] = k.split(',').map(Number), a = autoTerrain(c, r), keep = a && a.terrain === S0.ter; storeTile(c, r, { terrain: S0.ter, res: keep ? a.res || [] : [], bld: keep ? a.bld || null : null, bulk: true }); });
-      ui.sim = null; PP.app.commit(); toast(plural(S0.keys.size, 'tile', 'tiles') + ' changed to ' + nm(S0.ter));
-      if (ui.chk && cellAt(ui.chk.c, ui.chk.r).stored) chkGo(); // checking one by one: on to the next tile
-      return;
-    }
-    if (b.dataset.ma === 'simno') { ui.sim = null; PP.app.refresh(); return; }
     if (b.dataset.ma === 'chknext') { ui.chkSkip = new Set(); chkGo(); return; }
     if (b.dataset.ma === 'chkend') { ui.chk = null; ui.sel = null; PP.app.refresh(); return; }
     if (b.dataset.ma === 'chkdone' && ui.chk) { chkGo(); return; }
@@ -3551,10 +3507,10 @@
       const x = cellAt(ui.chk.c, ui.chk.r), nt = b.dataset.ma === 'chkok' ? x.terrain : b.dataset.t;
       if (b.dataset.full) storeTile(x.c, x.r, { terrain: nt, res: b.dataset.res ? b.dataset.res.split(',') : [], bld: b.dataset.bld || null, bulk: false });
       else chkStore(x, nt, false);
-      simPropose(x.c, x.r, nt); PP.app.commit(); chkGo(); return; // v51: also when you confirm – the look-alikes are offered
+      PP.app.commit(); chkGo(); return;
     }
     if (b.dataset.ma === 'step') {
-      ui.step = +b.dataset.to; ui.sel = null; ui.only = null; ui.chk = null; ui.hl = null; ui.sim = null; ui.view = null; ui.borders = false;
+      ui.step = +b.dataset.to; ui.sel = null; ui.only = null; ui.chk = null; ui.hl = null; ui.view = null; ui.borders = false;
       PP.app.refresh(); requestAnimationFrame(ui.step === 3 ? fitPlan : fitRegion); return;
     }
     if (b.dataset.ma === 'open') { if (PP.drawer && PP.drawer.open) PP.drawer.open(); return; }
@@ -3608,7 +3564,7 @@
     const b = ev.target.closest('button,[data-go]'); if (!b || b.disabled) return;
     const d = b.dataset, m = M();
     if (d.step) {
-      ui.step = +d.step; ui.sel = null; ui.only = null; ui.chk = null; ui.hl = null; ui.sim = null; ui.view = null; if (ui.step !== 1) ui.borders = false;
+      ui.step = +d.step; ui.sel = null; ui.only = null; ui.chk = null; ui.hl = null; ui.view = null; if (ui.step !== 1) ui.borders = false;
       PP.app.refresh();
       requestAnimationFrame(ui.step === 3 ? fitPlan : fitRegion);
       return;
@@ -3635,9 +3591,8 @@
     if (d.brush && ui.step === 2 && ui.chk) {
       // v49: while checking, a brush changes the tile being checked (tap again = take it off, like painting)
       const x = cellAt(ui.chk.c, ui.chk.r), on = !brushOn(d.brush, x); applyBrush(ui.chk.c, ui.chk.r, d.brush, on);
-      if (on) simPropose(ui.chk.c, ui.chk.r, d.brush);
       const t = S().tiles[key(ui.chk.c, ui.chk.r)]; if (t) t.bulk = false;
-      PP.app.commit(); if (on && ui.sim && !ui.chk.edit) chkGo(); return;
+      PP.app.commit(); return;
     }
     if (d.paltab) { (S().ui || (S().ui = {})).palTab = d.paltab; PP.app.refresh(); return; }
     if (d.brush) { ui.brush = ui.brush === d.brush ? null : d.brush; PP.app.refresh(); return; }
@@ -3706,7 +3661,6 @@
     if (a === 'fadeBuilt') { ui.fadeBuilt = !ui.fadeBuilt; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
     if (d.fold) { const u = S().ui || (S().ui = {}); u.fold = Object.assign({}, u.fold, { [d.fold]: !!(u.fold && u.fold[d.fold] === false) }); PP.app.commit(); return; }
-    if (a === 'spread') { M().noSpread = !M().noSpread; if (M().noSpread) ui.sim = null; PP.app.commit(); return; }
     if (a === 'chkStart') { ui.chkSkip = new Set(); chkGo(); return; }
     if (a === 'growthMenu') { ui.growMenu = !ui.growMenu; PP.app.refresh(); return; }
     if (a === 'growQuick') { M().growQuick = M().growQuick !== true; PP.app.commit(); return; }
@@ -4068,10 +4022,6 @@
       ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8; ctx.fillStyle = '#0b1a33'; ctx.fill(); ctx.shadowBlur = 0;
       ctx.lineWidth = 2; ctx.strokeStyle = '#4cc9f0'; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, q.x, ly + th / 2 + 1); ctx.restore();
-    }
-    if (ui.step === 2 && ui.sim) {
-      for (const k of ui.sim.keys) { const [c, r] = k.split(',').map(Number); ctx.save(); diamondPath(ctx, c, r, 0.98); ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 10; ctx.lineWidth = 4; ctx.strokeStyle = '#c084fc'; ctx.stroke(); ctx.restore(); }
-      for (const k of ui.sim.out) { const [c, r] = k.split(',').map(Number); diamondPath(ctx, c, r, 0.9); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(200,200,220,.7)'; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]); }
     }
     if (ui.step === 2 && ui.hl) for (const k of ui.hl) { const [c, r] = k.split(',').map(Number); diamondPath(ctx, c, r, 1); ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffb703'; ctx.stroke(); }
     if (ui.sel && !(ui.step === 3 && actOnSel())) { diamondPath(ctx, ui.sel.c, ui.sel.r, 1); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); }
