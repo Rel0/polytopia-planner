@@ -28,11 +28,12 @@
 <body>
 <a class="back" href="./">‹ Back to the Polytopia Planner</a>
 <h1>Privacy Policy</h1>
-<small>Last updated: 7 November 2026</small>
+<small>Last updated: 13 December 2026</small>
 
 <div class="box">
   <p><b>Short version:</b> no cookies, no tracking, no ads, no account. Your screenshots and plans stay on your device –
-  unless you choose to <b>help improve the detection</b> (section 6), which is off until you say yes.
+  unless you choose to <b>help improve the detection</b> (section 6), which is off until you say yes, or to <b>sync a game
+  between your own devices</b> (section 7) – then it passes the server encrypted and is deleted there after 2 days.
   The web server only keeps a short log with <b>shortened</b> IP addresses for 14 days.</p>
 </div>
 
@@ -56,7 +57,7 @@ data and not passed on, except as far as the hosting provider processes it on my
 <h2>3. Your screenshots and plans stay on your device</h2>
 <p>Screenshots you load, units, drawings, notes and plans are processed <b>only in your browser</b> and saved in its local storage
 (localStorage / IndexedDB) so they are still there next time. They are <b>not uploaded</b> to the server – except if you
-agree to help improve the detection (section 6).
+agree to help improve the detection (section 6) or sync a game between your devices (section 7, encrypted).
 The text recognition for stars / income / turn also runs entirely in your browser; its program files are loaded from this server.
 You can delete everything with <b>Menu → Clear everything</b> or by clearing the website data in your browser.</p>
 
@@ -85,13 +86,27 @@ at the latest after 3 years. Legal basis: your consent, Art. 6(1)(a) GDPR.</p>
 <b>delete your contributions</b> (your device remembers which ones it sent). Since contributions are anonymous, I can otherwise not tell
 which ones are yours.</p>
 
-<h2>7. Your rights</h2>
+<h2 id="sync">7. Syncing a game between your devices (optional)</h2>
+<p>Under <b>Menu → Games → Sync with another device</b> you can link two of your devices (e.g. phone and computer). Only then the
+game you choose (screenshot, marks, plans, notes) is sent to this server so the other device can fetch it, and every later change of
+that game too.</p>
+<ul>
+  <li>Everything is <b>encrypted on your device</b> before it is sent. The key is only in the QR code / link you show your other device
+  (the part after “#”, which browsers never send to a server). The server stores only unreadable data under a number derived from the
+  key – <b>I cannot read your game</b>.</li>
+  <li>The server keeps it <b>at most 2 days after the last change</b>, then deletes it automatically. Your game stays on your devices.</li>
+  <li>No account, no IP address and no request log is kept by the sync program (only the normal web server log of section 2 applies).</li>
+</ul>
+<p>Whoever has the link can see and change the synced game – keep it to yourself. You can stop syncing any time on each device
+(same menu). Legal basis: you asked for it (Art. 6(1)(b) GDPR).</p>
+
+<h2>8. Your rights</h2>
 <p>Under the GDPR you have the right to access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction of processing
 (Art. 18), data portability (Art. 20) and to object to processing (Art. 21). Because IP addresses are shortened before they are
 saved, I can usually not assign log entries to a person. Just write to the e-mail address above.
 You also have the right to lodge a complaint with a data protection supervisory authority.</p>
 
-<h2>8. Changes</h2>
+<h2>9. Changes</h2>
 <p>If the website changes (for example new features), this policy will be updated. The current version is always on this page.</p>
 
 <p style="margin-top:30px"><a href="./">‹ Back to the Polytopia Planner</a></p>

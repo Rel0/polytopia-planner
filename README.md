@@ -31,6 +31,9 @@ python3 serve.py          # http://localhost:8000 – also prints your LAN addre
 | `index.html`, `css/`, `js/` | the app (`js/main.js` is the entry point) |
 | `icons/`, `og-image.png` | app icons (own artwork) |
 | `vendor/tesseract/` | self-hosted Tesseract.js for OCR (Apache-2.0) |
+| `vendor/onnxruntime/` | ONNX Runtime Web for the tile detection network (MIT) |
+| `vendor/sync/` | TweetNaCl.js (public domain) and qrcode-generator (MIT) for the device sync |
+| `server/` | small services on the VPS: training contributions, device sync |
 | `docs/` | design notes / specs from development |
 | `release.sh` | copies the files the website needs into `dist/` |
 | `deploy.sh` | uploads `dist/` to a server via SSH (needs `deploy.env`, see `deploy.env.example`) |

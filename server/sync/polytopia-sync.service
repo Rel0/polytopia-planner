@@ -1,0 +1,17 @@
+[Unit]
+Description=Polytopia Planner – sync between a player's own devices (encrypted, kept 2 days)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/polytopia-sync/server.py
+DynamicUser=yes
+StateDirectory=polytopia-sync
+Environment=PORT=8092
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

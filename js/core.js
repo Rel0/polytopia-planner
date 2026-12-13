@@ -76,6 +76,7 @@ window.PP = window.PP || {};
       catch (e) { console.warn('save failed', e); if (!saveFailed) { saveFailed = true; PP.ui && PP.ui.toast && PP.ui.toast('⚠ Could not save – the browser storage is full. Delete old games in Menu › Games.', 6000); } }
     }
     clearTimeout(mirrorTimer); mirrorTimer = setTimeout(() => mirrorGame(json), stale ? 0 : 1500);
+    if (!stale && PP.gameIO && PP.gameIO.onSaved) { try { PP.gameIO.onSaved(); } catch (e) { console.warn(e); } } // v53 device sync
   }
   let ownWrite = null;
   // v32 undo: every save compares the state (without the view settings in .ui) with the last one; a change puts the
@@ -171,7 +172,9 @@ window.PP = window.PP || {};
   // the open game is also kept in its own slot (what "Open" reads) – so nothing is lost if the shared slot gets mixed up
   // the screenshot of this tab's game: its own slot, and the shared one unless another tab has taken over
   // v52 (A1): check that the screenshot really is in storage – else say so right away (not only next time)
+  let imgVer = 0; // v53: a new screenshot (device sync uploads it once)
   async function storeImg(blob) {
+    imgVer++;
     const a = MY_GAME ? idb.set('img.' + MY_GAME, blob) : Promise.resolve(true), b = !stale ? idb.set('img', blob) : Promise.resolve(true);
     const ok = (await a) && (await b);
     const back = ok ? await idb.get(MY_GAME ? 'img.' + MY_GAME : 'img') : null;
@@ -300,6 +303,7 @@ window.PP = window.PP || {};
       <p class="note" style="margin-top:0">Keep several games apart (e.g. a few 24 h games) – each with its own screenshot, units, plans and notes.</p>
       <div class="games">${g.list.slice().sort((a, b) => (b.id === g.cur) - (a.id === g.cur) || b.t - a.t).map(row).join('')}</div>
       <button class="btn block" data-g="new">＋ New game</button>
+      <button class="btn block" data-g="sync">🔗 Sync with another device${PP.sync && PP.sync.linked() ? ' <small>· on</small>' : ''}</button>
       <div class="gx"><button class="btn" data-g="export">⤴ Export this game</button><button class="btn" data-g="import">⤵ Import a game</button></div>
       <p class="note" style="margin-top:4px">Export makes one file (screenshot, marks, plan, notes) – open it with Import on another phone or computer.</p>
       <p class="note">Saved on this device only (this browser).</p>`,
@@ -329,6 +333,7 @@ window.PP = window.PP || {};
         if (!(await parkCurrent(g))) { toast('⚠ Could not save this game first – not switching (storage full?)', 6000); return; }
         await openGame(g, id); return;
       }
+      if (a === 'sync') { if (PP.sync) PP.sync.open(); return; }
       if (a === 'export') { exportGame(g); return; }
       if (a === 'import') { importGame(g); return; }
       if (a === 'save') { const ok = await parkCurrent(g); saveGames(g); toast(ok ? '💾 Saved' : '⚠ Could not save (storage full?)', 3000); openGames(); return; }
@@ -344,6 +349,55 @@ window.PP = window.PP || {};
     });
   }
   const curGameName = () => { try { const g = JSON.parse(localStorage.getItem(GAMES_KEY)); const e = g && g.list && g.list.find(x => x.id === g.cur); return e ? e.name : null; } catch (e) { return null; } };
+
+  // ---------------------------------------------------------------- v53 device sync (js/sync.js) – what it needs from here
+  // The game state without this device's view settings (ui); only the tribe colour and the turn go along.
+  const SYNC_UI = ['myColor', 'turn'];
+  PP.gameIO = {
+    get id() { return MY_GAME; },
+    get imgVer() { return imgVer; },
+    get busy() { return stale || switching; },
+    name: () => curGameName(),
+    toast: (t, ms) => toast(t, ms),
+    payload() {
+      const ui = {}; SYNC_UI.forEach(k => { if (S().ui[k] !== undefined) ui[k] = S().ui[k]; });
+      return Object.assign({}, S(), { ui, gameId: null });
+    },
+    async imageBlob() { return S().board === 'image' ? (MY_GAME && (await idb.get('img.' + MY_GAME))) || (!stale ? await idb.get('img') : null) : null; },
+    // a newer state (and maybe screenshot) from the other device: replaces this game, keeps this device's view
+    async applyRemote(remote, blob) {
+      const s = Object.assign({}, remote), ui = Object.assign({}, S().ui);
+      SYNC_UI.forEach(k => { if (remote.ui && remote.ui[k] !== undefined) ui[k] = remote.ui[k]; });
+      s.ui = ui; fillDefaults(s, defaults()); s.gameId = MY_GAME;
+      if (!blob && s.board === 'image' && !img) s.board = null;
+      PP.state = s; sanitize(); clearUndo();
+      if (blob) {
+        if (MY_GAME) await idb.set('img.' + MY_GAME, blob);
+        if (!stale) await idb.set('img', blob);
+        await loadImageBlob(blob, false);
+      }
+      saveNow(); refresh();
+    },
+    // a game from the other device as a new game here (then opened – the page reloads)
+    async addGame(name, remote, blob, onId) {
+      const g = gamesList();
+      if (!(await parkCurrent(g))) return false;
+      const nid = gid(), st = Object.assign({}, remote, { gameId: nid }), ui = Object.assign({}, S().ui);
+      SYNC_UI.forEach(k => { if (remote.ui && remote.ui[k] !== undefined) ui[k] = remote.ui[k]; });
+      st.ui = ui;
+      if (blob) { if (!(await idb.set('img.' + nid, blob))) st.board = null; } else if (st.board === 'image') st.board = null;
+      if (!(await idb.set('game.' + nid, JSON.stringify(st)))) return false;
+      const used = new Set(g.list.map(x => x.name)); let nm = String(name || 'Synced game').slice(0, 36); if (used.has(nm)) nm += ' (synced)';
+      g.list.push({ id: nid, name: nm, t: Date.now(), thumb: null });
+      if (onId) onId(nid);
+      await openGame(g, nid);
+      return true;
+    },
+    // open one of the games on this device (the one linked to a sync link that was opened again)
+    async openId(id) { const g = gamesList(); if (id === MY_GAME) return; if (!(await parkCurrent(g))) return; await openGame(g, id); },
+    hasGame: id => gamesList().list.some(x => x.id === id),
+    games: () => openGames(),
+  };
 
   // ---------------------------------------------------------------- find
   PP.find = {

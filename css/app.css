@@ -504,3 +504,6 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 .mk .mk-lock{margin:0 0 10px;padding:10px 12px;border:2px solid #ffb703;background:rgba(255,183,3,.12);font-size:13px;line-height:1.45}
 .mk .mk-lock small{display:block;margin-top:3px;opacity:.8}
 .mk .mk-lock-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+/* v53 device sync: QR code */
+.sync-qr{display:flex;justify-content:center;margin:10px 0}
+.sync-qr svg{width:min(260px,70vw);height:auto;background:#fff;border-radius:8px}
