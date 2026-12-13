@@ -742,7 +742,7 @@ window.PP = window.PP || {};
   // v29: the label tool (training data for the tile detection) only with ?label in the URL
   try { if (new URLSearchParams(location.search).has('label')) TOOLS.push({ id: 'label', icon: ICO('<path d="M3 12V4h8l10 10-8 8Z"/><circle cx="7.5" cy="8.5" r="1.4"/>'), label: 'Label' }); } catch (e) { /* no URL */ }
   const TOOL_IDS = TOOLS.map(t => t.id);
-  const MODE_LABELS = { units: 'Units', cost: 'Costs', draw: 'Draw', market: 'Market', notes: 'Notes', label: 'Label', calibrate: 'Grid', align: 'Update screenshot' };
+  const MODE_LABELS = { units: 'Units', cost: 'Costs', draw: 'Draw', market: 'Market', notes: 'Notes', label: 'Label', calibrate: 'Grid', align: 'Update screenshot', crop: 'Crop screenshot' };
   const toolInfo = id => TOOLS.find(t => t.id === id) || { id, icon: (registry[id] || {}).icon || '🧰', label: (registry[id] || {}).label || MODE_LABELS[id] || id };
   const firstTool = () => TOOL_IDS.find(id => registry[id]) || 'idle';
   // v49: which tool opens first (app start and after a new screenshot) – '' = the one used last. A device setting,
@@ -1505,7 +1505,7 @@ window.PP = window.PP || {};
         const unsure = lastDetect && lastDetect.conf != null && lastDetect.conf < 0.6;
         el.innerHTML = `
           <div class="calok"${unsure ? ' style="background:rgba(255,170,0,.14)"' : ''}><b${unsure ? ' style="color:#ffb703"' : ''}>${unsure ? 'Grid detected – not quite sure, please check' : 'Grid detected automatically ✓ – does it fit?'}</b></div>
-          <div class="btnrow big"><button data-cal="tune">✏️ Adjust</button><button class="primary" data-cal="done">✓ Looks good</button></div>`;
+          <div class="btnrow big"><button data-cal="tune">✏️ Adjust</button>${isImg ? '<button data-cal="crop">✂️ Crop</button>' : ''}<button class="primary" data-cal="done">✓ Looks good</button></div>`;
       } else if (cal.step === 1 || cal.step === 2) {
         const st = n => (cal.step === n ? 'cur' : cal.step > n ? 'done' : '');
         const fig = `<svg class="calfig" width="150" height="46" viewBox="0 0 150 46" aria-hidden="true">
@@ -1543,6 +1543,7 @@ window.PP = window.PP || {};
         if (a === 'half' || a === 'dbl') { calScale(a === 'dbl' ? 2 : 0.5); return; }
         if (a === 'restart') { calReset(1); refresh(); }
         else if (a === 'tune') { calReset('tune'); refresh(); }
+        else if (a === 'crop') startCrop();
         else if (a === 'done') calDone();
         else if (a === 'auto') {
           // reuse the detection of this screenshot if there is one (same result, no wait)
@@ -1882,6 +1883,94 @@ window.PP = window.PP || {};
       if (pad) bindPad(pad, (dx, dy) => { if (al) { al.tx += dx; al.ty += dy; } }, () => {});
     },
   });
+  // ---------------------------------------------------------------- v53 crop the screenshot (tester: "only the part I need")
+  // Drag the corners (or the frame) to keep a part of the picture; ✓ cuts it out. The grid moves with the picture
+  // (X_new = X_old − x0), so every mark stays on its tile – like "Update screenshot".
+  let cr = null; // { x0, y0, x1, y1, back, drag }
+  function startCrop() {
+    if (!img || S().board !== 'image') return;
+    cr = { x0: 0, y0: 0, x1: img.naturalWidth, y1: img.naturalHeight, back: PP.modes.current };
+    PP.modes.set('crop'); needFit = true; fit();
+  }
+  function endCrop(take) {
+    const c0 = cr; if (!c0) return;
+    cr = null;
+    const back = () => PP.modes.set(c0.back && registry[c0.back] ? c0.back : firstTool());
+    const x0 = Math.max(0, Math.round(Math.min(c0.x0, c0.x1))), y0 = Math.max(0, Math.round(Math.min(c0.y0, c0.y1)));
+    const x1 = Math.min(img.naturalWidth, Math.round(Math.max(c0.x0, c0.x1))), y1 = Math.min(img.naturalHeight, Math.round(Math.max(c0.y0, c0.y1)));
+    if (!take || (x0 === 0 && y0 === 0 && x1 === img.naturalWidth && y1 === img.naturalHeight)) { back(); PP.board.redraw(); return; }
+    if (x1 - x0 < 40 || y1 - y0 < 40) { back(); toast('That part is too small'); return; }
+    const cv = document.createElement('canvas'); cv.width = x1 - x0; cv.height = y1 - y0;
+    cv.getContext('2d').drawImage(img, x0, y0, cv.width, cv.height, 0, 0, cv.width, cv.height);
+    cv.toBlob(blob => {
+      if (!blob) { back(); toast('Could not crop the picture'); return; }
+      const url = URL.createObjectURL(blob), im = new Image();
+      im.onload = () => {
+        if (imgUrl) URL.revokeObjectURL(imgUrl);
+        img = im; imgUrl = url; pix = null; hiRes = null;
+        const g = S().grid; if (g) { g.ox -= x0; g.oy -= y0; }
+        storeImg(blob);
+        setTimeout(clearUndo, 0);
+        needFit = true; fit(); back(); commit();
+        toast('Screenshot cropped – your marks are kept', 2500);
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); back(); toast('Could not crop the picture'); };
+      im.src = url;
+    }, 'image/png');
+  }
+  PP.modes.register('crop', {
+    label: 'Crop screenshot',
+    panelPlace: 'float',
+    hint: () => 'Drag the corners – only the part inside is kept',
+    wantsDrag() { return !!cr; },
+    onDrag(phase, t) {
+      if (!cr) return;
+      const W = img.naturalWidth, H = img.naturalHeight, cx = v => clamp(v, 0, W), cy = v => clamp(v, 0, H);
+      if (phase === 'start') {
+        const R = 34 / view.s, near = (x, y) => Math.hypot(t.x - x, t.y - y) <= R;
+        const hx = near(cr.x0, cr.y0) ? ['x0', 'y0'] : near(cr.x1, cr.y0) ? ['x1', 'y0'] : near(cr.x0, cr.y1) ? ['x0', 'y1'] : near(cr.x1, cr.y1) ? ['x1', 'y1'] : null;
+        const inside = t.x > Math.min(cr.x0, cr.x1) && t.x < Math.max(cr.x0, cr.x1) && t.y > Math.min(cr.y0, cr.y1) && t.y < Math.max(cr.y0, cr.y1);
+        cr.drag = { hx, move: !hx && inside, x: t.x, y: t.y, r: { x0: cr.x0, y0: cr.y0, x1: cr.x1, y1: cr.y1 } };
+        if (!hx && !inside) { cr.x0 = cr.x1 = cx(t.x); cr.y0 = cr.y1 = cy(t.y); cr.drag.hx = ['x1', 'y1']; } // outside: draw a new frame
+        return;
+      }
+      const d = cr.drag; if (!d) return;
+      if (phase === 'cancel') { Object.assign(cr, d.r); cr.drag = null; PP.board.redraw(); return; }
+      if (d.hx) { cr[d.hx[0]] = cx(t.x); cr[d.hx[1]] = cy(t.y); }
+      else if (d.move) {
+        const w = d.r.x1 - d.r.x0, h = d.r.y1 - d.r.y0, nx = clamp(d.r.x0 + t.x - d.x, Math.min(0, -w), W - Math.max(w, 0)), ny = clamp(d.r.y0 + t.y - d.y, Math.min(0, -h), H - Math.max(h, 0));
+        cr.x0 = nx; cr.x1 = nx + w; cr.y0 = ny; cr.y1 = ny + h;
+      }
+      if (phase === 'end') cr.drag = null;
+      PP.board.redraw();
+    },
+    drawOver(c) {
+      if (!cr || !img) return;
+      const a = toScreen(Math.min(cr.x0, cr.x1), Math.min(cr.y0, cr.y1)), b = toScreen(Math.max(cr.x0, cr.x1), Math.max(cr.y0, cr.y1));
+      const i0 = toScreen(0, 0), i1 = toScreen(img.naturalWidth, img.naturalHeight);
+      c.save();
+      c.beginPath(); c.rect(i0.x, i0.y, i1.x - i0.x, i1.y - i0.y); c.rect(a.x, a.y, b.x - a.x, b.y - a.y);
+      c.fillStyle = 'rgba(6,10,22,.62)'; c.fill('evenodd');
+      c.lineWidth = 2; c.strokeStyle = '#fff'; c.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      c.lineWidth = 5; c.lineCap = 'round'; c.strokeStyle = '#4cc9f0';
+      const L = Math.min(22, Math.abs(b.x - a.x) / 3, Math.abs(b.y - a.y) / 3);
+      [[a.x, a.y, 1, 1], [b.x, a.y, -1, 1], [a.x, b.y, 1, -1], [b.x, b.y, -1, -1]].forEach(([x, y, sx, sy]) => {
+        c.beginPath(); c.moveTo(x + sx * L, y); c.lineTo(x, y); c.lineTo(x, y + sy * L); c.stroke();
+      });
+      c.restore();
+    },
+    renderPanel(el) {
+      if (!cr) { el.innerHTML = ''; return; }
+      el.innerHTML = `<div class="calok"><b>✂️ Crop the screenshot</b></div><p class="muted small" style="margin:6px 2px">Drag the corners or the frame. Drag outside it to draw a new one. Your marks stay on their tiles.</p>
+        <div class="btnrow big"><button data-cr="all">Whole picture</button><button data-cr="cancel">Cancel</button><button class="primary" data-cr="ok">✓ Crop</button></div>`;
+      el.onclick = ev => {
+        const b = ev.target.closest('button[data-cr]'); if (!b || !cr) return;
+        if (b.dataset.cr === 'ok') endCrop(true);
+        else if (b.dataset.cr === 'cancel') endCrop(false);
+        else { Object.assign(cr, { x0: 0, y0: 0, x1: img.naturalWidth, y1: img.naturalHeight }); PP.board.redraw(); }
+      };
+    },
+  });
   function newScreenshot(file, force) {
     if (!file || (!force && !(file.type || '').startsWith('image/'))) { if (file) toast('Please choose an image file'); return Promise.resolve(null); }
     if (S().board === 'image' && img && hasMarks()) {
@@ -1965,6 +2054,7 @@ window.PP = window.PP || {};
       <div class="menu">
         <button data-m="games">🗂️ Games <span>${esc(curGameName() || 'Game 1')}</span></button>
         <button data-m="shot">🖼️ New screenshot</button>
+        <button data-m="crop" ${st.board === 'image' ? '' : 'disabled'}>✂️ Crop screenshot</button>
         <button data-m="settings">⚙️ Settings <span>›</span></button>
         <button data-m="help">❓ Help &amp; info <span>›</span></button>
       </div>`;
@@ -1981,6 +2071,7 @@ window.PP = window.PP || {};
       else if (m === 'games') openGames();
       else if (m === 'start') openStartPref();
       else if (m === 'calib') { PP.ui.closeSheet(); enterCal('tune'); }
+      else if (m === 'crop') { PP.ui.closeSheet(); startCrop(); }
       else if (m === 'grid') { st.ui.showGrid = !st.ui.showGrid; commit(); openMenu('settings'); }
       else if (m === 'fit') { PP.ui.closeSheet(); fit(); }
       else if (m === 'ai') PP.ai.openSettings();
@@ -2186,6 +2277,7 @@ window.PP = window.PP || {};
     loadImageBlob: blob => newScreenshot(blob, true),
     get lastDetect() { return lastDetect; },
     get align() { return al; }, // the new screenshot being laid over the old one (tests)
+    get crop() { return cr; }, // v53: the crop frame while cropping (tests)
     get lastOcr() { return lastOcr; },
   };
 

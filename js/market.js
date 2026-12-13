@@ -34,7 +34,7 @@
   const OPT_KEYS = ['clear', 'burn', 'grow', 'destroy', 'produce'];
   const WS_KEYS = WS; // workshop types the user allows to be built (opts.windmill / forge / sawmill)
   // ★ per action. destroy: free in the game (assumed 0 ★, still one action)
-  const DEF_COST = { market: 5, windmill: 5, forge: 5, sawmill: 5, farm: 5, mine: 5, lumber: 3, clear: -1, burn: 5, plant: 5, fruit: 2, destroy: 0 };
+  const DEF_COST = { market: 5, windmill: 5, forge: 5, sawmill: 5, farm: 5, mine: 5, lumber: 3, clear: -1, burn: 3, plant: 5, fruit: 2, destroy: 0 };
   const RANGE = 2; // city territory radius (Chebyshev)
   const BASE = { farm: 'field', mine: 'mountain', lumber: 'forest', windmill: 'field', forge: 'field', sawmill: 'field', market: 'field' };
   const PHASE = { destroy: 0, fruit: 1, plant: 2, clear: 3, burn: 4, farm: 5, mine: 5, lumber: 5, windmill: 6, forge: 6, sawmill: 6, market: 7 };

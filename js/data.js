@@ -215,7 +215,7 @@ window.PP = window.PP || {};
     { id: 'hunt',     name: 'Hunt',      icon: '🦌', cost: 2,  pop: 1, tech: 'hunting',      terrain: ['forest'], needs: 'animal' },
     { id: 'lumber',   name: 'Lumber Hut', icon: '🪵', cost: 3,  pop: 1, tech: 'forestry',     terrain: ['forest'] },
     { id: 'clear',    name: 'Clear Forest',      icon: '🪓', cost: -1, pop: 0, tech: 'forestry',     terrain: ['forest'], turnsInto: 'field', note: 'gives 1 ★, becomes Field' },
-    { id: 'burn',     name: 'Burn Forest',  icon: '🔥', cost: 5,  pop: 0, tech: 'construction', terrain: ['forest'], turnsInto: 'field', gives: 'crop', note: 'becomes Field with Crop' },
+    { id: 'burn',     name: 'Burn Forest',  icon: '🔥', cost: 3,  pop: 0, tech: 'construction', terrain: ['forest'], turnsInto: 'field', gives: 'crop', note: 'becomes Field with Crop' },
     { id: 'foresttemple', name: 'Forest Temple',  icon: '🛕', cost: 15, pop: 1, tech: 'spiritualism', terrain: ['forest'] },
     // mountain
     { id: 'mine',     name: 'Mine',            icon: '⛏️', cost: 5,  pop: 2, tech: 'mining',       terrain: ['mountain'], needs: 'ore' },

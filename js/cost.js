@@ -54,6 +54,7 @@ window.PP = window.PP || {};
     '.cs-rest b{display:block;font-size:22px;line-height:1.05;color:var(--gold,#ffd166)}',
     '.cs-rest b.neg{color:var(--enemy,#ef476f)}',
     '.cs-rest span{font-size:10px;color:var(--muted,#9aa5c8)}',
+    '.cs-rest .ov,.cs-peek .lf .ov{display:block;font-style:normal;font-size:10px;font-weight:700;color:var(--enemy,#ef476f);white-space:nowrap}',
     '.cs-in{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}',
     '.cs-bar.cmp .cs-in{flex-direction:row;gap:10px}.cs-bar.cmp .cs-st{flex:1}',
     '.cs-st{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--muted,#9aa5c8)}',
@@ -410,30 +411,23 @@ window.PP = window.PP || {};
       spent += u.cost * n;
       if (u.tech && !hasTech(u.tech)) warn.push(u.name + ' needs ' + unitTech(u));
     });
-    var seen = {}, bad = 0, nTiles = 0, badList = [];
+    var seen = {}, nTiles = 0;
     b.placements.forEach(function (p) {
       var it = item(p.item);
       if (!it) return;
       spent += it.cost;
       if (it.tech && !hasTech(it.tech) && !seen['t' + it.tech]) { seen['t' + it.tech] = 1; warn.push(it.name + ' needs ' + techName(it.tech)); }
       var k = tkey(p.c, p.r);
-      if (!seen[k]) {
-        seen[k] = 1; nTiles++;
-        tileFlow(p.c, p.r).steps.forEach(function (s) {
-          if (s.ok) return;
-          bad++;
-          if (badList.length < 3) badList.push(((s.it && s.it.name) || p.item) + ' on tile ' + p.c + ',' + p.r + ': ' + s.why);
-        });
-      }
+      if (!seen[k]) { seen[k] = 1; nTiles++; }
     });
-    if (bad) warn.push(bad + ' tile action' + (bad > 1 ? 's don\'t' : ' doesn\'t') + ' fit the terrain – ' + badList.join(' · ') + (bad > badList.length ? ' …' : ''));
+    // v53 (user): no "tile action doesn't fit the terrain" warning any more – what you plan is up to you
     Object.keys(b.cityUnits).forEach(function (id) {
       var m = b.cityUnits[id], ci = cityById(id), n = 0;
       Object.keys(m || {}).forEach(function (k) { n += +m[k] || 0; });
       if (ci && n > 1) warn.push(cityLabel(ci) + ': ' + n + ' units – a city trains one per turn');
     });
     var rest = b.stars - spent;
-    if (rest < 0) warn.unshift('Short by ' + (-rest) + ' ★');
+    // v53 (user): over budget → "0 ★ left" with "N ★ short" under it (no extra warning line)
     return { lines: lines, spent: spent, rest: rest, stars: b.stars, income: b.income, nTiles: nTiles,
       nextTurn: Math.max(0, rest) + b.income, warnings: warn };
   }
@@ -932,7 +926,7 @@ window.PP = window.PP || {};
   // phone: slim row = everything the bottom sheet shows until "Plan" expands it
   function renderPeek(e) {
     var full = PP.drawer && PP.drawer.isPeek && !PP.drawer.isPeek() && tab === 'plan', n = nPlanned(e);
-    return '<div class="cs-peek" data-peek="cost"><span class="lf"><b class="' + (e.rest < 0 ? 'neg' : '') + '">' + e.rest + '</b><span>★ left</span></span>' +
+    return '<div class="cs-peek" data-peek="cost"><span class="lf"><b class="' + (e.rest < 0 ? 'neg' : '') + '">' + Math.max(0, e.rest) + '</b><span>★ left' + (e.rest < 0 ? '<i class="ov">' + (-e.rest) + ' ★ short</i>' : '') + '</span></span>' +
       '<span class="md"><span>planned <b class="' + (e.rest < 0 ? 'neg' : '') + '">' + star(e.spent) + '</b></span> · <span>next turn <b>' + e.nextTurn + ' ★</b></span></span>' +
       '<button class="pl' + (full ? ' on' : '') + '" data-act="plan">' + (full ? '⌄ Less' : '📋 Plan') + (n && !full ? '<em>' + n + '</em>' : '') + '</button></div>';
   }
@@ -946,7 +940,7 @@ window.PP = window.PP || {};
     return '<div class="cs-bar' + (cmp ? ' cmp' : '') + '">' +
       (cmp ? '<div class="cs-in">' + stepper('stars', b.stars, true, '★ now') + stepper('income', b.income, true, 'Income') + '</div>' :
         '<div class="cs-top">' +
-          '<div class="cs-rest"><b class="' + (e.rest < 0 ? 'neg' : '') + '">' + e.rest + '</b><span>★ left</span></div>' +
+          '<div class="cs-rest"><b class="' + (e.rest < 0 ? 'neg' : '') + '">' + Math.max(0, e.rest) + '</b><span>★ left</span>' + (e.rest < 0 ? '<i class="ov">' + (-e.rest) + ' ★ short</i>' : '') + '</div>' +
           '<div class="cs-in">' + stepper('stars', b.stars, true, '★ now') + stepper('income', b.income, true, 'Income') + '</div>' +
         '</div>' +
         '<div class="cs-line">Planned <b class="' + (e.rest < 0 ? 'neg' : '') + '">' + star(e.spent) + '</b> · next turn <b>' + e.nextTurn + ' ★</b></div>') +
@@ -1011,7 +1005,7 @@ window.PP = window.PP || {};
         var it = st.it || { icon: '?', name: st.p.item, cost: 0 };
         var lock = st.ok && it.tech && !hasTech(it.tech);
         return '<div class="cs-pl"><span class="ic">' + it.icon + '</span><span class="nm">' + esc(it.name) +
-          (!st.ok ? '<small class="bad">⚠️ ' + esc(st.why) + '</small>' : lock ? '<small class="bad">🔒 needs ' + esc(techName(it.tech)) + '</small>' : itemNote(it) ? '<small>' + esc(itemNote(it)) + '</small>' : '') +
+          (lock ? '<small class="bad">🔒 needs ' + esc(techName(it.tech)) + '</small>' : itemNote(it) ? '<small>' + esc(itemNote(it)) + '</small>' : '') +
           '</span><span class="pr">' + star(it.cost) + '</span>' +
           '<button data-rm="' + esc(st.p.id) + '" aria-label="Remove">✕</button></div>';
       }).join('');
@@ -1104,13 +1098,13 @@ window.PP = window.PP || {};
     if (order.length) {
       html += '<div class="cs-h"><span>Tiles</span></div>';
       order.forEach(function (k, no) {
-        var g = groups[k], fl = tileFlow(g.c, g.r), cost = 0, bad = 0;
-        var names = fl.steps.map(function (st) { if (!st.it) return ''; cost += st.it.cost; if (!st.ok) bad++; return st.it.icon + ' ' + st.it.name; }).filter(Boolean);
+        var g = groups[k], fl = tileFlow(g.c, g.r), cost = 0;
+        var names = fl.steps.map(function (st) { if (!st.it) return ''; cost += st.it.cost; return st.it.icon + ' ' + st.it.name; }).filter(Boolean);
         var T0 = TER(fl.base.terrain), T1 = TER(fl.terrain);
         // v51 (issue #2): the same number as on the map
         html += '<div class="cs-pr"><span class="cs-no">' + (no + 1) + '</span><span class="ic">' + (T0 ? tileIcon(fl.base.terrain, fl.base.res) : '') + '</span><span class="nm">' + esc(names.join(' · ')) +
-          '<small' + (bad ? ' class="bad"' : '') + '>' + (T0 ? esc(tileName(fl.base.terrain, fl.base.res)) : '') + (fl.terrain !== fl.base.terrain && T1 ? ' → ' + esc(tileName(fl.terrain, fl.res)) : '') +
-          (bad ? ' · ⚠️ ' + bad + '× doesn\'t fit' : '') + '</small></span><span class="pr">' + star(cost) + '</span>' +
+          '<small>' + (T0 ? esc(tileName(fl.base.terrain, fl.base.res)) : '') + (fl.terrain !== fl.base.terrain && T1 ? ' → ' + esc(tileName(fl.terrain, fl.res)) : '') +
+          '</small></span><span class="pr">' + star(cost) + '</span>' +
           '<button class="go" data-tile="' + k + '" aria-label="Show tile">›</button>' +
           '<button class="rm" data-rmtile="' + k + '" aria-label="Remove">✕</button></div>';
       });
