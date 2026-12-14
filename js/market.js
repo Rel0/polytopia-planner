@@ -3360,7 +3360,8 @@
     }
     const pn = { farm: ['Farm', 'Farms'], mine: ['Mine', 'Mines'], lumber: ['Lumber Hut', 'Lumber Huts'] }[PROD[b.item]];
     const nNew = b.producers.filter(q => q.isNew).length;
-    let h = `<b>${nm(b.item)}</b> ${b.isNew ? '' : '(built) '}<small>Lv${b.level}: ${plural(b.level, pn[0], pn[1])}${nNew ? ', ' + nNew + ' new' : ''}</small>`;
+    const nl = nowLvl(p, b);
+    let h = `<b>${nm(b.item)}</b> ${b.isNew ? '' : '(built) '}<small>Lv${b.level}: ${plural(b.level, pn[0], pn[1])}${nNew ? ', ' + nNew + ' new' : ''}${nl < b.level ? ` · now Lv${nl} of ${b.level}` : ''}</small>`;
     const other = b.feeds.map(i => p.markets[i]).filter(mm => mm.city !== b.city);
     if (other.length) h += ` <small>· ${b.feeds.length > other.length ? 'also ' : ''}feeds ${other.map(mm => esc(groupName(p, mm.city)) + '’s Market').join(', ')}</small>`;
     return h;
@@ -3386,6 +3387,12 @@
       for (let ec = -1; ec <= 1; ec++) for (let er = -1; er <= 1; er++) if ((ec || er) && at(wc + ec, wr + er) === PROD[W]) raw++;
     }
     return Math.min(CAP, raw);
+  }
+  // v54 (tester): level a Windmill / Forge / Sawmill has with what is built now (its producers next to it, like nowInc)
+  function nowLvl(p, b) {
+    const now = nowBlds(p), want = PROD[b.item]; let n = 0;
+    for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) if ((dc || dr) && now.get(key(b.c + dc, b.r + dr)) === want) n++;
+    return n;
   }
   // v52 (tester E4): Market groups that are finished – the Market stands and earns all the plan wants from it with what
   // is built now; only groups the plan builds something in (an untouched old group is no news) → [{ b, keys }]
@@ -4577,7 +4584,8 @@
       // v52 (tester): "3/6" = what it earns with what is built now / what the plan brings it to (not x/8)
       if (b.item === 'market') pills.push(() => (gDone.has(key(b.c, b.r)) ? pill(q.x, q.y + R + fs * 0.7, '✓ ' + b.income + ' ★/turn · done', 'rgba(22,130,60,.97)', fs)
         : pill(q.x, q.y + R + fs * 0.7, (nowInc(p, b) < b.income ? nowInc(p, b) + '/' : '') + b.income + ' ★/turn', 'rgba(150,100,0,.97)', fs)));
-      else pills.push(() => pill(q.x, q.y + R + fs * 0.55, 'Lv' + b.level, 'rgba(6,120,90,.95)', fs * 0.92));
+      // v54 (tester): "Lv 2/4" = level with what is built now / the level the plan brings it to
+      else pills.push(() => { const nl = nowLvl(p, b); pill(q.x, q.y + R + fs * 0.55, 'Lv' + (nl < b.level ? nl + '/' : '') + b.level, 'rgba(6,120,90,.95)', fs * 0.92); });
     }
     // v52 (E4): a finished Market group – every tile of it gets a golden glowing frame
     const DG = doneGroups(p), gDone = new Set(DG.map(g => key(g.b.c, g.b.r)));
