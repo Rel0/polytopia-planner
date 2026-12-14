@@ -684,7 +684,7 @@ window.PP = window.PP || {};
     ctx.restore();
     const m = curMode(), calib = PP.modes.current === 'calibrate';
     if (st.ui.showGrid || calib || st.board === 'blank') drawGrid(calib);
-    if (calib) return; // calibrating: screenshot + grid only
+    if (calib) { hook(m, 'drawOver', ctx, D); return; } // calibrating: screenshot + grid (+ the pinned corner / tap marks)
     hook(m, 'drawUnder', ctx, D);
     if (PP.board.drawUnits !== false) drawUnits(m); // fallback markers (UNITS turns this off and draws coins)
     // v6: persistent layers of all tools (coins, marks, planned icons …), active or not
@@ -1417,8 +1417,9 @@ window.PP = window.PP || {};
   // calibrate mode – steps: 'auto' (confirm detected grid), 'tune' (fine-tune), 1/2 (manual 2-tap measurement)
   const RATIO = 0.6; // Polytopia: tile height/width, rotation 0 (fixed camera)
   const cal = { step: 'tune', p1: null, drag: null, pinch: null, next: null, adv: false, fingers: 'grid', anchor: null, pick: false };
-  // v52 (tester, B17): the tile that stays put when the grid gets bigger / smaller – chosen by the user (📌), else the
-  // tile in the middle of the screen
+  // v52 (tester, B17): the point that stays put when the grid gets bigger / smaller – chosen by the user (📌), else the
+  // tile in the middle of the screen. v54 (user): the pin is a tile CORNER (half-way grid coordinates, e.g. 3.5/4.5) –
+  // the user pins a corner that already sits right and resizes the grid around it.
   function calAnchorTile() {
     if (cal.anchor) return { c: cal.anchor.c, r: cal.anchor.r };
     const p = toImage(cw / 2, ch / 2);
@@ -1448,7 +1449,7 @@ window.PP = window.PP || {};
   }
   // apply a PP.vision.detectGrid result; the tile at the screen center keeps its (c,r) → placed objects stay put
   function applyDetected(det) {
-    const at = calAnchorTile(), keep = PP.grid.center(at.c, at.r);
+    const a0 = calAnchorTile(), at = { c: Math.round(a0.c), r: Math.round(a0.r) }, keep = PP.grid.center(at.c, at.r);
     const w = det.w, h = RATIO * w, dx = keep.x - det.cx, dy = keep.y - det.cy;
     const a = Math.round(dx / w + dy / h), b = Math.round(dy / h - dx / w);
     const qx = det.cx + (a - b) * w / 2, qy = det.cy + (a + b) * h / 2;
@@ -1489,7 +1490,7 @@ window.PP = window.PP || {};
     hint: () => (cal.step === 'auto' ? 'Do the lines sit on the tile edges?'
       : cal.step === 1 ? '① Tap exactly on the center of a tile'
         : cal.step === 2 ? '② Now the center of the tile to its right'
-          : cal.pick ? '📌 Tap the tile that should stay put when you resize the grid'
+          : cal.pick ? '📌 Tap near a corner that already sits right – it stays put when you resize the grid'
           : cal.fingers === 'map' ? 'Drag/pinch: move & zoom the map · Tap: center a tile'
             : 'Drag: move grid · Pinch: resize grid · Tap: center a tile'),
     onEnter() { calReset(cal.next || 'tune'); cal.next = null; cal.fingers = 'grid'; cal.anchor = null; cal.pick = false; },
@@ -1525,7 +1526,13 @@ window.PP = window.PP || {};
         toast('Grid set – now fine-tune it');
         return;
       }
-      if (cal.pick) { cal.anchor = { c: t.c, r: t.r }; cal.pick = false; refresh(); PP.board.redraw(); toast('📌 This tile stays put when you resize the grid'); return; }
+      if (cal.pick) {
+        // the corner of the tapped tile that is nearest to the tap
+        const cs = PP.grid.corners(t.c, t.r), off = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+        let best = 0; cs.forEach((q, i) => { if (Math.hypot(q.x - t.x, q.y - t.y) < Math.hypot(cs[best].x - t.x, cs[best].y - t.y)) best = i; });
+        cal.anchor = { c: t.c + off[best][0], r: t.r + off[best][1] }; cal.pick = false; refresh(); PP.board.redraw();
+        toast('📌 This corner stays put when you resize the grid'); return;
+      }
       // tune: snap the tapped tile's center to the tap position
       const g = S().grid, c0 = PP.grid.center(t.c, t.r);
       g.ox += t.x - c0.x; g.oy += t.y - c0.y; commit();
@@ -1540,10 +1547,15 @@ window.PP = window.PP || {};
     },
     drawOver(c) {
       if (cal.step === 'tune' && cal.anchor) {
-        const a = cal.anchor, pts = PP.grid.corners(a.c, a.r).map(q => toScreen(q.x, q.y)), m = toScreen(PP.grid.center(a.c, a.r).x, PP.grid.center(a.c, a.r).y);
-        c.save(); c.beginPath(); pts.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath();
-        c.fillStyle = 'rgba(255,209,102,.28)'; c.fill(); c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.55)'; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = '#ffd166'; c.stroke();
-        c.font = '18px "Apple Color Emoji","Segoe UI Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('📌', m.x, m.y);
+        // v54: the pinned corner – its four grid edges in gold (half a tile long), a gold ring on the corner and a pin
+        const a = cal.anchor, P = (dc, dr) => { const q = PP.grid.center(a.c + dc, a.r + dr); return toScreen(q.x, q.y); }, m = P(0, 0);
+        c.save(); c.lineCap = 'round';
+        const arms = [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].map(([dc, dr]) => P(dc, dr));
+        for (const [w, col] of [[6, 'rgba(0,0,0,.55)'], [3.5, '#ffd166']]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); arms.forEach(q => { c.moveTo(m.x, m.y); c.lineTo(q.x, q.y); }); c.stroke(); }
+        c.beginPath(); c.arc(m.x, m.y, 6.5, 0, Math.PI * 2); c.fillStyle = "rgba(255,209,102,.35)"; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#ffd166'; c.stroke();
+        c.lineWidth = 1.5; c.strokeStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(m.x, m.y, 8.2, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.arc(m.x, m.y, 2.2, 0, Math.PI * 2); c.fillStyle = "#fff"; c.fill();
+        c.font = '20px "Apple Color Emoji","Segoe UI Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText('📌', m.x + 9, m.y - 6);
         c.restore();
       }
       if (cal.step !== 2 || !cal.p1) return;
@@ -1586,7 +1598,7 @@ window.PP = window.PP || {};
         el.innerHTML = `
           <div class="row between"><b>📐 Adjust grid</b><span class="muted small">Tile <b id="calW">${fmt(p.w, 1)} px</b></span></div>
           <div class="seg" role="group" aria-label="Fingers move"><button data-cal="fg" class="${gm ? 'on' : ''}">▦ Move grid</button><button data-cal="fm" class="${gm ? '' : 'on'}">🗺 Move map</button></div>
-          <div class="calmove">${padHtml(`<button type="button" data-cal="anchor" class="pin ${cal.anchor || cal.pick ? 'on' : ''}" title="Pin a tile – it stays put when you resize the grid" aria-label="Pin a tile"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z" fill="currentColor"/><path d="M12 14v7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>`)}<div class="calanc"><span class="pintx">${cal.pick ? 'Tap a tile' : cal.anchor ? 'Pinned: ' + cal.anchor.c + '/' + cal.anchor.r : 'Pin a tile'}</span>${cal.anchor ? '<button data-cal="anchor0" title="Unpin">✕</button>' : ''}</div></div>
+          <div class="calmove">${padHtml(`<button type="button" data-cal="anchor" class="pin ${cal.anchor || cal.pick ? 'on' : ''}" title="Pin a corner that already sits right – it stays put when you resize the grid" aria-label="Pin a corner"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z" fill="currentColor"/><path d="M12 14v7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>`)}<div class="calanc"><span class="pintx">${cal.pick ? 'Tap near a corner' : cal.anchor ? 'Corner pinned' : 'Pin a corner'}</span>${cal.anchor ? '<button data-cal="anchor0" title="Unpin">✕</button>' : ''}</div></div>
           <div class="lbl">Tile size (fine)</div>
           <div class="hprow"><button data-cal="w-" aria-label="smaller">−</button><input id="calWR" type="range" min="${minW}" max="${maxW}" step="${(maxW - minW) / 2000}" value="${clamp(p.w, minW, maxW)}"><button data-cal="w+" aria-label="larger">+</button></div>
           <div class="btnrow">${isImg ? '<button data-cal="auto">↺ Reset to auto</button>' : '<button data-cal="restart">📏 2 Taps</button>'}<button class="primary" data-cal="done">✓ Done</button></div>`;
