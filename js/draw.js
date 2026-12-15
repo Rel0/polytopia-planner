@@ -276,23 +276,17 @@ window.PP = window.PP || {};
   });
 
   // ---------------------------------------------------------------- panel
-  function shapeIcon(kind, color) {
-    const s = `stroke="${color}" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
-    const o = 'stroke="rgba(0,0,0,.4)" stroke-linecap="round" stroke-linejoin="round" fill="none"';
-    if (kind === 'arrow') {
-      const d = 'M6 26 L24.5 10.5', h = 'M26.5 8.8 L16.6 12.6 L19.6 13.6 L20.9 17.2 Z';
-      return `<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-        <path d="${d}" ${o} stroke-width="4.2"/><path d="${h}" ${o} stroke-width="2.4"/><circle cx="6" cy="26" r="2.6" fill="rgba(0,0,0,.55)"/>
-        <path d="${d}" ${s} stroke-width="2"/><path d="${h}" fill="${color}"/><circle cx="6" cy="26" r="1.9" fill="${color}"/></svg>`;
-    }
-    if (kind === 'cross') {
-      const d = 'M7 11 L25 21 M7 21 L25 11';
-      return `<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="${d}" ${o} stroke-width="4"/><path d="${d}" ${s} stroke-width="2.2"/></svg>`;
-    }
-    return `<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-      <ellipse cx="16" cy="16" rx="11" ry="6.6" fill="${color}" fill-opacity=".16"/>
-      <ellipse cx="16" cy="16" rx="11" ry="6.6" ${o} stroke-width="3.6"/><ellipse cx="16" cy="16" rx="11" ry="6.6" ${s} stroke-width="2"/></svg>`;
-  }
+  // v30 (user): plain line icons in the style of the ↶ button top right (24 grid, round 2.2 stroke, currentColor) –
+  // the drawing colour is shown by the swatches, not by the icons
+  const LINE = d => `<svg class="dw-svg" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const ICON = {
+    arrow: '<path d="M6 18 18 6"/><path d="M9.5 6H18v8.5"/>',
+    cross: '<path d="M7 7l10 10M17 7 7 17"/>',
+    ring: '<ellipse cx="12" cy="12" rx="8.5" ry="5.5"/>',
+    eraser: '<path d="m7 20-3.3-3.3a1.8 1.8 0 0 1 0-2.5l9.5-9.5a1.8 1.8 0 0 1 2.5 0l4.6 4.6a1.8 1.8 0 0 1 0 2.5L13 20"/><path d="M20 20H7"/><path d="m5.5 11.5 7 7"/>',
+    undo: '<path d="M8.5 5.5 4.5 9.5l4 4"/><path d="M4.5 9.5h10a4.5 4.5 0 0 1 0 9H11"/>',
+  };
+  function shapeIcon(kind) { return LINE(ICON[kind] || ICON.ring); }
 
   function renderPanel(el) {
     const p = prefs(), list = marks(), n = list.length;
@@ -301,15 +295,15 @@ window.PP = window.PP || {};
       <div class="dw">
         <div class="dw-head"><b>✏️ Draw</b><span>${n ? `${cnt('arrow')} arrows · ${cnt('cross')} crosses · ${cnt('ring')} rings` : 'empty'}</span></div>
         <div class="dw-shapes" role="radiogroup" aria-label="Shape">
-          ${SHAPES.map(([k, l]) => `<button data-shape="${k}" class="${!p.eraser && p.shape === k ? 'on' : ''}" role="radio" aria-checked="${!p.eraser && p.shape === k}">${shapeIcon(k, p.color)}<small>${l}</small></button>`).join('')}
-          <button data-act="eraser" class="dw-eraser ${p.eraser ? 'on' : ''}" aria-pressed="${p.eraser}"><span class="dw-ico">⌫</span><small>Eraser</small></button>
+          ${SHAPES.map(([k, l]) => `<button data-shape="${k}" class="${!p.eraser && p.shape === k ? 'on' : ''}" role="radio" aria-checked="${!p.eraser && p.shape === k}">${shapeIcon(k)}<small>${l}</small></button>`).join('')}
+          <button data-act="eraser" class="dw-eraser ${p.eraser ? 'on' : ''}" aria-pressed="${p.eraser}">${shapeIcon('eraser')}<small>Eraser</small></button>
         </div>
         <div class="dw-lbl">Color</div>
         <div class="dw-colors">${COLORS.map(c => `<button data-color="${c.v}" class="${c.v === p.color ? 'on' : ''}" style="--c:${c.v}" aria-label="${c.n}" title="${c.n}"></button>`).join('')}</div>
         <div class="dw-lbl">Width</div>
         <div class="dw-sizes">${Object.keys(SIZES).map(k => `<button data-size="${k}" class="${k === p.size ? 'on' : ''}" aria-label="${SIZE_LABEL[k]}"><i style="height:${k === 'S' ? 1.5 : k === 'M' ? 2.5 : 4}px;background:${p.color}"></i><small>${SIZE_LABEL[k]}</small></button>`).join('')}</div>
         <div class="dw-row">
-          <button data-act="undo" ${canUndo() ? '' : 'disabled'}>↶ Undo</button>
+          <button data-act="undo" ${canUndo() ? '' : 'disabled'}><span class="dw-un">${LINE(ICON.undo)}Undo</span></button>
           <button data-act="clear" class="dw-danger" ${n ? '' : 'disabled'}>🗑️ Clear all</button>
         </div>
       </div>`;
@@ -344,7 +338,9 @@ window.PP = window.PP || {};
 .dw-shapes button small{font-size:11.5px;font-weight:600;color:var(--muted,#9aa3c0)}
 .dw-shapes button.on{border-color:rgba(255,255,255,.75);background:rgba(255,255,255,.1)}
 .dw-shapes button.on small{color:var(--text,#fff)}
-.dw-shapes .dw-ico{font-size:21px;line-height:30px;height:30px}
+.dw-shapes .dw-svg{width:26px;height:26px;margin:2px 0}
+.dw-shapes button .dw-svg{color:var(--muted,#9aa3c0)}.dw-shapes button.on .dw-svg{color:var(--text,#fff)}
+.dw-un{display:inline-flex;align-items:center;gap:6px}.dw-un .dw-svg{width:17px;height:17px}
 .dw-shapes .dw-eraser.on{border-color:#ff8ca6;background:rgba(239,71,111,.16)}
 .dw-colors{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;justify-items:center}
 .dw-colors button{width:100%;max-width:42px;aspect-ratio:1;min-height:36px;border-radius:50%;border:0;background:none;padding:0;position:relative}
