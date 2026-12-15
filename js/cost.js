@@ -1103,10 +1103,12 @@ window.PP = window.PP || {};
     var units = e.lines.filter(function (l) { return l.kind === 'unit'; }), techs = e.lines.filter(function (l) { return l.kind === 'tech'; });
     if (units.length) {
       html += '<div class="cs-h"><span>Units</span></div>' + units.map(function (l) {
-        // v53 (user): no city under the unit
-        return '<div class="cs-pr"><span class="ic">' + iconHtml(l.id, l.icon, 20) + '</span><span class="nm">' + esc(l.label) +
-'</span><span class="pr">' + star(l.cost) + '</span>' +
-          '<button class="rm" data-st="u:' + l.id + '" data-d="-1" aria-label="One less">−</button></div>';
+        // v53 (user): no city under the unit; › goes to the city that trains it, ✕ takes the unit out (like the tile rows)
+        var at = null;
+        Object.keys(b.cityUnits).some(function (id) { var ci = (+(b.cityUnits[id] || {})[l.id] || 0) && cityById(id); if (ci) at = tkey(ci.c, ci.r); return !!at; });
+        return '<div class="cs-pr"><span class="ic">' + iconHtml(l.id, l.icon, 20) + '</span><span class="nm">' + esc(l.label) + '</span><span class="pr">' + star(l.cost) + '</span>' +
+          (at ? '<button class="go" data-tile="' + at + '" aria-label="Show city">›</button>' : '<span class="go" aria-hidden="true" style="visibility:hidden"></span>') +
+          '<button class="rm" data-st="u:' + l.id + '" data-d="-' + l.n + '" aria-label="Remove">✕</button></div>';
       }).join('');
     }
     if (techs.length) {
