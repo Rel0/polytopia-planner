@@ -956,16 +956,10 @@ window.PP = window.PP || {};
     if (!sel) {
       var b = B(), keys = [];
       b.placements.forEach(function (p) { var k = tkey(p.c, p.r); if (keys.indexOf(k) < 0) keys.push(k); });
-      var mine = cities().filter(function (x) { return x.side === 'me' && cityAt(x.c, x.r) === x; });
-      return '<div class="cs-empty"><big>👆</big><b>Tap a tile or a city on the map</b></div>' +
-        '<button class="cs-sm cs-builtgo" data-act="built">🏗️ Mark what\'s already built</button>' +
-        (mine.length ? '<div class="cs-h">Your cities</div><div class="cs-chips">' + mine.map(function (ci) {
-          return '<button class="cs-chip sm" data-tile="' + tkey(ci.c, ci.r) + '">🏠 ' + esc(cityLabel(ci)) + '</button>';
-        }).join('') + '</div>' : '') +
-        (keys.length ? '<div class="cs-h">Planned tiles</div><div class="cs-chips">' + keys.map(function (k) {
-          var cr = k.split(','), icons = placementsAt(+cr[0], +cr[1]).map(function (p) { return (item(p.item) || {}).icon || ''; }).join('');
-          return '<button class="cs-chip sm" data-tile="' + k + '">' + icons + '</button>';
-        }).join('') + '</div>' : '');
+      // v53 (user): the Tile tab simply lists what you planned on tiles (no city chips to switch between)
+      return (keys.length ? '<div class="cs-h"><span>Planned on tiles</span></div>' + tileRows()
+          : '<div class="cs-empty"><big>👆</big><b>Tap a tile or a city on the map</b></div>') +
+        '<button class="cs-sm cs-builtgo" data-act="built">🏗️ Mark what\'s already built</button>';
     }
     var city = cityAt(sel.c, sel.r);
     if (city) return renderCity(e, city);
@@ -1079,6 +1073,24 @@ window.PP = window.PP || {};
     return html;
   }
 
+  // the planned tiles, one row each (same numbers as on the map) – used by Plan and by the Tile tab
+  function tileRows() {
+    var groups = {}, order = [], html = '';
+    B().placements.forEach(function (p) { var k = tkey(p.c, p.r); if (!groups[k]) { groups[k] = { c: p.c, r: p.r }; order.push(k); } });
+    order.forEach(function (k, no) {
+      var g = groups[k], fl = tileFlow(g.c, g.r), cost = 0;
+      var names = fl.steps.map(function (st) { if (!st.it) return ''; cost += st.it.cost; return st.it.icon + ' ' + st.it.name; }).filter(Boolean);
+      var T0 = TER(fl.base.terrain), T1 = TER(fl.terrain);
+      // v51 (issue #2): the same number as on the map
+      html += '<div class="cs-pr"><span class="cs-no">' + (no + 1) + '</span><span class="nm">' + esc(names.join(' · ')) +
+        '<small>' + (T0 ? esc(tileName(fl.base.terrain, fl.base.res)) : '') + (fl.terrain !== fl.base.terrain && T1 ? ' → ' + esc(tileName(fl.terrain, fl.res)) : '') +
+        '</small></span><span class="pr">' + star(cost) + '</span>' +
+        '<button class="go" data-tile="' + k + '" aria-label="Show tile">›</button>' +
+        '<button class="rm" data-rmtile="' + k + '" aria-label="Remove">✕</button></div>';
+    });
+    return html;
+  }
+
   function renderPlan(e) {
     var b = B(), html = '';
     var groups = {}, order = [];
@@ -1087,31 +1099,13 @@ window.PP = window.PP || {};
       return '<div class="cs-empty"><big>📋</big>Nothing planned yet</div>';
     }
     (e.warnings || []).forEach(function (w) { html += '<p class="cs-warn' + (/^Short by/.test(w) ? ' bad' : '') + '">⚠️ ' + esc(w) + '</p>'; });
-    if (order.length) {
-      html += '<div class="cs-h"><span>Tiles</span></div>';
-      order.forEach(function (k, no) {
-        var g = groups[k], fl = tileFlow(g.c, g.r), cost = 0;
-        var names = fl.steps.map(function (st) { if (!st.it) return ''; cost += st.it.cost; return st.it.icon + ' ' + st.it.name; }).filter(Boolean);
-        var T0 = TER(fl.base.terrain), T1 = TER(fl.terrain);
-        // v51 (issue #2): the same number as on the map
-        html += '<div class="cs-pr"><span class="cs-no">' + (no + 1) + '</span><span class="nm">' + esc(names.join(' · ')) +
-          '<small>' + (T0 ? esc(tileName(fl.base.terrain, fl.base.res)) : '') + (fl.terrain !== fl.base.terrain && T1 ? ' → ' + esc(tileName(fl.terrain, fl.res)) : '') +
-          '</small></span><span class="pr">' + star(cost) + '</span>' +
-          '<button class="go" data-tile="' + k + '" aria-label="Show tile">›</button>' +
-          '<button class="rm" data-rmtile="' + k + '" aria-label="Remove">✕</button></div>';
-      });
-    }
+    if (order.length) html += '<div class="cs-h"><span>Tiles</span></div>' + tileRows();
     var units = e.lines.filter(function (l) { return l.kind === 'unit'; }), techs = e.lines.filter(function (l) { return l.kind === 'tech'; });
     if (units.length) {
       html += '<div class="cs-h"><span>Units</span></div>' + units.map(function (l) {
-        var where = [], tagged = 0;
-        Object.keys(b.cityUnits).forEach(function (id) {
-          var n = +(b.cityUnits[id] || {})[l.id] || 0, ci = cityById(id);
-          if (n && ci) { where.push(cityLabel(ci) + (n > 1 ? ' ×' + n : '')); tagged += n; }
-        });
-        if (where.length && l.n > tagged) where.push('no city ×' + (l.n - tagged));
+        // v53 (user): no city under the unit
         return '<div class="cs-pr"><span class="ic">' + iconHtml(l.id, l.icon, 20) + '</span><span class="nm">' + esc(l.label) +
-          (where.length ? '<small>🏠 ' + esc(where.join(' · ')) + '</small>' : '') + '</span><span class="pr">' + star(l.cost) + '</span>' +
+'</span><span class="pr">' + star(l.cost) + '</span>' +
           '<button class="rm" data-st="u:' + l.id + '" data-d="-1" aria-label="One less">−</button></div>';
       }).join('');
     }
