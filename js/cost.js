@@ -409,14 +409,13 @@ window.PP = window.PP || {};
       if (n <= 0 || !u || u.cost == null) return;
       lines.push({ kind: 'unit', id: k, icon: u.icon, label: (n > 1 ? n + '× ' : '') + u.name, cost: u.cost * n, n: n });
       spent += u.cost * n;
-      if (u.tech && !hasTech(u.tech)) warn.push(u.name + ' needs ' + unitTech(u));
     });
     var seen = {}, nTiles = 0;
     b.placements.forEach(function (p) {
       var it = item(p.item);
       if (!it) return;
       spent += it.cost;
-      if (it.tech && !hasTech(it.tech) && !seen['t' + it.tech]) { seen['t' + it.tech] = 1; warn.push(it.name + ' needs ' + techName(it.tech)); }
+      // v53 (user): no "… needs <tech>" warnings any more
       var k = tkey(p.c, p.r);
       if (!seen[k]) { seen[k] = 1; nTiles++; }
     });
@@ -938,7 +937,7 @@ window.PP = window.PP || {};
     var badge = { tile: nPl, units: Object.keys(b.unitCounts).reduce(function (s, k) { return s + (+b.unitCounts[k] || 0); }, 0),
       tech: b.planned.length, plan: nPlanned(e) };
     return '<div class="cs-bar' + (cmp ? ' cmp' : '') + '">' +
-      (cmp ? '<div class="cs-in">' + stepper('stars', b.stars, true, '★ now') + stepper('income', b.income, true, 'Income') + '</div>' :
+      (cmp ? '' : // v53 (user): no ★ now / Income steppers in the compact bar
         '<div class="cs-top">' +
           '<div class="cs-rest"><b class="' + (e.rest < 0 ? 'neg' : '') + '">' + Math.max(0, e.rest) + '</b><span>★ left</span>' + (e.rest < 0 ? '<i class="ov">' + (-e.rest) + ' ★ short</i>' : '') + '</div>' +
           '<div class="cs-in">' + stepper('stars', b.stars, true, '★ now') + stepper('income', b.income, true, 'Income') + '</div>' +
@@ -977,14 +976,7 @@ window.PP = window.PP || {};
     var html = '<div class="cs-tile"><b>' + T0.icon + ' ' + esc(T0.name) + src + '</b>' +
       '<button class="cs-x" data-act="unsel" aria-label="Deselect">✕</button></div>';
 
-    // resources of the base terrain
-    var baseRes = base.stored ? (PP.RESOURCES || []).filter(function (x) { return x.terrain === base.terrain; }) : [];
-    if (baseRes.length) {
-      html += '<div class="cs-row"><span class="cs-lbl">Resource:</span>' + baseRes.map(function (x) {
-        var on = base.res.indexOf(x.id) >= 0;
-        return '<button class="cs-chip sm' + (on ? ' on' : '') + '" data-res="' + x.id + '">' + x.icon + ' ' + esc(resName(x.id)) + (on ? ' ✓' : '') + '</button>';
-      }).join('') + '</div>';
-    }
+    // v53 (user): no Resource chips for the tile any more
     // existing building
     var blds = !base.stored ? [] : items().filter(function (it) { return isBuilding(it.id) && it.terrain && it.terrain.indexOf(base.terrain) >= 0; });
     if (blds.length) {
@@ -1005,7 +997,7 @@ window.PP = window.PP || {};
         var it = st.it || { icon: '?', name: st.p.item, cost: 0 };
         var lock = st.ok && it.tech && !hasTech(it.tech);
         return '<div class="cs-pl"><span class="ic">' + it.icon + '</span><span class="nm">' + esc(it.name) +
-          (lock ? '<small class="bad">🔒 needs ' + esc(techName(it.tech)) + '</small>' : itemNote(it) ? '<small>' + esc(itemNote(it)) + '</small>' : '') +
+          (itemNote(it) ? '<small>' + esc(itemNote(it)) + '</small>' : '') +
           '</span><span class="pr">' + star(it.cost) + '</span>' +
           '<button data-rm="' + esc(st.p.id) + '" aria-label="Remove">✕</button></div>';
       }).join('');
@@ -1055,7 +1047,7 @@ window.PP = window.PP || {};
     return '<div class="' + cls + '"><span class="ic">' + iconHtml(k, u.icon, 24) + '</span><span class="nm">' + esc(u.name) + '</span>' +
       stepper(key, n, false) +
       '<span class="sub"><small>' + u.cost + ' ★' + (n > 1 ? ' · Σ ' + (u.cost * n) + ' ★' : '') + '</small>' +
-      (!avail ? '<i>🔒 ' + esc(unitTech(u)) + '</i>' : '<i>' + u.hp + '❤ ' + u.atk + '⚔ ' + u.def + '🛡</i>') +
+      ('<i>' + u.hp + '❤ ' + u.atk + '⚔ ' + u.def + '🛡</i>') +
       '</span></div>';
   }
 
@@ -1102,7 +1094,7 @@ window.PP = window.PP || {};
         var names = fl.steps.map(function (st) { if (!st.it) return ''; cost += st.it.cost; return st.it.icon + ' ' + st.it.name; }).filter(Boolean);
         var T0 = TER(fl.base.terrain), T1 = TER(fl.terrain);
         // v51 (issue #2): the same number as on the map
-        html += '<div class="cs-pr"><span class="cs-no">' + (no + 1) + '</span><span class="ic">' + (T0 ? tileIcon(fl.base.terrain, fl.base.res) : '') + '</span><span class="nm">' + esc(names.join(' · ')) +
+        html += '<div class="cs-pr"><span class="cs-no">' + (no + 1) + '</span><span class="nm">' + esc(names.join(' · ')) +
           '<small>' + (T0 ? esc(tileName(fl.base.terrain, fl.base.res)) : '') + (fl.terrain !== fl.base.terrain && T1 ? ' → ' + esc(tileName(fl.terrain, fl.res)) : '') +
           '</small></span><span class="pr">' + star(cost) + '</span>' +
           '<button class="go" data-tile="' + k + '" aria-label="Show tile">›</button>' +
