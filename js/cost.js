@@ -1081,8 +1081,8 @@ window.PP = window.PP || {};
       var g = groups[k], fl = tileFlow(g.c, g.r), cost = 0;
       var names = fl.steps.map(function (st) { if (!st.it) return ''; cost += st.it.cost; return st.it.icon + ' ' + st.it.name; }).filter(Boolean);
       var T0 = TER(fl.base.terrain), T1 = TER(fl.terrain);
-      // v51 (issue #2): the same number as on the map
-      html += '<div class="cs-pr"><span class="cs-no">' + (no + 1) + '</span><span class="nm">' + esc(names.join(' · ')) +
+      // v53 (user): no number in front of the row
+      html += '<div class="cs-pr"><span class="nm">' + esc(names.join(' · ')) +
         '<small>' + (T0 ? esc(tileName(fl.base.terrain, fl.base.res)) : '') + (fl.terrain !== fl.base.terrain && T1 ? ' → ' + esc(tileName(fl.terrain, fl.res)) : '') +
         '</small></span><span class="pr">' + star(cost) + '</span>' +
         '<button class="go" data-tile="' + k + '" aria-label="Show tile">›</button>' +
