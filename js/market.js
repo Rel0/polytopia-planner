@@ -3218,12 +3218,11 @@
       const fold = (id, title, sub) => { const on = !(S().ui && S().ui.fold && S().ui.fold[id] === false); /* v52: open unless folded by hand */ return { on, h: `<button class="mk-foldh ${on ? 'on' : ''}" data-fold="${id}" aria-expanded="${on}"><span>${title}${sub ? `<small>${sub}</small>` : ''}</span><i>${on ? '▴' : '▾'}</i></button>` }; };
       // v52 (D5): every switch is "off" by default – a switch that is on is shown checked; "Forbid new …" is the inverse of opts.produce
       const isOn = k => (k === 'produce' ? !m.opts.produce : !!m.opts[k]), wsOn = WS_KEYS.filter(k => m.opts[k]).map(k => nm(k));
-      const onL = (m.opts.elyrion ? ['Elyrion'] : []).concat(OPT_KEYS.filter(k => isOn(k) && !(m.opts.elyrion && (k === 'clear' || k === 'burn'))).map(k => OPT_LABEL[k][1].replace(/ (Forest|buildings)$/, '').replace(/^Forbid new .*/, 'no new producers')));
+      const onL = [].concat(OPT_KEYS.filter(k => isOn(k) && !(m.opts.elyrion && (k === 'clear' || k === 'burn'))).map(k => OPT_LABEL[k][1].replace(/ (Forest|buildings)$/, '').replace(/^Forbid new .*/, 'no new producers')));
       const fa = fold('acts', 'Allowed actions', onL.length ? onL.join(', ') : 'none switched on');
       h += fa.h;
       const ely = !!m.opts.elyrion;
-      if (fa.on) h += '<div class="mk-opts">' + `<button class="mk-opt wide ${ely ? 'on' : ''}" data-opt="elyrion" aria-pressed="${ely}"><span class="bx">${ely ? '✓' : ''}</span><span>I play Elyrion<small>Sanctuaries · no Clear / Burn Forest</small></span></button>` +
-        OPT_KEYS.map(k => {
+      if (fa.on) h += '<div class="mk-opts">' + OPT_KEYS.map(k => {
         const [ic, lab, sub] = OPT_LABEL[k], no = ely && (k === 'clear' || k === 'burn');
         return `<button class="mk-opt ${isOn(k) && !no ? 'on' : ''} ${k === 'produce' ? 'wide' : ''}" data-opt="${k}" aria-pressed="${isOn(k) && !no}" ${no ? 'disabled title="Elyrion can\'t do this"' : ''}><span class="bx">${isOn(k) && !no ? '✓' : ''}</span><span>${lab}${no ? '<small>not for Elyrion</small>' : sub ? `<small>${sub}</small>` : ''}</span></button>`;
       }).join('') + '</div>';
@@ -3236,7 +3235,8 @@
       if (fw.on && !WS_KEYS.some(k => m.opts[k])) h += '<p class="mk-note" style="margin-top:2px">No new workshops</p>';
       // v53 (user): ROI map, Fade what's built, Lock tiles, saved plans, Border Growth and the tech check sit in one
       // "Advanced settings" fold below the options – closed by default (opens by itself while a saved plan is shown)
-      let adv = '';
+      // v53 (user): "I play Elyrion" sits in Advanced settings too
+      let adv = '<div class="mk-opts">' + `<button class="mk-opt wide ${ely ? 'on' : ''}" data-opt="elyrion" aria-pressed="${ely}"><span class="bx">${ely ? '✓' : ''}</span><span>I play Elyrion<small>Sanctuaries · no Clear / Burn Forest</small></span></button></div>`;
       if (p && p.actions) adv += visHtml(p, of);
       if (p && !vp && !(res && (res.pending || res.altPending))) { const tw = savedTwin(curPlanRaw(res));
         adv += tw ? `<div class="mk-note" style="margin:6px 0 0">📌 This plan is saved as <b>${esc(tw.name)}</b></div>` : `<button class="mk-btn sm" data-a="savePlan" style="margin:6px 0 0">Save this plan to compare</button>`; }
@@ -3245,7 +3245,7 @@
       if (p) adv += techHtml(res);
       if (adv) {
         const aOn = !!vp || !!(S().ui && S().ui.fold && S().ui.fold.adv === true);
-        h += `<button class="mk-foldh ${aOn ? 'on' : ''}" data-fold="adv" aria-expanded="${aOn}"><span>Advanced settings<small>ROI map · lock tiles · saved plans · Border Growth · tech lines</small></span><i>${aOn ? '▴' : '▾'}</i></button>`;
+        h += `<button class="mk-foldh ${aOn ? 'on' : ''}" data-fold="adv" aria-expanded="${aOn}"><span>Advanced settings<small>${ely ? 'Elyrion on · ' : 'Elyrion · '}ROI map · lock tiles · saved plans · Border Growth · tech lines</small></span><i>${aOn ? '▴' : '▾'}</i></button>`;
         if (aOn) h += '<div class="mk-adv">' + adv + '</div>';
       }
       const au = autoStats();
