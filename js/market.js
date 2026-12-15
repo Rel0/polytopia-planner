@@ -2912,6 +2912,10 @@
         } else tapCity(t.c, t.r);
         PP.app.commit(); return;
       }
+      if (ui.step === 2 && ui.hl && ui.hlT && ui.hl.has(key(t.c, t.r))) {
+        const k = key(t.c, t.r); if (ui.hlOut.has(k)) ui.hlOut.delete(k); else ui.hlOut.add(k);
+        PP.board.redraw(); PP.app.refresh(); return;
+      }
       if (ui.step === 2 && ui.brush) {
         if (!inPaint(t.c, t.r)) { toast('Outside the cities’ territories – change them in ① Cities'); return; }
         ui.paint = null;
@@ -3436,18 +3440,18 @@
   }
   // v49: steps ① / ② with the panel collapsed – the "Next" button is on the map too (no need to open the panel)
   // v49: checking the tiles with ? one by one (the ones the last plan builds on first, then the least sure)
-  function unsureList() {
+  function unsureList(all) {
     const pl = cache && cache.best ? planUnsure(cache.best) : new Set(), seen = new Set(), out = [];
     for (const x of areaCells().concat(ringCells())) {
       const k = key(x.c, x.r); if (seen.has(k)) continue; seen.add(k);
-      if (x.terrain === 'city' || x.stored || !x.unsure || (ui.chkSkip && ui.chkSkip.has(k))) continue;
+      if (x.terrain === 'city' || x.stored || !x.unsure || (ui.chkSkip && ui.chkSkip.has(k)) || (!all && ui.chkOnly && !ui.chkOnly.has(k))) continue;
       out.push(Object.assign(x, { inPlan: pl.has(k) }));
     }
     return out.sort((a, b) => (b.inPlan - a.inPlan) || (a.conf || 0) - (b.conf || 0));
   }
   function chkGo() {
     const l = unsureList();
-    if (!l.length) { ui.chk = null; ui.sel = null; if (PP.drawer && PP.drawer.open) PP.drawer.open(); toast(ui.chkSkip && ui.chkSkip.size ? 'No more tiles with ? (skipped ones stay)' : '✓ All tiles with ? checked'); PP.app.refresh(); return; }
+    if (!l.length) { ui.chk = null; ui.chkOnly = null; ui.sel = null; if (PP.drawer && PP.drawer.open) PP.drawer.open(); toast(ui.chkSkip && ui.chkSkip.size ? 'No more tiles with ? (skipped ones stay)' : '✓ All tiles with ? checked'); PP.app.refresh(); return; }
     const x = l[0]; ui.chk = { c: x.c, r: x.r, n: l.length, edit: false }; ui.sel = null; ui.hl = null;
     if (PP.drawer && PP.drawer.isOverlay() && PP.drawer.isOpen() && !PP.drawer.isPeek()) PP.drawer.close();
     PP.app.refresh();
@@ -3498,16 +3502,26 @@
   }
   // v53 (user): the "similar tiles – … too?" offer after marking a tile is gone – you only confirm ✓ / ✗ the tile itself
   // v49: the ? tiles in the panel – check one by one, or per kind: show them, confirm them all
+  // v54: a group of ? tiles = the same guess (terrain + resources + building) – "Empty + Fruit" is not "Empty"
+  const chkGroup = x => [x.terrain, (x.res || []).join('.'), x.bld || ''].join('~');
   function chkPanelHtml() {
-    const l = unsureList(); if (!l.length) return '';
-    const by = {}; l.forEach(x => { const t = x.terrain + (x.bld ? '+' + x.bld : ''); (by[t] || (by[t] = [])).push(x); });
+    const l = unsureList(true); if (!l.length) return '';
+    const by = {}; l.forEach(x => { const t = chkGroup(x); (by[t] || (by[t] = [])).push(x); });
     let h = `<div class="mk-chk"><div class="mk-chkh"><b>${plural(l.length, 'tile', 'tiles')} with ?</b>${l.some(x => x.inPlan) ? ` · ${l.filter(x => x.inPlan).length} used by the plan` : ''}<button class="mk-btn sm pri" data-a="chkStart">Check one by one</button></div>`;
-    h += Object.keys(by).sort((a, b) => by[b].length - by[a].length).map(t => { const [ter, bl] = t.split('+');
-      return `<div class="mk-chkg"><span>${iconHtml(bl || ter, 18)} ${by[t].length} × ${esc(nm(ter))}${bl ? ' + ' + esc(nm(bl)) : ''}?</span><button class="lnk" data-chkshow="${t}">Show</button><button class="lnk" data-chkall="${t}">✓ All correct</button></div>`; }).join('');
+    h += Object.keys(by).sort((a, b) => by[b].length - by[a].length).map(t => { const x0 = by[t][0];
+      return `<div class="mk-chkg"><span>${iconHtml(x0.bld || (x0.res || [])[0] || x0.terrain, 18)} ${by[t].length} × ${cellText(x0)}?</span><button class="lnk" data-chkshow="${t}">Show</button><button class="lnk" data-chkall="${t}">✓ All correct</button></div>`; }).join('');
     return h + '</div>';
+  }
+  // v54 (user): reviewing one group of ? tiles – the wrong ones are tapped out, the rest accepted in one go
+  function hlLive() { return [...ui.hl].filter(k => { const [c, r] = k.split(',').map(Number), x = cellAt(c, r); return x && x.unsure && !x.stored; }); }
+  function hlActHtml() {
+    const live = hlLive(), out = live.filter(k => ui.hlOut.has(k)).length, ok = live.length - out, x0 = live.length ? cellAt(...live[0].split(',').map(Number)) : null;
+    const close = '<button class="chkx" data-ma="hlend" title="Close" aria-label="Close">✕</button>';
+    return `<div class="chkbar">${close}<span class="ma-tx"><b>${live.length} × ${x0 ? cellText(x0) : ''}?</b><br><small>${out ? `${out} taken out – you check them next` : 'Tap the wrong ones to take them out'}</small></span>${ok ? `<button class="ma-ok" data-ma="hlok" title="Confirm the marked tiles">✓ Accept ${ok}</button>` : `<button class="ma-ok" data-ma="hlok" title="Check the taken-out tiles">Check ${out} ›</button>`}</div>`;
   }
   function stepActHtml() {
     if (ui.step === 2 && ui.chk) return chkActHtml();
+    if (ui.step === 2 && ui.hl && ui.hlT) return hlActHtml();
     if (!PP.drawer || (PP.drawer.isOpen() && !PP.drawer.isPeek())) return '';
     if (ui.step === 1) {
       const n = area().cities.length;
@@ -3592,7 +3606,17 @@
     }
     if (b.dataset.ma === 'barmin' || b.dataset.ma === 'barmax') { S().ui.barMin = b.dataset.ma === 'barmin'; PP.app.commit(); return; }
     if (b.dataset.ma === 'chknext') { ui.chkSkip = new Set(); chkGo(); return; }
-    if (b.dataset.ma === 'chkend') { ui.chk = null; ui.sel = null; PP.app.refresh(); return; }
+    if (b.dataset.ma === 'chkend') { ui.chk = null; ui.chkOnly = null; ui.sel = null; PP.app.refresh(); return; }
+    if (b.dataset.ma === 'hlend') { ui.hl = null; ui.hlT = null; ui.hlOut = null; PP.app.refresh(); return; }
+    if (b.dataset.ma === 'hlok' && ui.hl) {
+      const live = hlLive(), out = live.filter(k => ui.hlOut.has(k)), ok = live.filter(k => !ui.hlOut.has(k));
+      ok.forEach(k => { const [c, r] = k.split(',').map(Number), x = cellAt(c, r); chkStore(x, x.terrain, true); });
+      ui.hl = null; ui.hlT = null; ui.hlOut = null;
+      if (ok.length) toast(plural(ok.length, 'tile', 'tiles') + ' confirmed' + (out.length ? ' – now the ' + out.length + ' taken out' : ''));
+      PP.app.commit();
+      if (out.length) { ui.chkOnly = new Set(out); chkGo(); }
+      return;
+    }
     if (b.dataset.ma === 'chkdone' && ui.chk) { chkGo(); return; }
     // all brushes: the panel opens (its brushes then change the tile being checked)
     if (b.dataset.ma === 'chkedit' && ui.chk) { ui.chk.edit = true; if (PP.drawer) { PP.drawer.open(); if (PP.drawer.setFull) PP.drawer.setFull(false); } PP.app.refresh(); requestAnimationFrame(() => fitTiles([[ui.chk.c - 1, ui.chk.r - 1], [ui.chk.c + 1, ui.chk.r + 1]], chkTile())); return; }
@@ -3664,9 +3688,10 @@
       return;
     }
     if (d.chkshow || d.chkall) {
-      const t = d.chkshow || d.chkall, l = unsureList().filter(x => x.terrain + (x.bld ? '+' + x.bld : '') === t);
+      const t = d.chkshow || d.chkall, l = unsureList(true).filter(x => chkGroup(x) === t);
       if (d.chkall) { l.forEach(x => chkStore(x, x.terrain, true)); ui.hl = null; PP.app.commit(); toast(plural(l.length, 'tile', 'tiles') + ' confirmed'); return; }
-      ui.hl = new Set(l.map(x => key(x.c, x.r))); ui.sel = null; PP.app.refresh();
+      // v54 (user): "Show" = review this group – tap tiles to take them out, ✓ accepts the rest (bar on the map)
+      ui.hl = new Set(l.map(x => key(x.c, x.r))); ui.hlT = t; ui.hlOut = new Set(); ui.sel = null; ui.chk = null; PP.app.refresh();
       if (PP.drawer && PP.drawer.isOverlay()) PP.drawer.yieldMap();
       requestAnimationFrame(() => fitTiles(l.map(x => [x.c, x.r]), 150)); return;
     }
@@ -4056,9 +4081,10 @@
           // v52 (tester C4): what the detection thinks is on the tile, as small round badges like Fruit / Metal – terrain
           // (not for Empty), building, resources – so a glance over the map shows the guesses; unsure: a small ? in front
           const items = [];
-          if (x.terrain !== 'field') items.push(x.cloud ? 'cloud' : x.terrain);
+          // v54 (user): a building replaces the terrain badge (no Forest next to a Lumber Hut, no Mountain next to a Mine)
+          if (x.terrain !== 'field' && !x.bld) items.push(x.cloud ? 'cloud' : x.terrain);
           if (x.bld) items.push(x.bld);
-          (x.res || []).forEach(rs => { if (!(rs === 'crop' && x.bld === 'farm')) items.push(rs); });
+          (x.res || []).forEach(rs => { if (!(rs === 'crop' && x.bld === 'farm') && !(rs === 'ore' && x.bld === 'mine')) items.push(rs); });
           if (x.unsure && !items.length) items.push('field'); // unsure about an Empty tile: show the guess too
           const n = items.length, R = big * 0.3, gap = R * 2.15, x0 = q.x - (n - 1) * gap / 2 + (x.unsure ? R * 0.6 : 0);
           items.forEach((it, k) => {
@@ -4142,7 +4168,18 @@
       ctx.lineWidth = 2; ctx.strokeStyle = '#4cc9f0'; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, q.x, ly + th / 2 + 1); ctx.restore();
     }
-    if (ui.step === 2 && ui.hl) for (const k of ui.hl) { const [c, r] = k.split(',').map(Number); diamondPath(ctx, c, r, 1); ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffb703'; ctx.stroke(); }
+    if (ui.step === 2 && ui.hl) for (const k of ui.hl) {
+      const [c, r] = k.split(',').map(Number), out = ui.hlOut && ui.hlOut.has(k), xx = cellAt(c, r);
+      if (xx && xx.stored) continue;
+      ctx.save(); diamondPath(ctx, c, r, 1);
+      if (out) {
+        ctx.fillStyle = 'rgba(229,72,77,.22)'; ctx.fill(); ctx.lineWidth = 3.5; ctx.setLineDash([6, 4]); ctx.strokeStyle = '#e5484d'; ctx.stroke(); ctx.setLineDash([]);
+        const q = PP.board.tileToScreen(c, r), R = clamp(big * 0.36, 8, 13), bx = q.x + big * 0.62, by = q.y - big * 0.42;
+        disc(ctx, bx, by, R, '#e5484d', '#fff', 1.6);
+        ctx.lineWidth = 2.2; ctx.strokeStyle = '#fff'; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx - R * 0.4, by - R * 0.4); ctx.lineTo(bx + R * 0.4, by + R * 0.4); ctx.moveTo(bx + R * 0.4, by - R * 0.4); ctx.lineTo(bx - R * 0.4, by + R * 0.4); ctx.stroke();
+      } else { ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffb703'; ctx.stroke(); }
+      ctx.restore();
+    }
     if (ui.sel && !(ui.step === 3 && actOnSel())) { diamondPath(ctx, ui.sel.c, ui.sel.r, 1); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); }
     ctx.restore();
   }
