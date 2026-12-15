@@ -3213,11 +3213,6 @@
         (tys.length ? '<optgroup label="Buildings">' + tys.map(k => `<option value="type:${k}" ${tSel === k ? 'selected' : ''}>${esc(nmPl(k))}</option>`).join('') + '</optgroup>' : '') +
         (av.length ? '<optgroup label="Steps">' + av.map(f => `<option value="${f}" ${of === f ? 'selected' : ''}>${ONLY[f].on}</option>`).join('') + '</optgroup>' : '') +
         (m.opts.elyrion ? `<optgroup label="Elyrion"><option value="lumberOK" ${lOK ? 'selected' : ''}>Lumber Hut spots (no Sanctuary loses)</option></optgroup>` : '') + '</select></label>';
-      if (p && p.actions) h += visHtml(p, of);
-      // v52: with Fastest payback gone there is only one plan – no option cards any more
-      if (p && !vp && !(res && (res.pending || res.altPending))) { const tw = savedTwin(curPlanRaw(res));
-        h += tw ? `<div class="mk-note" style="margin:6px 0 0">📌 This plan is saved as <b>${esc(tw.name)}</b></div>` : `<button class="mk-btn sm" data-a="savePlan" style="margin:6px 0 0">Save this plan to compare</button>`; }
-      h += plansHtml(vp ? (curPlanRaw(res)) : p);
       h += (ui.sel && p ? selLine(p, ui.sel.c, ui.sel.r) : '') + '</div>';
       // v52 (user): the options can be folded away (tap the heading) – open by default
       const fold = (id, title, sub) => { const on = !(S().ui && S().ui.fold && S().ui.fold[id] === false); /* v52: open unless folded by hand */ return { on, h: `<button class="mk-foldh ${on ? 'on' : ''}" data-fold="${id}" aria-expanded="${on}"><span>${title}${sub ? `<small>${sub}</small>` : ''}</span><i>${on ? '▴' : '▾'}</i></button>` }; };
@@ -3239,8 +3234,20 @@
         return `<button class="mk-opt ${m.opts[k] ? 'on' : ''}" data-opt="${k}" title="Uncheck if you don't have ${esc(tech)} – existing ${esc(nm(k))}s still count"><span class="bx">${m.opts[k] ? '✓' : ''}</span><span>${iconHtml(k, 16)} ${esc(nm(k))}<small>${esc(tech)}</small></span></button>`;
       }).join('') + '</div>';
       if (fw.on && !WS_KEYS.some(k => m.opts[k])) h += '<p class="mk-note" style="margin-top:2px">No new workshops</p>';
-      if (p) h += growthHtml(res);
-      if (p) h += techHtml(res);
+      // v53 (user): ROI map, Fade what's built, Lock tiles, saved plans, Border Growth and the tech check sit in one
+      // "Advanced settings" fold below the options – closed by default (opens by itself while a saved plan is shown)
+      let adv = '';
+      if (p && p.actions) adv += visHtml(p, of);
+      if (p && !vp && !(res && (res.pending || res.altPending))) { const tw = savedTwin(curPlanRaw(res));
+        adv += tw ? `<div class="mk-note" style="margin:6px 0 0">📌 This plan is saved as <b>${esc(tw.name)}</b></div>` : `<button class="mk-btn sm" data-a="savePlan" style="margin:6px 0 0">Save this plan to compare</button>`; }
+      adv += plansHtml(vp ? (curPlanRaw(res)) : p);
+      if (p) adv += growthHtml(res);
+      if (p) adv += techHtml(res);
+      if (adv) {
+        const aOn = !!vp || !!(S().ui && S().ui.fold && S().ui.fold.adv === true);
+        h += `<button class="mk-foldh ${aOn ? 'on' : ''}" data-fold="adv" aria-expanded="${aOn}"><span>Advanced settings<small>ROI map · lock tiles · saved plans · Border Growth · tech lines</small></span><i>${aOn ? '▴' : '▾'}</i></button>`;
+        if (aOn) h += '<div class="mk-adv">' + adv + '</div>';
+      }
       const au = autoStats();
       if (au.unsure && !(p && planUnsure(p).size)) h += `<p class="mk-note" style="color:#ffb703">⚠ ${plural(au.unsure, 'tile', 'tiles')} with ? – check in ②</p>`;
       if (p) h += planHtml(p, res);
@@ -3316,16 +3323,10 @@
     PP.app.commit();
   }
   function countsHtml() {
-    const cells = areaCells(), n = {};
     let un = 0;
-    for (const x of cells) {
-      n[x.terrain] = (n[x.terrain] || 0) + 1;
-      x.res.forEach(q => { n[q] = (n[q] || 0) + 1; });
-      if (x.bld && x.bld !== 'other') n[x.bld] = (n[x.bld] || 0) + 1;
-      if (!x.stored) un++;
-    }
-    const order = ['city', 'field', 'forest', 'mountain', 'water', 'crop', 'ore', 'fruit'].concat(BLD_B);
-    return '<div class="mk-cnt">' + order.filter(k => n[k]).map(k => `<span title="${esc(nm(k))}">${iconHtml(k, 15)} ${n[k]}</span>`).join('') + (un ? `<span title="Not marked – counted as Empty">❔ ${un} unmarked</span>` : '') + '</div>';
+    for (const x of areaCells()) if (!x.stored) un++;
+    // v53 (user): the per-type icon counts are gone – only the unmarked hint stays
+    return un ? `<div class="mk-cnt"><span title="Not marked – counted as Empty">❔ ${un} unmarked</span></div>` : '';
   }
   // v32: the plan numbers its cities in board order, the map (colours, "City A/B/…") in the order they were selected →
   // translate by the city's position, so a building always has the colour and name of its own city
@@ -3650,7 +3651,6 @@
     const owned = (S().build && Array.isArray(S().build.owned)) ? S().build.owned : [];
     const techs = [];
     p.steps.forEach(s => { const t = (ITEM(s.item) || {}).tech; if (t && owned.indexOf(t) < 0 && techs.indexOf(t) < 0) techs.push(t); });
-    if (techs.length) h += '<p class="mk-note">Needs tech: ' + techs.map(t => '<b>' + esc((PP.TECH && PP.TECH[t] ? PP.TECH[t].name : t)) + '</b>').join(', ') + '</p>';
     if (p.steps.some(isDone)) h += '<button class="mk-btn sm" data-a="clearDone" style="margin:6px 0 0">Clear all ✓ marks</button>';
     return h;
   }
@@ -3796,7 +3796,7 @@
     if (a === 'lockCancel') { ui.lockMode = false; ui.lockDraft = null; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'fadeBuilt') { ui.fadeBuilt = !ui.fadeBuilt; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
-    if (d.fold) { const u = S().ui || (S().ui = {}); u.fold = Object.assign({}, u.fold, { [d.fold]: !!(u.fold && u.fold[d.fold] === false) }); PP.app.commit(); return; }
+    if (d.fold) { const u = S().ui || (S().ui = {}); u.fold = Object.assign({}, u.fold, { [d.fold]: d.fold === 'adv' ? !(u.fold && u.fold.adv === true) : !!(u.fold && u.fold[d.fold] === false) }); PP.app.commit(); return; }
     if (a === 'chkStart') { ui.chkSkip = new Set(); chkGo(); return; }
     if (a === 'growthMenu') { ui.growMenu = !ui.growMenu; PP.app.refresh(); return; }
     if (a === 'growQuick') { M().growQuick = M().growQuick !== true; PP.app.commit(); return; }
