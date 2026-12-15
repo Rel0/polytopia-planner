@@ -278,13 +278,13 @@ window.PP = window.PP || {};
   // ---------------------------------------------------------------- panel
   // v30 (user): plain line icons in the style of the ↶ button top right (24 grid, round 2.2 stroke, currentColor) –
   // the drawing colour is shown by the swatches, not by the icons
-  const LINE = d => `<svg class="dw-svg" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const LINE = d => `<svg class="dw-svg" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const ICON = {
-    arrow: '<path d="M6 18 18 6"/><path d="M9.5 6H18v8.5"/>',
+    arrow: '<path d="M7 17 17 7"/><path d="M11 7h6v6"/>',
     cross: '<path d="M7 7l10 10M17 7 7 17"/>',
     ring: '<ellipse cx="12" cy="12" rx="8.5" ry="5.5"/>',
     eraser: '<path d="m7 20-3.3-3.3a1.8 1.8 0 0 1 0-2.5l9.5-9.5a1.8 1.8 0 0 1 2.5 0l4.6 4.6a1.8 1.8 0 0 1 0 2.5L13 20"/><path d="M20 20H7"/><path d="m5.5 11.5 7 7"/>',
-    undo: '<path d="M8.5 5.5 4.5 9.5l4 4"/><path d="M4.5 9.5h10a4.5 4.5 0 0 1 0 9H11"/>',
+    undo: '<path d="M9 13 5 9l4-4"/><path d="M5 9h9.5a4.5 4.5 0 0 1 0 9H12"/>',
   };
   function shapeIcon(kind) { return LINE(ICON[kind] || ICON.ring); }
 
@@ -339,7 +339,8 @@ window.PP = window.PP || {};
 .dw-shapes button.on{border-color:rgba(255,255,255,.75);background:rgba(255,255,255,.1)}
 .dw-shapes button.on small{color:var(--text,#fff)}
 .dw-shapes .dw-svg{width:26px;height:26px;margin:2px 0}
-.dw-shapes button .dw-svg{color:var(--muted,#9aa3c0)}.dw-shapes button.on .dw-svg{color:var(--text,#fff)}
+.dw-shapes button .dw-svg{color:var(--navy,var(--text,#fff))}
+.dw-un .dw-svg{color:var(--navy,currentColor)}
 .dw-un{display:inline-flex;align-items:center;gap:6px}.dw-un .dw-svg{width:17px;height:17px}
 .dw-shapes .dw-eraser.on{border-color:#ff8ca6;background:rgba(239,71,111,.16)}
 .dw-colors{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;justify-items:center}
