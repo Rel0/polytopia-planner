@@ -7,17 +7,17 @@ window.PP = window.PP || {};
   'use strict';
 
   const COLORS = [
-    { v: '#ffc23d', n: 'Gold' },
-    { v: '#ff5470', n: 'Red' },
-    { v: '#4cc9f0', n: 'Blue' },
-    { v: '#3ee08f', n: 'Green' },
-    { v: '#c39bff', n: 'Purple' },
-    { v: '#fbf8f0', n: 'White' },
+    // v34 (user): only black, red and green – strong tones that read on snow, water, forest and the dark sky
+    // (black gets a light halo instead of the dark outline, so it shows on dark ground too)
+    { v: '#111418', n: 'Black' },
+    { v: '#ff2d2d', n: 'Red' },
+    { v: '#1fd65f', n: 'Green' },
   ];
   const SIZES = { S: 0.02, M: 0.03, L: 0.044 }; // stroke width as fraction of the on-screen tile width
   const SIZE_LABEL = { S: 'Thin', M: 'Medium', L: 'Bold' };
   const SHAPES = [['arrow', 'Arrow'], ['cross', 'Cross'], ['ring', 'Ring']];
-  const OUTLINE = 'rgba(6,8,18,.5)';
+  const OUTLINE = 'rgba(6,8,18,.55)', HALO = 'rgba(255,255,255,.9)';
+  const edge = col => (col === '#111418' ? HALO : OUTLINE); // dark colours get a light edge
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const S = () => PP.state;
   const esc = s => (PP.ui && PP.ui.esc ? PP.ui.esc(s) : String(s));
@@ -98,7 +98,7 @@ window.PP = window.PP || {};
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     // pass 1: dark outline + soft shadow (only the outer half survives pass 2)
     ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = Math.max(1.5, w * 1.2); ctx.shadowOffsetY = Math.max(0.4, w * 0.2);
-    ctx.strokeStyle = OUTLINE; ctx.lineWidth = ow * 2;
+    ctx.strokeStyle = edge(m.color); ctx.lineWidth = ow * 2;
     ctx.stroke(g.path); ctx.stroke(g.dot);
     ctx.shadowColor = 'transparent';
     // pass 2: colour
@@ -113,7 +113,7 @@ window.PP = window.PP || {};
     ctx.globalAlpha = alpha == null ? 1 : alpha;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = Math.max(1.5, w * 1.2); ctx.shadowOffsetY = Math.max(0.4, w * 0.2);
-    ctx.strokeStyle = OUTLINE; ctx.lineWidth = w + ow * 2; ctx.stroke(path);
+    ctx.strokeStyle = edge(color); ctx.lineWidth = w + ow * 2; ctx.stroke(path);
     ctx.shadowColor = 'transparent';
     ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke(path);
     ctx.restore();
@@ -344,7 +344,7 @@ window.PP = window.PP || {};
 .dw-shapes .dw-col{display:flex}.dw-shapes .dw-col .dw-svg{color:inherit;stroke-width:2.6;filter:drop-shadow(0 0 .6px rgba(10,25,49,.9))}
 .dw-un{display:inline-flex;align-items:center;gap:6px}.dw-un .dw-svg{width:17px;height:17px}
 .dw-shapes .dw-eraser.on{border-color:#ff8ca6;background:rgba(239,71,111,.16)}
-.dw-colors{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;justify-items:center}
+.dw-colors{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;justify-items:center}
 .dw-colors button{width:100%;max-width:42px;aspect-ratio:1;min-height:36px;border-radius:50%;border:0;background:none;padding:0;position:relative}
 .dw-colors button::after{content:"";position:absolute;inset:18%;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 -2px 3px rgba(0,0,0,.18)}
 .dw-colors button.on::before{content:"";position:absolute;inset:2px;border-radius:50%;border:2px solid var(--c);opacity:.95}
