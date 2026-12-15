@@ -3517,7 +3517,7 @@
   function hlActHtml() {
     const live = hlLive(), out = live.filter(k => ui.hlOut.has(k)).length, ok = live.length - out, x0 = live.length ? cellAt(...live[0].split(',').map(Number)) : null;
     const close = '<button class="chkx" data-ma="hlend" title="Close" aria-label="Close">✕</button>';
-    return `<div class="chkbar">${close}<span class="ma-tx"><b>${live.length} × ${x0 ? cellText(x0) : ''}?</b><br><small>${out ? `${out} taken out – you check them next` : 'Tap the wrong ones to take them out'}</small></span>${ok ? `<button class="ma-ok" data-ma="hlok" title="Confirm the marked tiles">✓ Accept ${ok}</button>` : `<button class="ma-ok" data-ma="hlok" title="Check the taken-out tiles">Check ${out} ›</button>`}</div>`;
+    return `<div class="chkbar">${close}<span class="ma-tx"><b>${live.length} × ${x0 ? cellText(x0) : ''}?</b><br><small>${out ? `${out} taken out – you check them next` : 'Tap the wrong ones to take them out'}</small></span>${ok ? `<button class="ma-ok acc" data-ma="hlok" title="Confirm the marked tiles">✓ Accept ${ok}</button>` : `<button class="ma-ok acc" data-ma="hlok" title="Check the taken-out tiles">Check ${out} ›</button>`}</div>`;
   }
   function stepActHtml() {
     if (ui.step === 2 && ui.chk) return chkActHtml();

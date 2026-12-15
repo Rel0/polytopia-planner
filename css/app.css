@@ -507,3 +507,5 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 /* v53 device sync: QR code */
 .sync-qr{display:flex;justify-content:center;margin:10px 0}
 .sync-qr svg{width:min(260px,70vw);height:auto;background:#fff;border-radius:8px}
+/* v54: "✓ Accept 5" in the ? group review bar – a normal-size text button, not the big ✓ of the one-by-one check */
+#mapAct .chkbar .ma-ok.acc{height:34px;min-height:0;min-width:0;padding:0 12px;font-size:13px;font-weight:700;white-space:nowrap;flex:none}
