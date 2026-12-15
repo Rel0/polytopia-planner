@@ -295,7 +295,7 @@ window.PP = window.PP || {};
       <div class="dw">
         <div class="dw-head"><b>✏️ Draw</b><span>${n ? `${cnt('arrow')} arrows · ${cnt('cross')} crosses · ${cnt('ring')} rings` : 'empty'}</span></div>
         <div class="dw-shapes" role="radiogroup" aria-label="Shape">
-          ${SHAPES.map(([k, l]) => `<button data-shape="${k}" class="${!p.eraser && p.shape === k ? 'on' : ''}" role="radio" aria-checked="${!p.eraser && p.shape === k}">${shapeIcon(k)}<small>${l}</small></button>`).join('')}
+          ${SHAPES.map(([k, l]) => `<button data-shape="${k}" class="${!p.eraser && p.shape === k ? 'on' : ''}" role="radio" aria-checked="${!p.eraser && p.shape === k}"><span class="dw-col" style="color:${p.color}">${shapeIcon(k)}</span><small>${l}</small></button>`).join('')}
           <button data-act="eraser" class="dw-eraser ${p.eraser ? 'on' : ''}" aria-pressed="${p.eraser}">${shapeIcon('eraser')}<small>Eraser</small></button>
         </div>
         <div class="dw-lbl">Color</div>
@@ -341,6 +341,7 @@ window.PP = window.PP || {};
 .dw-shapes .dw-svg{width:26px;height:26px;margin:2px 0}
 .dw-shapes button .dw-svg{color:var(--navy,var(--text,#fff))}
 .dw-un .dw-svg{color:var(--navy,currentColor)}
+.dw-shapes .dw-col{display:flex}.dw-shapes .dw-col .dw-svg{color:inherit;stroke-width:2.6;filter:drop-shadow(0 0 .6px rgba(10,25,49,.9))}
 .dw-un{display:inline-flex;align-items:center;gap:6px}.dw-un .dw-svg{width:17px;height:17px}
 .dw-shapes .dw-eraser.on{border-color:#ff8ca6;background:rgba(239,71,111,.16)}
 .dw-colors{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;justify-items:center}
