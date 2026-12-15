@@ -3214,8 +3214,8 @@
         (av.length ? '<optgroup label="Steps">' + av.map(f => `<option value="${f}" ${of === f ? 'selected' : ''}>${ONLY[f].on}</option>`).join('') + '</optgroup>' : '') +
         (m.opts.elyrion ? `<optgroup label="Elyrion"><option value="lumberOK" ${lOK ? 'selected' : ''}>Lumber Hut spots (no Sanctuary loses)</option></optgroup>` : '') + '</select></label>';
       h += (ui.sel && p ? selLine(p, ui.sel.c, ui.sel.r) : '') + '</div>';
-      // v52 (user): the options can be folded away (tap the heading) – open by default
-      const fold = (id, title, sub) => { const on = !(S().ui && S().ui.fold && S().ui.fold[id] === false); /* v52: open unless folded by hand */ return { on, h: `<button class="mk-foldh ${on ? 'on' : ''}" data-fold="${id}" aria-expanded="${on}"><span>${title}${sub ? `<small>${sub}</small>` : ''}</span><i>${on ? '▴' : '▾'}</i></button>` }; };
+      // v52 (user): the options can be folded away (tap the heading) – v53: closed by default
+      const fold = (id, title, sub) => { const on = !!(S().ui && S().ui.folds && S().ui.folds[id] === true); /* v53 (user): closed unless opened by hand */ return { on, h: `<button class="mk-foldh ${on ? 'on' : ''}" data-fold="${id}" aria-expanded="${on}"><span>${title}${sub ? `<small>${sub}</small>` : ''}</span><i>${on ? '▴' : '▾'}</i></button>` }; };
       // v52 (D5): every switch is "off" by default – a switch that is on is shown checked; "Forbid new …" is the inverse of opts.produce
       const isOn = k => (k === 'produce' ? !m.opts.produce : !!m.opts[k]), wsOn = WS_KEYS.filter(k => m.opts[k]).map(k => nm(k));
       const onL = [].concat(OPT_KEYS.filter(k => isOn(k) && !(m.opts.elyrion && (k === 'clear' || k === 'burn'))).map(k => OPT_LABEL[k][1].replace(/ (Forest|buildings)$/, '').replace(/^Forbid new .*/, 'no new producers')));
@@ -3244,7 +3244,7 @@
       if (p) adv += growthHtml(res);
       if (p) adv += techHtml(res);
       if (adv) {
-        const aOn = !!vp || !!(S().ui && S().ui.fold && S().ui.fold.adv === true);
+        const aOn = !!vp || !!(S().ui && S().ui.folds && S().ui.folds.adv === true);
         h += `<button class="mk-foldh ${aOn ? 'on' : ''}" data-fold="adv" aria-expanded="${aOn}"><span>Advanced settings<small>${ely ? 'Elyrion on · ' : 'Elyrion · '}ROI map · lock tiles · saved plans · Border Growth · tech lines</small></span><i>${aOn ? '▴' : '▾'}</i></button>`;
         if (aOn) h += '<div class="mk-adv">' + adv + '</div>';
       }
@@ -3796,7 +3796,7 @@
     if (a === 'lockCancel') { ui.lockMode = false; ui.lockDraft = null; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'fadeBuilt') { ui.fadeBuilt = !ui.fadeBuilt; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
-    if (d.fold) { const u = S().ui || (S().ui = {}); u.fold = Object.assign({}, u.fold, { [d.fold]: d.fold === 'adv' ? !(u.fold && u.fold.adv === true) : !!(u.fold && u.fold[d.fold] === false) }); PP.app.commit(); return; }
+    if (d.fold) { const u = S().ui || (S().ui = {}); u.folds = Object.assign({}, u.folds, { [d.fold]: !(u.folds && u.folds[d.fold] === true) }); delete u.fold; PP.app.commit(); return; }
     if (a === 'chkStart') { ui.chkSkip = new Set(); chkGo(); return; }
     if (a === 'growthMenu') { ui.growMenu = !ui.growMenu; PP.app.refresh(); return; }
     if (a === 'growQuick') { M().growQuick = M().growQuick !== true; PP.app.commit(); return; }
