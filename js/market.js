@@ -2830,8 +2830,8 @@
     sheetExtra: () => (ui.step === 3 && S().ui && S().ui.barMin ? '<button type="button" data-sx="bar" title="Show the step bar on the map" aria-label="Show the step bar on the map">▭</button>' : ''),
     sheetExtraClick(ev) { const b = ev.target.closest('[data-sx]'); if (b && b.dataset.sx === 'bar') { S().ui.barMin = false; PP.app.commit(); } },
     mapActClick,
-    // v54 (user): the hints in ① / ② go away after 1.5 s
-    hintFade: () => (ui.step === 3 ? !ui.only : 1500),
+    // v54 (user): the hints in ① / ② go away after 2.3 s
+    hintFade: () => (ui.step === 3 ? !ui.only : 2300),
     hint() {
       // v53: the tile network is still at work (a few seconds) – the tiles are filled in when it is done
       const det = detecting();                     // also starts the network once there is a screenshot + grid
