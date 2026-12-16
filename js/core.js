@@ -942,6 +942,17 @@ window.PP = window.PP || {};
       b.classList.toggle('missing', !registry[id]);
       b.disabled = !has;
     });
+    // v53 (user, phone): the tool bar can be folded to a thin strip that only names the open tool
+    const sh = $('#railShow');
+    if (sh) { const t = toolInfo(PP.modes.current || 'units');
+      sh.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg><b>' + esc(t.label) + '</b>'; }
+  }
+  // v53: folded tool bar (phone only, kept on this device)
+  function setRailMin(on) {
+    document.body.classList.toggle('railmin', !!on);
+    const sh = $('#railShow'); if (sh) sh.hidden = !on;
+    try { localStorage.setItem('pp.railMin', on ? '1' : ''); } catch (e) { /* private mode */ }
+    window.dispatchEvent(new Event('resize'));
   }
   function railClick(id) {
     if (!S().board) return;
@@ -2183,6 +2194,9 @@ window.PP = window.PP || {};
     drawerEl = $('#drawer');
     $('#railTools').addEventListener('click', ev => { const b = ev.target.closest('[data-tool]'); if (b) railClick(b.dataset.tool); });
     $('#menuBtn').onclick = openMenu;
+    $('#railFold').onclick = () => setRailMin(true);
+    $('#railShow').onclick = () => setRailMin(false);
+    try { if (localStorage.getItem('pp.railMin')) setRailMin(true); } catch (e) { /* private mode */ }
     // v52 (user): no "show whole image" button any more (pinch / scroll zooms)
     // v53 (user): a button in the header to choose a new screenshot (same as Menu → New screenshot)
     $('#shotBtn').onclick = () => $('#file').click();

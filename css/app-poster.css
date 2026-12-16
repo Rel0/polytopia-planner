@@ -329,3 +329,9 @@
 :root.look-poster .tips-tabs button.on{background:var(--navy);color:var(--paper)}
 :root.look-poster .tp-card{border-radius:0}
 :root.look-poster #mapAct .chkbar .ma-ok.acc{font:700 12px/1 var(--mono)!important;letter-spacing:.06em;height:34px;padding:0 12px}
+/* v53 folded tool bar (phone) in the poster look: quiet paper-tinted chevron, mono label */
+@media (max-width:899px){
+  :root.look-poster #rail .railfold{color:rgba(246,250,253,.45)!important}
+  :root.look-poster body.railmin #rail{height:calc(26px + env(safe-area-inset-bottom));padding-top:0}
+  :root.look-poster body.railmin #rail .railshow{font:700 10px var(--mono)!important;letter-spacing:.14em;color:rgba(246,250,253,.75)!important}
+}

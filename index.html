@@ -78,9 +78,9 @@
   #boot .bb i{display:block;width:40%;height:100%;border-radius:2px;background:#4cc9f0;animation:bootbar 1s ease-in-out infinite}
   @keyframes bootbar{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
 </style>
-<link rel="stylesheet" href="css/app.css?v=62">
+<link rel="stylesheet" href="css/app.css?v=63">
 <link rel="stylesheet" href="css/app-lagoon.css?v=2">
-<link rel="stylesheet" href="css/app-poster.css?v=39">
+<link rel="stylesheet" href="css/app-poster.css?v=41">
 <script>window.PP = window.PP || {}; PP.look = 'lagoon'; PP.poster = true; PP.boardBg = 'transparent'; // the look of css/app-lagoon.css; the sky gradient shows around the map</script>
 </head>
 <body>
@@ -98,6 +98,8 @@
     <div id="railTools"></div>
     <div class="spacer"></div>
     <button id="menuBtn" class="railmenu" aria-label="Menu"><span><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" class="dot"/><circle cx="12" cy="12" r="1.6" class="dot"/><circle cx="19" cy="12" r="1.6" class="dot"/></svg></span><small>Menu</small></button>
+    <button id="railFold" class="railfold" aria-label="Hide the tools" title="Hide the tools"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button id="railShow" class="railshow" aria-label="Show the tools" hidden></button>
   </nav>
   <div id="stage">
     <canvas id="cv"></canvas>
@@ -157,7 +159,7 @@
 <script src="js/ruinmodel.js?v=1"></script>
 <script src="js/tilecnn.js?v=5"></script>
 <script src="js/ai.js?v=29"></script>
-<script src="js/core.js?v=50"></script>
+<script src="js/core.js?v=51"></script>
 <script src="js/sync.js?v=1"></script>
 <script src="js/icons.js?v=29"></script>
 <script src="js/art.js?v=2"></script>
