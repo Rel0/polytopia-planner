@@ -1518,7 +1518,7 @@ window.PP = window.PP || {};
     var p = uiPrefs(), side = u.side === 'enemy' ? 'enemy' : 'me', mx = maxHp(u);
     var h = '<div class="un-qe"' + (popover ? ' style="margin:0;border:0;background:none;padding:0"' : '') + '>';
     h += '<div class="hd"><button class="ty" data-un="types" data-id="' + u.id + '" aria-expanded="' + !!p.typesOpen + '" title="Change type">' + coinSvg(u.type, side, 30) +
-      '<span style="min-width:0;display:flex;flex-direction:column"><b>' + esc(U(u.type).name) + (u.vet ? ' ★' : '') + ' ▾</b><small>Tile ' + u.c + ', ' + u.r + (isDetected(u) ? ' · detected' : '') + '</small></span></button>' +
+      '<span style="min-width:0;display:flex;flex-direction:column"><b>' + esc(U(u.type).name) + (u.vet ? ' ★' : '') + ' ▾</b>' + (isDetected(u) ? '<small>detected</small>' : '') + '</span></button>' +
       '<span class="sd"><button data-un="uside" data-id="' + u.id + '" data-v="me" class="' + (side === 'me' ? 'on' : '') + '" title="Mine" aria-label="Mine"><i style="background:#3a7bf0"></i></button>' +
       '<button data-un="uside" data-id="' + u.id + '" data-v="enemy" class="' + (side === 'enemy' ? 'on' : '') + '" title="Enemy" aria-label="Enemy"><i style="background:#e63b55"></i></button></span>' +
       '<button class="del" data-un="del" data-id="' + u.id + '">🗑 Delete</button>' +
@@ -1541,7 +1541,7 @@ window.PP = window.PP || {};
     var p = uiPrefs(), side = u.side === 'enemy' ? 'enemy' : 'me', mx = maxHp(u);
     var h = '<div class="un-qe" style="margin-top:2px">';
     h += '<div class="hd"><button class="ty" data-un="types" data-id="' + u.id + '" aria-expanded="' + !!p.typesOpen + '" title="Change type">' + coinSvg(u.type, side, 30) +
-      '<span style="min-width:0;display:flex;flex-direction:column"><b>' + esc(U(u.type).name) + (u.vet ? ' ★' : '') + ' ▾</b><small>Tile ' + u.c + ', ' + u.r + (isDetected(u) ? ' · detected' : '') + '</small></span></button>' +
+      '<span style="min-width:0;display:flex;flex-direction:column"><b>' + esc(U(u.type).name) + (u.vet ? ' ★' : '') + ' ▾</b>' + (isDetected(u) ? '<small>detected</small>' : '') + '</span></button>' +
       '<span class="sd"><button data-un="uside" data-id="' + u.id + '" data-v="me" class="' + (side === 'me' ? 'on' : '') + '" title="Mine" aria-label="Mine"><i style="background:#3a7bf0"></i></button>' +
       '<button data-un="uside" data-id="' + u.id + '" data-v="enemy" class="' + (side === 'enemy' ? 'on' : '') + '" title="Enemy" aria-label="Enemy"><i style="background:#e63b55"></i></button></span>' +
       '<button class="chip" data-un="full" data-id="' + u.id + '"' + (u.hp >= mx ? ' disabled' : '') + '>Full HP</button></div>';

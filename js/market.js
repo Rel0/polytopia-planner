@@ -2321,7 +2321,7 @@
   const viewedPlan = () => (ui.view ? savedPlans().find(x => x.id === ui.view) || null : null);
   function planLabel(p) {
     const g = M().cities.filter(sc => sc.grow > 0), A = area('plan');
-    const nmOf = sc => { const ci = A.cities.find(c => c.c === sc.c && c.r === sc.r); return ci ? cityName(ci, ci.k) : sc.c + '/' + sc.r; };
+    const nmOf = sc => { const ci = A.cities.find(c => c.c === sc.c && c.r === sc.r); return ci ? cityName(ci, ci.k) : 'City'; };
     return (g.length ? 'BG ' + g.map(nmOf).join(', ') : 'No BG') + ' · ' + p.income + ' ★';
   }
   // the same plan (same buildings on the same tiles, same steps) is saved only once
@@ -2638,7 +2638,7 @@
     const ce = cityEntry(c, r);
     if (ce && ce.name) return ce.name;
     const k = selCities().findIndex(s => s.c === c && s.r === r);
-    return k >= 0 ? cityName({}, k) : 'City ' + c + '/' + r;
+    return k >= 0 ? cityName({}, k) : 'City';
   };
   // Edit borders: add a tile next to the territory / remove a territory tile (want: true add, false remove, null toggle)
   // v44: borders are edited for ONE city (ui.editCity = 'c,r'): tap a tile → it belongs to that city (also when it
@@ -2830,8 +2830,8 @@
     sheetExtra: () => (ui.step === 3 && S().ui && S().ui.barMin ? '<button type="button" data-sx="bar" title="Show the step bar on the map" aria-label="Show the step bar on the map">▭</button>' : ''),
     sheetExtraClick(ev) { const b = ev.target.closest('[data-sx]'); if (b && b.dataset.sx === 'bar') { S().ui.barMin = false; PP.app.commit(); } },
     mapActClick,
-    // v54 (user): the hints in ① / ② go away after 3 s
-    hintFade: () => (ui.step === 3 ? !ui.only : 3000),
+    // v54 (user): the hints in ① / ② go away after 1.5 s
+    hintFade: () => (ui.step === 3 ? !ui.only : 1500),
     hint() {
       // v53: the tile network is still at work (a few seconds) – the tiles are filled in when it is done
       const det = detecting();                     // also starts the network once there is a screenshot + grid
@@ -2924,7 +2924,7 @@
         applyBrush(t.c, t.r, ui.brush, on);
         // v44: say whose tile it is
         { const A = area(), o = A.ownerOf(t.c, t.r), ci = A.cities[o];
-          toast((ci ? cityName(ci, o) : inRing(t.c, t.r) ? 'Border Growth ring' : 'Outside the territories') + ' · ' + t.c + '/' + t.r, 1200); }
+          toast((ci ? cityName(ci, o) : inRing(t.c, t.r) ? 'Border Growth ring' : 'Outside the territories'), 1200); }
         PP.app.commit(); return;
       }
       if (ui.step === 3 && ui.lockMode) { lockToggle(t.c, t.r); return; }
@@ -3170,7 +3170,7 @@
       // v54 (user): the medium sheet shows only the steps and the one thing to do next
       const pm = preMarked(), ko = knownOwn();
       const allBtn = pm.length ? `<button class="mk-btn pri" data-a="allMarked">✓ Select all pre-marked cities (${pm.length})</button>` : '';
-      const knownBtn = ko.length ? `<button class="mk-btn sm" data-a="addKnown">＋ Add my ${plural(ko.length, 'city', 'cities')}: ${ko.slice(0, 4).map(q => esc(cityLabel(q.c, q.r))).join(', ')}${ko.length > 4 ? ' …' : ''}</button>` : '';
+      const knownBtn = ko.length ? `<button class="mk-btn sm" data-a="addKnown">＋ Add my ${plural(ko.length, 'city', 'cities')}</button>` : '';
       const nextBtn = A.cities.length ? `<button class="mk-btn pri" data-step="2">Next: ② What’s here ▶</button>` : '';
       // v54 (user): the way to the next step is the step bar – it isn't repeated in the medium sheet
       const lead = allBtn ? 'all' : knownBtn ? 'known' : '';
@@ -3297,7 +3297,7 @@
   function enemyChipsHtml(A) {
     return A.enemies.map(e => {
       const ck = key(e.c, e.r), n = [...A.enemy.values()].filter(v => v === ck).length - 1, at = e.c + ',' + e.r;
-      return `<div class="mk-chip en" style="--cc:#ef476f"><span class="dot"></span><span class="nmx">🚩 ${esc(enemyName(e))}<small>${e.c}/${e.r} · ${n} tiles</small></span>` +
+      return `<div class="mk-chip en" style="--cc:#ef476f"><span class="dot"></span><span class="nmx">🚩 ${esc(enemyName(e))}<small>${n} tiles</small></span>` +
         `<span class="seg"><button data-erad="${at},1" class="${e.rad !== 2 ? 'on' : ''}">3×3</button><button data-erad="${at},2" class="${e.rad === 2 ? 'on' : ''}">5×5</button></span>` +
         `<button class="x" data-unen="${at}" title="Not an enemy city" aria-label="Remove ${esc(enemyName(e))}">✕</button></div>`;
     }).join('');
@@ -3313,7 +3313,7 @@
       // v47 planned Border Growth (from the check): its place in the order
       const sc = selAt(ci.c, ci.r), GG = sc && sc.grow > 0 ? growGroups(M().cities.filter(x => x.grow > 0).sort((a, b) => a.grow - b.grow).map(x => key(x.c, x.r))) : null, gk = GG ? GG.of.get(key(ci.c, ci.r)) : null;
       const gord = sc && sc.grow > 0 ? ` · <b style="color:#7bd389">🌱 grows${gk ? ' ' + (GG.groups.length > 1 ? String.fromCharCode(65 + gk.grp) : '') + gk.n + '.' : ''} (planned)</b>` : '';
-      return `<div class="mk-chip" style="--cc:${cityCol(k)}"><span class="dot"></span><span class="nmx">${esc(cityName(ci, k))}<small>${ci.c}/${ci.r} · ${n} tiles${gtxt}${gord}</small></span>` +
+      return `<div class="mk-chip" style="--cc:${cityCol(k)}"><span class="dot"></span><span class="nmx">${esc(cityName(ci, k))}<small>${n} tiles${gtxt}${gord}</small></span>` +
         `<span class="seg"><button data-rad="${at},1" class="${ci.rad === 1 || ci.seq ? 'on' : ''}">3×3</button><button data-rad="${at},2" class="${ci.rad === 2 && !ci.seq ? 'on' : ''}">5×5</button></span>` +
         `<button class="x" data-unsel="${at}" title="Remove" aria-label="Remove ${esc(cityName(ci, k))}">✕</button></div>`;
     }).join('') + enemyChipsHtml(A) + '</div>';
@@ -3355,7 +3355,7 @@
   const groupName = (p, k) => { const g = p.groups[k]; return g ? cityName(g.city, pk(p, k)) : 'City'; };
   function selLine(p, c, r) {
     const x = cellAt(c, r), T = terr(), own = T.ownerOf(c, r);
-    let h = `<div class="mk-bd" style="margin:6px 2px 0">📍 <b>${c}/${r}</b> · ${iconHtml(x.terrain === 'city' ? 'city' : x.terrain, 15)} ${esc(x.terrain === 'city' ? cityName(T.cities[own] || {}, own) : nm(x.terrain))}${x.res.map(q => ' + ' + esc(nm(q))).join('')}${x.bld ? ' + ' + esc(nm(x.other || x.bld)) : ''}`;
+    let h = `<div class="mk-bd" style="margin:6px 2px 0">${iconHtml(x.terrain === 'city' ? 'city' : x.terrain, 15)} ${esc(x.terrain === 'city' ? cityName(T.cities[own] || {}, own) : nm(x.terrain))}${x.res.map(q => ' + ' + esc(nm(q))).join('')}${x.bld ? ' + ' + esc(nm(x.other || x.bld)) : ''}`;
     if (x.terrain !== 'city') h += own >= 0 ? ` <small>· territory of <b class="cn" style="color:${cityCol(own)};--cc:${cityCol(own)}">${esc(cityName(T.cities[own], own))}</b></small>` : ' <small>· outside the territories</small>';
     h += ': ';
     const tp = p.tiles.find(t => t.c === c && t.r === r);
@@ -3369,7 +3369,7 @@
     else if (b) h += bldText(b, p);
     else {
       const ws = p.workshops.find(w => w.producers.some(q => q.c === c && q.r === r));
-      h += ws ? 'counts for the ' + nm(ws.item) + ' at ' + ws.c + '/' + ws.r : 'not used by this plan';
+      h += ws ? 'counts for a ' + nm(ws.item) : 'not used by this plan';
     }
     // v53: lock this tile (and then more) – the next plan keeps it as it is planned now
     if (x.terrain !== 'city' && own >= 0) h += lockNow()[key(c, r)] ? ' · <b>🔒 locked</b> <button class="lnk" data-a="lockMode">change</button>' : ` <button class="mk-btn sm" data-lk="${c},${r}">🔒 Lock</button>`;
@@ -3511,11 +3511,11 @@
   // v52 (user): checking one by one – the guess is written under the tile on the map; the bar only asks ✓ (right) or
   // ✗ (wrong → the panel opens with all brushes, you set it, then "Next tile"); a small ✕ in the corner stops checking
   function chkActHtml() {
-    const x = cellAt(ui.chk.c, ui.chk.r), sub = `<small>${x.ruin ? '🏛️ <b>Ruin</b> – what is under it? · ' : ''}${ui.chk.n} to check · ${x.c}/${x.r}${x.inPlan ? ' · used by the plan' : ''}</small>`;
+    const x = cellAt(ui.chk.c, ui.chk.r), sub = `<small>${x.ruin ? '🏛️ <b>Ruin</b> – what is under it? · ' : ''}${ui.chk.n} to check${x.inPlan ? ' · used by the plan' : ''}</small>`;
     const close = '<button class="chkx" data-ma="chkend" title="Stop checking" aria-label="Stop checking">✕</button>';
     // v52 (user): set → only the Next button on the map (no card around it)
     if (x.stored) return `<div class="chkonly"><button class="ma-ok chknext" data-ma="chkdone" title="Next tile">Next tile ›</button>${close}</div>`;
-    if (ui.chk.edit) return `<div class="chkbar">${close}<span class="ma-tx"><b>What is it?</b><br><small>Tap a brush in the panel · ${ui.chk.n} to check · ${x.c}/${x.r}</small></span><button class="ma-alt" data-ma="chkskip" title="Leave this tile for later">Skip</button></div>`;
+    if (ui.chk.edit) return `<div class="chkbar">${close}<span class="ma-tx"><b>What is it?</b><br><small>Tap a brush in the panel · ${ui.chk.n} to check</small></span><button class="ma-alt" data-ma="chkskip" title="Leave this tile for later">Skip</button></div>`;
     return `<div class="chkbar">${close}<button class="ma-ok" data-ma="chkok" title="Yes, that's right" aria-label="Yes, that's right">✓</button><span class="ma-tx"><b>${cellText(x)}?</b><br>${sub}</span><button class="ma-no" data-ma="chkedit" title="No – pick what it is" aria-label="No – pick what it is">✗</button></div>`;
   }
   // v53 (user): the "similar tiles – … too?" offer after marking a tile is gone – you only confirm ✓ / ✗ the tile itself
@@ -3588,8 +3588,8 @@
     if (t.none) {
       const f = (p.final || []).find(q => q.c === t.c && q.r === t.r), cx = cellAt(t.c, t.r), have = (f && f.bld) || cx.bld;
       return undo + (have
-        ? `<span class="ma-tx">${iconHtml(have, 18)} <b>${esc(nm(have))}</b> · ${t.c}/${t.r}<br><small>already there – nothing to build · tap a numbered tile for a step</small></span>`
-        : `<span class="ma-tx">📍 <b>${t.c}/${t.r}</b>: nothing to build here<br><small>Tap a numbered tile · tap this tile again for the next step</small></span>`);
+        ? `<span class="ma-tx">${iconHtml(have, 18)} <b>${esc(nm(have))}</b><br><small>already there – nothing to build · tap a numbered tile for a step</small></span>`
+        : `<span class="ma-tx">📍 Nothing to build here<br><small>Tap a numbered tile · tap this tile again for the next step</small></span>`);
     }
     const all = t.steps.every(isDone), s0 = t.steps[0];
     const nos = t.steps.map(s => `<span class="no" style="background:${pCol(p, s.city)}">${s.no}</span>`).join('');
@@ -4346,11 +4346,11 @@
     const k = key(c, r), L = ui.lockDraft;
     if (isCityAt(c, r)) { toast('Cities stay as they are anyway – tap the tiles around them'); return; }
     if (!inArea(c, r)) { toast('Outside the cities’ territories'); return; }
-    if (L[k] && on !== true) { delete L[k]; toast('🔓 ' + c + '/' + r + ' unlocked', 1000); }
+    if (L[k] && on !== true) { delete L[k]; toast('🔓 Tile unlocked', 1000); }
     else if (!L[k]) {
       const p = curPlan(planResult()); if (!p) { toast('Wait until the plan is ready'); return; }
       const it = lockItemsAt(p, c, r); L[k] = it;
-      toast('🔒 ' + c + '/' + r + (it.length ? ' locked: ' + it.map(nm).join(' → ') : ' locked: stays as it is'), 1400);
+      toast('🔒 Tile' + (it.length ? ' locked: ' + it.map(nm).join(' → ') : ' locked: stays as it is'), 1400);
     }
     PP.board.redraw(); PP.app.refresh();
   }

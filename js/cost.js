@@ -281,7 +281,7 @@ window.PP = window.PP || {};
     return cities().filter(function (x) { return x && x.c === c && x.r === r; })[0] || null;
   }
   function cityById(id) { return cities().filter(function (x) { return x && x.id === id; })[0] || null; }
-  function cityLabel(ci) { return ci ? (ci.name ? ci.name : 'City ' + ci.c + ',' + ci.r) : 'City'; }
+  function cityLabel(ci) { return ci ? (ci.name ? ci.name : 'City') : 'City'; }
   // v16: no city detection in Costs – cities are marked by hand (Home layer → My city) or come from other tools
   function syncCities() { /* kept for callers; nothing is detected any more */ }
   function touchCity(ci) { if (ci.src === 'auto') ci.src = 'user'; }
@@ -966,7 +966,7 @@ window.PP = window.PP || {};
     var c = sel.c, r = sel.r, fl = tileFlow(c, r), base = fl.base, T = fl.terrain;
     var T0 = { icon: tileIcon(base.terrain, base.res), name: tileName(base.terrain, base.res) };
     if (!base.stored) T0 = { icon: '❔', name: 'Unknown tile' };
-    var src = !base.stored ? '<small class="q">Choose the terrain in the ring</small>' : '<small>Tile ' + c + ',' + r + '</small>';
+    var src = !base.stored ? '<small class="q">Choose the terrain in the ring</small>' : '';
     var html = '<div class="cs-tile"><b>' + T0.icon + ' ' + esc(T0.name) + src + '</b>' +
       '<button class="cs-x" data-act="unsel" aria-label="Deselect">✕</button></div>';
 
@@ -1014,7 +1014,7 @@ window.PP = window.PP || {};
     var b = B();
     var sub = ci.side === 'me' ? 'Your city' : ci.side === 'enemy' ? 'Enemy city' : 'Whose city is this?';
     var html = '<div class="cs-tile"><b>🏠 ' + esc(cityLabel(ci)) + (ci.capital ? ' 👑' : '') +
-      '<small' + (ci.side ? '' : ' class="q"') + '>' + sub + ' · Tile ' + ci.c + ',' + ci.r +  + '</small></b>' +
+      '<small' + (ci.side ? '' : ' class="q"') + '>' + sub + '</small></b>' +
       '<button class="cs-x" data-act="unsel" aria-label="Deselect">✕</button></div>';
     html += sideSeg(ci);
     if (ci.side !== 'me') {

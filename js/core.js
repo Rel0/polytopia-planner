@@ -917,10 +917,10 @@ window.PP = window.PP || {};
     let h = curMode().hint;
     if (typeof h === 'function') { try { h = h(); } catch (e) { h = ''; } }
     if (el.textContent !== (h || '')) el.textContent = h || '';
-    // v52 (tester): an info hint (mode.hintFade) goes away after ~5 s or the first tap on the map; a new text shows again
+    // v52 (tester): an info hint (mode.hintFade) goes away after 1.5 s (v54 user) or the first tap on the map; a new text shows again
     let fade = curMode().hintFade; if (typeof fade === 'function') { try { fade = fade(); } catch (e) { fade = false; } }
     if (!fade || !h) { hintSeen.t = null; clearTimeout(hintSeen.tm); }
-    else if (hintSeen.t !== h) { hintSeen.t = h; hintSeen.gone = false; clearTimeout(hintSeen.tm); hintSeen.tm = setTimeout(() => { hintSeen.gone = true; updateHint(); }, typeof fade === 'number' ? fade : 5000); }
+    else if (hintSeen.t !== h) { hintSeen.t = h; hintSeen.gone = false; clearTimeout(hintSeen.tm); hintSeen.tm = setTimeout(() => { hintSeen.gone = true; updateHint(); }, typeof fade === 'number' ? fade : 1500); }
     el.hidden = !h || !S().board || (!!fade && hintSeen.gone);
     // v30: a mode may show an action bar on the map (always at the same spot, usable with the panel collapsed)
     const ma = $('#mapAct');
@@ -1319,7 +1319,7 @@ window.PP = window.PP || {};
     }
     const mark = x => (x ? ' ✓' : '');
     const html = `
-      <div class="sheethead"><b>${isNew ? 'New' : 'Edit'} <small>· Tile ${e.c}, ${e.r}</small></b><button class="x" data-act="cancel" aria-label="Close">✕</button></div>
+      <div class="sheethead"><b>${isNew ? 'New' : 'Edit'}</b><button class="x" data-act="cancel" aria-label="Close">✕</button></div>
       <div class="seg big">
         <button data-tab="unit" class="${isU ? 'on' : ''}">🪖 Unit${mark(!e.unitNew)}</button>
         <button data-tab="city" class="${!isU ? 'on' : ''}">🏠 City${mark(!e.cityNew)}</button>
@@ -1400,7 +1400,7 @@ window.PP = window.PP || {};
   function renderQuick() {
     const q = qu, lastType = (S().ui.last || {}).type;
     const html = `
-      <div class="sheethead"><b>Place unit <small>· Tile ${q.c}, ${q.r}</small></b><button class="x" data-q="close" aria-label="Close">✕</button></div>
+      <div class="sheethead"><b>Place unit</b><button class="x" data-q="close" aria-label="Close">✕</button></div>
       <div class="seg big">
         <button data-qside="me" class="${q.side === 'me' ? 'on me' : ''}">🔵 Mine</button>
         <button data-qside="enemy" class="${q.side === 'enemy' ? 'on enemy' : ''}">🔴 Enemy</button>
@@ -2246,6 +2246,7 @@ window.PP = window.PP || {};
     $('#gameBtn').onclick = () => openGames();
     $('#drawerClose').onclick = () => PP.drawer.close();
     bindDrawerTab($('#drawerTab'));
+    if ($('#sheetGrip')) bindDrawerTab($('#sheetGrip'), true);
     // v8: expand/shrink button at the top-right edge of the bottom sheet (peek ↔ full)
     const xb = document.createElement('button');
     xb.id = 'sheetExpand'; xb.type = 'button';
@@ -2331,9 +2332,12 @@ window.PP = window.PP || {};
   const SHEET_MIN = 72; // v49: lowest height the bottom sheet can be dragged to (the grip + a line stay visible)
   function isSheet() { return window.matchMedia('(max-width: 899px)').matches; }
   // drawer tab: tap = open/collapse, drag = resize (sideways on the side panel, up/down on the bottom sheet)
-  function bindDrawerTab(tab) {
-    let d = null;
+  // v54 (user): also the top edge of the phone sheet (#sheetGrip) resizes it; tap there = nothing
+  function bindDrawerTab(tab, grip) {
+    let d = null, raf = 0, wantH = 0;
+    const applyH = () => { raf = 0; if (!d) return; S().ui.drawerH = wantH; drawerEl.style.setProperty('--dh', wantH + 'px'); };
     tab.addEventListener('pointerdown', e => {
+      if (grip && !isSheet()) return;
       e.preventDefault();
       try { tab.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       const rb = drawerEl.getBoundingClientRect();
@@ -2349,9 +2353,11 @@ window.PP = window.PP || {};
         const main = $('main').getBoundingClientRect(), want = d.h - dy;
         // v8: with a peek part, dragging down to the bottom → peek, dragging up out of peek → full sheet
         // v49: the sheet keeps exactly the height it is dragged to ("free") – no snapping; More / Less still snap
-        const h = Math.round(clamp(want, SHEET_MIN, main.height - 60 - 70 - (sizeOk(2) ? 0 : 40)));
-        S().ui.drawerH = h; drawerEl.style.setProperty('--dh', h + 'px'); drawerEl.classList.add('resizing');
-        if (!S().ui.sheetFull || !S().ui.sheetFree) { S().ui.sheetFull = true; S().ui.sheetFree = true; fitSheet(); }
+        // v54 (user): smoother – one height update per frame
+        wantH = Math.round(clamp(want, SHEET_MIN, main.height - 60 - 70 - (sizeOk(2) ? 0 : 40)));
+        if (!drawerEl.classList.contains('resizing')) drawerEl.classList.add('resizing');
+        if (!S().ui.sheetFull || !S().ui.sheetFree) { S().ui.sheetFull = true; S().ui.sheetFree = true; S().ui.drawerH = wantH; drawerEl.style.setProperty('--dh', wantH + 'px'); fitSheet(); }
+        else if (!raf) raf = requestAnimationFrame(applyH);
         return;
       }
       const dx = e.clientX - d.x;
@@ -2364,8 +2370,16 @@ window.PP = window.PP || {};
     });
     const up = () => {
       if (!d) return;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; applyH(); }
       const moved = d.moved; d = null; drawerEl.classList.remove('resizing');
-      if (moved) { save(); placeHint(); PP.board.redraw(); } else if (isSheet()) cycleSize(); else PP.drawer.toggle();
+      if (moved && isSheet()) {
+        // v54: let go near the medium or the large size → it settles there (short animation)
+        const h = S().ui.drawerH, ph = parseFloat(drawerEl.style.getPropertyValue('--ph')) || 0, mx = sheetMaxH();
+        drawerEl.classList.add('settle'); setTimeout(() => drawerEl.classList.remove('settle'), 260);
+        if (ph && Math.abs(h - ph) < 40) { setSheetFull(false); return; }
+        if (sizeOk(2) && h > mx - 40) { S().ui.drawerH = mx; drawerEl.style.setProperty('--dh', mx + 'px'); }
+      }
+      if (moved) { save(); placeHint(); PP.board.redraw(); } else if (grip) return; else if (isSheet()) cycleSize(); else PP.drawer.toggle();
     };
     tab.addEventListener('pointerup', up);
     tab.addEventListener('pointercancel', up);

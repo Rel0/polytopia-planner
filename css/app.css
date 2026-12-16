@@ -536,3 +536,17 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
 
 /* v54: tools with a single sheet size (Draw) have no size button */
 @media (max-width:899px){#drawer.onesize:not(.collapsed) #drawerTab{display:none}}
+
+/* v54 (user): the phone sheet's top edge is a grab zone (drag = resize), mobile header buttons on the right,
+   a short settle animation after letting go */
+#sheetGrip{display:none}
+@media (max-width:899px){
+  #sheetGrip{display:block;position:absolute;left:0;right:0;top:0;height:20px;z-index:4;touch-action:none;cursor:ns-resize}
+  #sheetGrip::before{content:"";position:absolute;left:50%;top:7px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line,rgba(127,140,170,.5))}
+  #drawer.collapsed #sheetGrip{display:none}
+  #drawer.peek #drawerBody{padding-top:18px}
+  #drawerHead{padding-top:16px}
+  #drawer.settle{transition:height .24s cubic-bezier(.2,.8,.2,1),transform .22s ease}
+  #drawer.resizing{transition:none!important}
+  header #shotBtn{margin-left:auto}
+}

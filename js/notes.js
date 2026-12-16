@@ -239,7 +239,7 @@ window.PP = window.PP || {};
       if (ui.listening) return '🎤 Listening…';
       return notes().some(linked) ? 'Tap a numbered pin to select its move' : '';
     },
-    onEnter() { ui.focus = true; ui.voiceMsg = ui.blocked ? ui.voiceMsg : ''; },
+    onEnter() { ui.voiceMsg = ui.blocked ? ui.voiceMsg : ''; },
     onExit() { ui.linking = null; stopVoice(); },
     onTap(t) {
       if (ui.linking) {
