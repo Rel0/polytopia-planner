@@ -2184,6 +2184,8 @@ window.PP = window.PP || {};
     $('#railTools').addEventListener('click', ev => { const b = ev.target.closest('[data-tool]'); if (b) railClick(b.dataset.tool); });
     $('#menuBtn').onclick = openMenu;
     // v52 (user): no "show whole image" button any more (pinch / scroll zooms)
+    // v53 (user): a button in the header to choose a new screenshot (same as Menu → New screenshot)
+    $('#shotBtn').onclick = () => $('#file').click();
     $('#undoBtn').onclick = () => { if (undo()) toast('Undone'); else toast('Nothing to undo'); };
     clearUndo();
     $('#budget').onclick = () => { if (registry.cost) railClick('cost'); };

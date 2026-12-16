@@ -19,7 +19,7 @@
 :root.look-poster header h1 .logo{width:28px;height:28px;background:var(--navy);padding:4px;box-sizing:border-box}
 :root.look-poster header h1 .logo path:nth-child(1){fill:#fff}:root.look-poster header h1 .logo path:nth-child(2){fill:var(--ice)}
 :root.look-poster header h1 .logo path:nth-child(3){fill:var(--steel)}:root.look-poster header h1 .logo path:nth-child(4){fill:var(--navy)}
-:root.look-poster header #budget{order:2}:root.look-poster header #undoBtn{order:3}:root.look-poster header #fitBtn{order:4}
+:root.look-poster header #budget{order:2}:root.look-poster header #shotBtn{order:3}:root.look-poster header #undoBtn{order:3}:root.look-poster header #fitBtn{order:4}
 :root.look-poster .budget{background:var(--ink);color:#fff;border-radius:0;box-shadow:none;font:700 14px var(--mono);letter-spacing:.02em}
 :root.look-poster .budget b{color:#fff}:root.look-poster .budget small{color:var(--ice)}
 :root.look-poster .hbtn{background:transparent;color:var(--ink);border-radius:0;box-shadow:inset 0 0 0 1.5px var(--ink)}
