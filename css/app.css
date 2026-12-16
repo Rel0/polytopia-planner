@@ -72,6 +72,7 @@ body.noboard #rail button[data-tool]{opacity:.3}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:20px;overflow-y:auto;touch-action:auto}
 #empty .card{margin-top:auto}
+#empty>*{flex-shrink:0} /* v53 (user): on a short phone screen the card was squeezed and cut off "Start without screenshot" + Tutorial – scroll instead */
 #empty .about{margin:12px 0 0;max-width:360px;width:100%;color:var(--muted);font-size:13.5px;line-height:1.45}
 #empty .about summary{cursor:pointer;text-align:center;padding:8px;font-weight:600}
 #empty .about[open]{background:var(--panel);border-radius:14px;padding:4px 16px 10px}
