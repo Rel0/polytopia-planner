@@ -1005,12 +1005,20 @@ window.PP = window.PP || {};
     $('#drawerTab').setAttribute('aria-label', sheet ? (open ? 'Panel size – tap: ' + (nextSize(sizeLevel()) < sizeLevel() ? 'smaller' : 'larger') : 'Open ' + info.label) : open ? 'Collapse panel' : 'Open ' + info.label);
     if (st.ui.drawerW) dr.style.setProperty('--dw', st.ui.drawerW + 'px'); else dr.style.removeProperty('--dw');
     if (st.ui.drawerH) dr.style.setProperty('--dh', st.ui.drawerH + 'px'); else dr.style.removeProperty('--dh');
-    if (!open) { fitSheet(); return; }
+    if (!open) { fitSheet(); syncTab(); return; }
     const body = $('#drawerBody'), el = panelEl(body), top = body.scrollTop;
     try { m.renderPanel(el); } catch (e) { el.innerHTML = '<p class="note">Error while rendering.</p>'; reportError(e, PP.modes.current + '.renderPanel'); }
     body.scrollTop = panelScrollReset ? 0 : top;
     panelScrollReset = false;
     fitSheet();
+    syncTab();
+  }
+  // v54 (user): desktop – the fold tab is exactly as tall as the panel heading (to the sub-pixel)
+  function syncTab() {
+    const tb = $('#drawerTab'), hd = $('#drawerHead'); if (!tb || !hd) return;
+    if (isSheet()) { tb.style.height = ''; return; }
+    const h = hd.getBoundingClientRect().height;
+    if (h) tb.style.height = h + 'px';
   }
   // v8: bottom sheet "peek" state – a tool marks the essential part of its panel with [data-peek]; while
   // ui.sheetFull is off, the sheet is exactly as tall as that element (title row hidden, the rest of the panel
