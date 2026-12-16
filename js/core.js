@@ -1064,11 +1064,9 @@ window.PP = window.PP || {};
     if (drawerEl && drawerEl.classList.contains('haspeek')) return st.ui.sheetFull ? 2 : 1;
     return st.ui.sheetFree && st.ui.drawerH >= sheetMaxH() - 8 ? 2 : 1;
   }
+  // v53 (user): the size button shows only an arrow – up = bigger, down (at the largest size) = fold away
   function sizeBars(lv) {
-    return '<svg class="szb" viewBox="0 0 22 14" width="22" height="14" aria-hidden="true">' +
-      [[1, 9, 5], [8, 5, 9], [15, 1, 13]].map(([x, y, h], i) => `<rect x="${x}" y="${y}" width="5" height="${h}" class="${i <= lv ? 'on' : ''}"/>`).join('') + '</svg>' +
-      // v53 (user): an arrow says what the next tap does – up = bigger, down (at the largest size) = fold away
-      `<svg class="szc" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${lv === 2 ? 'm2.5 4.5 3.5 3.5 3.5-3.5' : 'm2.5 7.5 3.5-3.5 3.5 3.5'}"/></svg>`;
+    return `<svg class="szc" viewBox="0 0 12 12" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${lv === 2 ? 'm2.5 4.5 3.5 3.5 3.5-3.5' : 'm2.5 7.5 3.5-3.5 3.5 3.5'}"/></svg>`;
   }
   function cycleSize() {
     const st = S(), lv = sizeLevel();
