@@ -2972,9 +2972,8 @@
 .mk .mk-btn.ok{background:rgba(6,214,160,.18);color:var(--ok,#06d6a0);border:1px solid rgba(6,214,160,.5)}
 .mk .mk-btn.sm{display:inline-block;width:auto;min-height:36px;padding:6px 12px;font-size:13px;margin:4px 4px 4px 0}
 .mk .mk-note{color:var(--muted,#9aa5c8);font-size:12.5px;margin:6px 0}
-.mk .mk-lead{margin:2px 0 0}.mk .mk-lead .mk-btn{margin:0}
+.mk .mk-lead{margin:2px 0 0}.mk .mk-lead:empty{display:none}.mk .mk-lead .mk-btn{margin:0}
 .mk .mk-tip{font-size:13px;color:var(--muted,#9aa5c8);padding:8px 2px;text-align:center}
-.mk .mk-go{display:flex;align-items:center;gap:8px;margin-top:4px}.mk .mk-go .mk-cnt{flex:1;margin:0}.mk .mk-go .mk-plan{flex:1;margin:0}
 #drawer.peek .mk .mk-steps{margin-bottom:4px}#drawer.peek .mk .mk-steps button{min-height:30px;padding:3px 2px}
 #drawer.peek .mk .mk-pal.all{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc((100% - 28px) / 7.5);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
 #drawer.peek .mk .mk-pal.all::-webkit-scrollbar{display:none}
@@ -3172,9 +3171,10 @@
       const allBtn = pm.length ? `<button class="mk-btn pri" data-a="allMarked">✓ Select all pre-marked cities (${pm.length})</button>` : '';
       const knownBtn = ko.length ? `<button class="mk-btn sm" data-a="addKnown">＋ Add my ${plural(ko.length, 'city', 'cities')}: ${ko.slice(0, 4).map(q => esc(cityLabel(q.c, q.r))).join(', ')}${ko.length > 4 ? ' …' : ''}</button>` : '';
       const nextBtn = A.cities.length ? `<button class="mk-btn pri" data-step="2">Next: ② What’s here ▶</button>` : '';
-      const lead = allBtn ? 'all' : knownBtn ? 'known' : nextBtn ? 'next' : '';
+      // v54 (user): the way to the next step is the step bar – it isn't repeated in the medium sheet
+      const lead = allBtn ? 'all' : knownBtn ? 'known' : '';
       h += `<div data-peek="cities:${ui.borders ? 'b' : 'c'}:${A.cities.length}">${stepsHtml()}<div class="mk-lead">` +
-        (lead === 'all' ? allBtn : lead === 'known' ? knownBtn : lead === 'next' ? nextBtn : '<div class="mk-tip">Tap your cities on the map</div>') + '</div></div>';
+        (lead === 'all' ? allBtn : lead === 'known' ? knownBtn : A.cities.length ? '' : '<div class="mk-tip">Tap your cities on the map</div>') + '</div></div>';
       // v32: Edit borders right at the top
       if (A.cities.length || A.enemies.length) h += `<button class="mk-btn ${ui.borders ? 'pri' : ''}" data-a="borders" style="margin:6px 0 4px">${ui.borders ? '✓ Done editing borders' : '✏️ Edit city borders'}</button>`;
       if (ui.borders && (A.cities.length || A.enemies.length)) {
@@ -3188,7 +3188,7 @@
       if (nEd) h += `<div class="mk-row"><button class="mk-btn sm" data-a="resetBorders">↺ Reset borders (${nEd})</button></div>`;
       if (lead !== 'all' && allBtn) h += allBtn;
       if (lead !== 'known' && knownBtn) h += knownBtn;
-      if (lead !== 'next' && nextBtn) h += nextBtn;
+      if (nextBtn) h += nextBtn;
     } else if (ui.step === 2) {
       // v49: while checking a tile the palette shows what that tile has (and its brushes change it)
       const chkX = ui.chk ? cellAt(ui.chk.c, ui.chk.r) : null, bOn = id => (chkX ? (chkX.stored || id === 'unit' || id === 'enemy' || id === 'ruin' ? brushOn(id, chkX) : id === (chkX.cloud ? 'cloud' : chkX.terrain) || chkX.res.indexOf(id) >= 0 || chkX.bld === id) : ui.brush === id);
@@ -3196,7 +3196,8 @@
       // v33: brushes grouped by what belongs together (16 = two rows of 8), the Plan button as a wide row below
       h += `<div data-peek="tiles">${stepsHtml()}` +
         `<div class="mk-pal all">` + PAL_ORDER.map(bt).join('') + '</div>' +
-        `<div class="mk-go">${countsHtml()}<button class="mk-btn pri mk-plan" data-step="3">Show the plan ▶</button></div></div>` +
+        `${countsHtml()}</div>` +
+        '<button class="mk-btn pri mk-plan" data-step="3">Show the plan ▶</button>' +
         // v37: the explanation is below the collapsed panel (Less shows only up to "Show the plan")
         chkPanelHtml();
       // v49: the detection always runs (unmarked tiles take it) – no button that froze its guesses as your own marks
@@ -3223,11 +3224,12 @@
       // v52 (user): ONE dropdown "Show:" – every choice says "Only …" so it is clear the map then shows nothing else
       const tys = p && p.actions ? (have => PAL_ORDER.filter(k => have.has(k)))(new Set(planTypes(p).values())) : [];
       const tSel = !of && ui.types && ui.types.size === 1 ? [...ui.types][0] : null, lOK = !of && !tSel && !!ui.lumberOK && !!m.opts.elyrion;
+      h += (ui.sel && p ? selLine(p, ui.sel.c, ui.sel.r) : '') + '</div>';
+      // v54 (user): "Show only" sits below the medium sheet (large size / scrolling)
       if (av.length || tys.length) h += '<label class="mk-only"><span>Show only:</span><select data-onlysel>' + `<option value="">Whole plan</option>` +
         (tys.length ? '<optgroup label="Buildings">' + tys.map(k => `<option value="type:${k}" ${tSel === k ? 'selected' : ''}>${esc(nmPl(k))}</option>`).join('') + '</optgroup>' : '') +
         (av.length ? '<optgroup label="Steps">' + av.map(f => `<option value="${f}" ${of === f ? 'selected' : ''}>${ONLY[f].on}</option>`).join('') + '</optgroup>' : '') +
         (m.opts.elyrion ? `<optgroup label="Elyrion"><option value="lumberOK" ${lOK ? 'selected' : ''}>Lumber Hut spots (no Sanctuary loses)</option></optgroup>` : '') + '</select></label>';
-      h += (ui.sel && p ? selLine(p, ui.sel.c, ui.sel.r) : '') + '</div>';
       // v52 (user): the options can be folded away (tap the heading) – v53: closed by default
       const fold = (id, title, sub) => { const on = !!(S().ui && S().ui.folds && S().ui.folds[id] === true); /* v53 (user): closed unless opened by hand */ return { on, h: `<button class="mk-foldh ${on ? 'on' : ''}" data-fold="${id}" aria-expanded="${on}"><span>${title}${sub ? `<small>${sub}</small>` : ''}</span><i>${on ? '▴' : '▾'}</i></button>` }; };
       // v52 (D5): every switch is "off" by default – a switch that is on is shown checked; "Forbid new …" is the inverse of opts.produce
@@ -3537,14 +3539,7 @@
   function stepActHtml() {
     if (ui.step === 2 && ui.chk) return chkActHtml();
     if (ui.step === 2 && ui.hl && ui.hlT) return hlActHtml();
-    if (!PP.drawer || (PP.drawer.isOpen() && !PP.drawer.isPeek())) return '';
-    if (ui.step === 1) {
-      const n = area().cities.length;
-      if (!n) return '';
-      return `<span class="ma-tx"><small>① Cities</small><br>${plural(n, 'city', 'cities')} selected</span><button class="ma-ok ma-next" data-ma="step" data-to="2">② What’s here ▶</button>`;
-    }
-    if (ui.step === 2 && !ui.borders) { const nu = unsureList().length;
-      return `<span class="ma-tx"><small>② What’s here</small><br>Mark the tiles, then plan</span>${nu ? `<button class="ma-un" data-ma="chknext" title="Check the tiles with ?">? ${nu}</button>` : ''}<button class="ma-ok ma-next" data-ma="step" data-to="3">Plan</button>`; }
+    // v54 (user): no step bar on the map in ① / ② – the medium sheet already shows the steps
     return '';
   }
   // v49: the bar can be folded into a small button (it is in the way of the map at times) – S().ui.barMin
