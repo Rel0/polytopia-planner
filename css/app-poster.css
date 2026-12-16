@@ -339,3 +339,7 @@
 @media (max-width:899px){
   :root.look-poster #drawerTab,:root.look-poster #drawer.collapsed #drawerTab{background:var(--ink)!important;color:var(--ice)!important;box-shadow:none!important;border-radius:0!important}
 }
+@media (max-width:899px){
+  /* folded sheet: no blue edge on the bar under its button – button and bar read as one piece */
+  :root.look-poster main:has(#drawer.collapsed) #rail{border-top-color:var(--ink)}
+}

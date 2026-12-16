@@ -992,7 +992,7 @@ window.PP = window.PP || {};
     $('#drawerTitle').innerHTML = `<span>${info.icon}</span> ${esc(info.label)}`;
     const sheet = isSheet();
     // v53 (user, phone): open → one size button (3 bars = small / medium / large, tap cycles); folded → a thin strip
-    $('#drawerTab').innerHTML = sheet ? (open ? sizeBars(sizeLevel()) : `<span>${info.icon}</span><i>⌃</i>`)
+    $('#drawerTab').innerHTML = sheet ? sizeBars(open ? sizeLevel() : 0)
       : open ? '<i>›</i>' : `<span>${info.icon}</span><i>‹</i>`;
     placeTab();
     $('#drawerClose').textContent = sheet ? '⌄' : '›';
