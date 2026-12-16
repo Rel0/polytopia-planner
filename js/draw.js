@@ -298,7 +298,7 @@ window.PP = window.PP || {};
     const cnt = k => list.filter(m => m.kind === k).length;
     // v54 (user): one compact row (the phone sheet's only size): hand · arrow · cross · ring · eraser | colours | undo
     const tool = k => (k === 'pan' ? p.pan : k === 'eraser' ? p.eraser : !p.pan && !p.eraser && p.shape === k);
-    const tb = (k, l, attr) => `<button ${attr} class="dw-t ${tool(k) ? 'on' : ''}${k === 'eraser' ? ' dw-eraser' : ''}" aria-pressed="${tool(k)}" aria-label="${l}" title="${l}"><span${SHAPES.some(s => s[0] === k) ? ` class="dw-col" style="color:${p.color}"` : ''}>${shapeIcon(k)}</span></button>`;
+    const tb = (k, l, attr) => `<button ${attr} class="dw-t ${tool(k) ? 'on' : ''}${k === 'eraser' ? ' dw-eraser' : ''}" aria-pressed="${tool(k)}" aria-label="${l}" title="${l}"><span>${shapeIcon(k)}</span></button>`;
     el.innerHTML = `
       <div class="dw">
         <div class="dw-bar" data-peek="dw">

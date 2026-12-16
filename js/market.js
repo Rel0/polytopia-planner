@@ -2830,7 +2830,8 @@
     sheetExtra: () => (ui.step === 3 && S().ui && S().ui.barMin ? '<button type="button" data-sx="bar" title="Show the step bar on the map" aria-label="Show the step bar on the map">▭</button>' : ''),
     sheetExtraClick(ev) { const b = ev.target.closest('[data-sx]'); if (b && b.dataset.sx === 'bar') { S().ui.barMin = false; PP.app.commit(); } },
     mapActClick,
-    hintFade: () => ui.step === 3 && !ui.only,
+    // v54 (user): the hints in ① / ② go away after 3 s
+    hintFade: () => (ui.step === 3 ? !ui.only : 3000),
     hint() {
       // v53: the tile network is still at work (a few seconds) – the tiles are filled in when it is done
       const det = detecting();                     // also starts the network once there is a screenshot + grid
@@ -3565,6 +3566,8 @@
   function mapActInner() {
     const res = planResult(), p = curPlan(res);
     if (!p || !p.steps.length) return '';
+    // v54 (user): the Built bar only comes when you tap a tile of the plan
+    if (!ui.sel) return '';
     // v49: left a button that steps through the "show only …" views (🪓 → 💥 → 🌲 → 🌱 → whole plan)
     const av = onlyAvail(p), of = onlyOn(p), only = !!of, list = of && of !== 'grow' ? onlySteps(p, of) : p.steps;
     const n = list.length, nDone = list.filter(isDone).length, O = of ? ONLY[of] : null;
@@ -3577,7 +3580,7 @@
       const parts = G.groups.map(gr => gr.map(k => nmG(byK.get(k))).join(' → ')).concat(loose.length ? [loose.map(nmG).join(', ') + (G.groups.length ? ' <small>(any time)</small>' : '')] : []);
       return undo + `<span class="ma-tx">🌱 <b>Border Growth</b>: ${parts.join(' · ')}<br><small>${G.groups.length ? 'arrows: the first one gets the contested tiles (orange) · the rest any order' : 'any order – no tile two of them could take'}</small></span>`;
     }
-    const t = actTarget(p), cnt = only ? `${nDone}/${plural(n, O.unit[0], O.unit[1])}` : `${nDone}/${n} built`;
+    const t = actTarget(p);
     if (!t) return undo + (only ? `<span class="ma-tx">🎉 <b>All ${plural(n, O.unit[0], O.unit[1])} done</b><br><small>Tap ${O.ic} for the next view / the whole plan</small></span>`
       : `<span class="ma-tx">🎉 <b>All ${n} steps built</b><br><small>The Markets earn ${p.income} ★/turn</small></span>`);
     // v52 (user: "✓ Built can't be clicked, e.g. on a Lumber Hut"): a tile with nothing to build showed a greyed-out ✓ Built –
@@ -3595,7 +3598,7 @@
     // v52 (tester): › steps through the tiles that still have open steps (wraps around)
     const openT = openTiles(list), nxB = openT.length > 1 || (openT.length === 1 && t.tile && !(openT[0].c === t.c && openT[0].r === t.r))
       ? '<button class="ma-alt ma-nx" data-ma="nextopen" title="Next open step" aria-label="Next open step">›</button>' : '';
-    return undo + `<span class="ma-tx">${t.tile ? '' : '<small>Next:</small> '}${nos}${what}<br><small>${s0.c}/${s0.r} · ${cnt}${nDone && !only ? ' · now ' + liveNow(p).inc + ' ★/turn' : ''}${inc ? ` · <b style="color:#ffd166">💰 then ${inc} ★/turn</b>` : ''}</small></span>` +
+    return undo + `<span class="ma-tx">${t.tile ? '' : '<small>Next:</small> '}${nos}${what}${(sub => sub ? '<br><small>' + sub + '</small>' : '')([nDone && !only ? 'now ' + liveNow(p).inc + ' ★/turn' : '', inc ? `<b style="color:#ffd166">💰 then ${inc} ★/turn</b>` : ''].filter(Boolean).join(' · '))}</span>` +
       nxB + (all ? '<button class="ma-un" data-ma="toggle">Not built</button>' : '<button class="ma-ok" data-ma="toggle">✓ Built</button>');
   }
   // tiles with open steps, in the order of the plan (one entry per tile)

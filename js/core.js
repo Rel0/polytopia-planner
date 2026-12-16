@@ -920,7 +920,7 @@ window.PP = window.PP || {};
     // v52 (tester): an info hint (mode.hintFade) goes away after ~5 s or the first tap on the map; a new text shows again
     let fade = curMode().hintFade; if (typeof fade === 'function') { try { fade = fade(); } catch (e) { fade = false; } }
     if (!fade || !h) { hintSeen.t = null; clearTimeout(hintSeen.tm); }
-    else if (hintSeen.t !== h) { hintSeen.t = h; hintSeen.gone = false; clearTimeout(hintSeen.tm); hintSeen.tm = setTimeout(() => { hintSeen.gone = true; updateHint(); }, 5000); }
+    else if (hintSeen.t !== h) { hintSeen.t = h; hintSeen.gone = false; clearTimeout(hintSeen.tm); hintSeen.tm = setTimeout(() => { hintSeen.gone = true; updateHint(); }, typeof fade === 'number' ? fade : 5000); }
     el.hidden = !h || !S().board || (!!fade && hintSeen.gone);
     // v30: a mode may show an action bar on the map (always at the same spot, usable with the panel collapsed)
     const ma = $('#mapAct');
