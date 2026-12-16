@@ -953,7 +953,6 @@ window.PP = window.PP || {};
     const sh = $('#railShow'); if (sh) sh.hidden = !on;
     try { localStorage.setItem('pp.railMin', on ? '1' : ''); } catch (e) { /* private mode */ }
     window.dispatchEvent(new Event('resize'));
-    placeTab();
   }
   function railClick(id) {
     if (!S().board) return;
@@ -994,7 +993,6 @@ window.PP = window.PP || {};
     // v53 (user, phone): open → one size button (3 bars = small / medium / large, tap cycles); folded → a thin strip
     $('#drawerTab').innerHTML = sheet ? sizeBars(open ? sizeLevel() : 0)
       : open ? '<i>›</i>' : `<span>${info.icon}</span><i>‹</i>`;
-    placeTab();
     $('#drawerClose').textContent = sheet ? '⌄' : '›';
     $('#drawerTab').setAttribute('aria-label', sheet ? (open ? 'Panel size – tap: ' + (sizeLevel() === 2 ? 'small' : 'large') : 'Open ' + info.label) : open ? 'Collapse panel' : 'Open ' + info.label);
     if (st.ui.drawerW) dr.style.setProperty('--dw', st.ui.drawerW + 'px'); else dr.style.removeProperty('--dw');
@@ -1076,14 +1074,6 @@ window.PP = window.PP || {};
     if (lv === 2) { PP.drawer.close(); return; }
     if (drawerEl.classList.contains('haspeek')) { setSheetFull(true); return; }
     st.ui.drawerH = sheetMaxH(); st.ui.sheetFull = true; st.ui.sheetFree = true; save(); refresh();
-  }
-  // folded sheet: the thin open-strip sits right above the active tool of the bar (centred when the bar is folded)
-  function placeTab() {
-    const tb = $('#drawerTab'); if (!tb || !drawerEl) return;
-    const on = document.querySelector('#railTools button.on');
-    if (!isSheet() || S().ui.drawerOpen || document.body.classList.contains('railmin') || !on) { tb.style.removeProperty('--tx'); tb.style.removeProperty('--tw'); return; }
-    const r = on.getBoundingClientRect(), d = drawerEl.getBoundingClientRect();
-    tb.style.setProperty('--tx', Math.round(r.left - d.left) + 'px'); tb.style.setProperty('--tw', Math.round(r.width) + 'px');
   }
   function setSheetFull(full) {
     full = !!full;
@@ -2258,7 +2248,7 @@ window.PP = window.PP || {};
     sx.addEventListener('click', ev => { const m = curMode(); if (m && m.sheetExtraClick) try { m.sheetExtraClick(ev); } catch (e) { reportError(e, 'sheetExtra'); } });
     drawerEl.appendChild(sx);
     let rsT = 0;
-    window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { fitSheet(); placeHint(); placeTab(); }, 60); });
+    window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { fitSheet(); placeHint(); }, 60); });
     // v50: back from the background (tablets, home-screen app): iPadOS may have released the canvas memory and the visible
     // height settles late – the map stayed half black until a reload. Re-measure, re-create the canvas and redraw (now and
     // twice more while the viewport settles). Same after the page cache, focus and rotation.
