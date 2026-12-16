@@ -2972,6 +2972,17 @@
 .mk .mk-btn.ok{background:rgba(6,214,160,.18);color:var(--ok,#06d6a0);border:1px solid rgba(6,214,160,.5)}
 .mk .mk-btn.sm{display:inline-block;width:auto;min-height:36px;padding:6px 12px;font-size:13px;margin:4px 4px 4px 0}
 .mk .mk-note{color:var(--muted,#9aa5c8);font-size:12.5px;margin:6px 0}
+.mk .mk-lead{margin:2px 0 0}.mk .mk-lead .mk-btn{margin:0}
+.mk .mk-tip{font-size:13px;color:var(--muted,#9aa5c8);padding:8px 2px;text-align:center}
+.mk .mk-go{display:flex;align-items:center;gap:8px;margin-top:4px}.mk .mk-go .mk-cnt{flex:1;margin:0}.mk .mk-go .mk-plan{flex:1;margin:0}
+#drawer.peek .mk .mk-steps{margin-bottom:4px}#drawer.peek .mk .mk-steps button{min-height:30px;padding:3px 2px}
+#drawer.peek .mk .mk-pal.all{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc((100% - 28px) / 7.5);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+#drawer.peek .mk .mk-pal.all::-webkit-scrollbar{display:none}
+#drawer.peek .mk .mk-go .mk-btn{min-height:36px}
+#drawer.peek .mk .mk-key{min-height:0;padding:4px 6px 4px 10px}
+#drawer.peek .mk .mk-key .km~.km{display:none}
+#drawer.peek .mk .kh b{font-size:30px!important;line-height:1!important}
+#drawer.peek .mk .kh{display:inline-flex!important;margin-right:8px}
 .mk .mk-key{display:flex;align-items:center;gap:8px;background:var(--panel2,#252e52);border:1px solid var(--line,#33406e);border-radius:12px;padding:6px 6px 6px 10px;min-height:44px}
 .mk .mk-key .t{flex:1;min-width:0;font-size:13.5px;line-height:1.3}
 .mk .mk-key .t b.g{color:var(--gold,#ffd166);font-size:16px}
@@ -3156,7 +3167,14 @@
     let h = '<div class="mk">';
     if (ui.step === 1) {
       const A = area(), nEd = Object.keys(m.edits).length;
-      h += `<div data-peek="cities:${ui.borders ? 'b' : 'c'}:${A.cities.length}">${stepsHtml()}`;
+      // v54 (user): the medium sheet shows only the steps and the one thing to do next
+      const pm = preMarked(), ko = knownOwn();
+      const allBtn = pm.length ? `<button class="mk-btn pri" data-a="allMarked">✓ Select all pre-marked cities (${pm.length})</button>` : '';
+      const knownBtn = ko.length ? `<button class="mk-btn sm" data-a="addKnown">＋ Add my ${plural(ko.length, 'city', 'cities')}: ${ko.slice(0, 4).map(q => esc(cityLabel(q.c, q.r))).join(', ')}${ko.length > 4 ? ' …' : ''}</button>` : '';
+      const nextBtn = A.cities.length ? `<button class="mk-btn pri" data-step="2">Next: ② What’s here ▶</button>` : '';
+      const lead = allBtn ? 'all' : knownBtn ? 'known' : nextBtn ? 'next' : '';
+      h += `<div data-peek="cities:${ui.borders ? 'b' : 'c'}:${A.cities.length}">${stepsHtml()}<div class="mk-lead">` +
+        (lead === 'all' ? allBtn : lead === 'known' ? knownBtn : lead === 'next' ? nextBtn : '<div class="mk-tip">Tap your cities on the map</div>') + '</div></div>';
       // v32: Edit borders right at the top
       if (A.cities.length || A.enemies.length) h += `<button class="mk-btn ${ui.borders ? 'pri' : ''}" data-a="borders" style="margin:6px 0 4px">${ui.borders ? '✓ Done editing borders' : '✏️ Edit city borders'}</button>`;
       if (ui.borders && (A.cities.length || A.enemies.length)) {
@@ -3168,12 +3186,9 @@
       }
       h += chipsHtml(A);
       if (nEd) h += `<div class="mk-row"><button class="mk-btn sm" data-a="resetBorders">↺ Reset borders (${nEd})</button></div>`;
-      const pm = preMarked();
-      if (pm.length) h += `<button class="mk-btn pri" data-a="allMarked" style="margin:6px 0">✓ Select all pre-marked cities (${pm.length})</button>`;
-      const ko = knownOwn();
-      if (ko.length) h += `<button class="mk-btn sm" data-a="addKnown">＋ Add my ${plural(ko.length, 'city', 'cities')}: ${ko.slice(0, 4).map(q => esc(cityLabel(q.c, q.r))).join(', ')}${ko.length > 4 ? ' …' : ''}</button>`;
-      if (A.cities.length) h += `<button class="mk-btn pri" data-step="2">Next: ② What’s here ▶</button>`;
-      h += '</div>';
+      if (lead !== 'all' && allBtn) h += allBtn;
+      if (lead !== 'known' && knownBtn) h += knownBtn;
+      if (lead !== 'next' && nextBtn) h += nextBtn;
     } else if (ui.step === 2) {
       // v49: while checking a tile the palette shows what that tile has (and its brushes change it)
       const chkX = ui.chk ? cellAt(ui.chk.c, ui.chk.r) : null, bOn = id => (chkX ? (chkX.stored || id === 'unit' || id === 'enemy' || id === 'ruin' ? brushOn(id, chkX) : id === (chkX.cloud ? 'cloud' : chkX.terrain) || chkX.res.indexOf(id) >= 0 || chkX.bld === id) : ui.brush === id);
@@ -3181,10 +3196,9 @@
       // v33: brushes grouped by what belongs together (16 = two rows of 8), the Plan button as a wide row below
       h += `<div data-peek="tiles">${stepsHtml()}` +
         `<div class="mk-pal all">` + PAL_ORDER.map(bt).join('') + '</div>' +
-        '<button class="mk-btn pri mk-plan" data-step="3">Show the plan</button></div>' +
+        `<div class="mk-go">${countsHtml()}<button class="mk-btn pri mk-plan" data-step="3">Show the plan ▶</button></div></div>` +
         // v37: the explanation is below the collapsed panel (Less shows only up to "Show the plan")
         chkPanelHtml();
-      h += countsHtml(); // v52 (user): the city name fields are gone from ② (names are set in ①)
       // v49: the detection always runs (unmarked tiles take it) – no button that froze its guesses as your own marks
       // (that dropped the detected resources, hid the ? warnings and sent guesses as checked labels to the training)
       // v52 (user): no explanation text here any more
