@@ -279,7 +279,7 @@ window.PP = window.PP || {};
     if (ui.sel && !sel) ui.sel = null;
     const ok = voiceOK();
     const ph = ui.listening ? 'Listening… speak now' : `Move ${nextNo}: e.g. Warrior takes the village`;
-    const showHint = ui.voiceMsg || (!ok && (!SR || !SECURE) ? HINT_INSECURE : '');
+    const showHint = ui.voiceMsg === HINT_INSECURE ? '' : ui.voiceMsg;
     let h = `<div class="nt-peek" data-peek="nt">
       <textarea id="ntIn" class="nt-in${ui.listening ? ' live' : ''}" rows="2" enterkeyhint="done" autocomplete="off" placeholder="${esc(ph)}">${esc(ui.listening ? [ui.base, ui.interim].filter(Boolean).join(' ') : ui.draft)}</textarea>
       ${voiceBarHtml(list)}
