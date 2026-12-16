@@ -29,13 +29,7 @@
 /* ---------- layout ---------- */
 :root.look-poster main{margin-top:0}
 :root.look-poster #stage{border-radius:0!important;box-shadow:inset 0 0 0 1px var(--line)}
-/* crop marks in the corners of the map */
-:root.look-poster #stage::after{content:'';position:absolute;inset:8px;pointer-events:none;z-index:3;
-  background:
-    linear-gradient(var(--ink),var(--ink)) 0 0/14px 1.5px no-repeat,linear-gradient(var(--ink),var(--ink)) 0 0/1.5px 14px no-repeat,
-    linear-gradient(var(--ink),var(--ink)) 100% 0/14px 1.5px no-repeat,linear-gradient(var(--ink),var(--ink)) 100% 0/1.5px 14px no-repeat,
-    linear-gradient(var(--ink),var(--ink)) 0 100%/14px 1.5px no-repeat,linear-gradient(var(--ink),var(--ink)) 0 100%/1.5px 14px no-repeat,
-    linear-gradient(var(--ink),var(--ink)) 100% 100%/14px 1.5px no-repeat,linear-gradient(var(--ink),var(--ink)) 100% 100%/1.5px 14px no-repeat}
+/* (the crop marks in the corners of the map are gone – user, v54) */
 
 /* ---------- tool rail: a solid ink block with numbered mono labels ---------- */
 :root.look-poster #rail{background:var(--ink)!important;clip-path:none!important;box-shadow:none!important;border-radius:0!important}
@@ -345,3 +339,10 @@
 }
 
 #drawerClose{display:none!important}
+
+/* v54 (user): desktop – the fold tab continues the panel heading: same navy, same height, one shared ink outline */
+@media (min-width:900px){
+  :root.look-poster #drawerTab,:root.look-poster #drawer.collapsed #drawerTab{background:var(--navy)!important;color:var(--paper)!important;
+    box-shadow:-1.5px 0 0 0 var(--ink),0 -1.5px 0 0 var(--ink),0 1.5px 0 0 var(--ink),-1.5px -1.5px 0 0 var(--ink),-1.5px 1.5px 0 0 var(--ink)!important}
+  :root.look-poster #drawerTab i,:root.look-poster #drawerTab span{color:var(--paper)!important}
+}
