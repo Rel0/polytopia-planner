@@ -917,10 +917,10 @@ window.PP = window.PP || {};
     let h = curMode().hint;
     if (typeof h === 'function') { try { h = h(); } catch (e) { h = ''; } }
     if (el.textContent !== (h || '')) el.textContent = h || '';
-    // v52 (tester): an info hint (mode.hintFade) goes away after 2.3 s (v54 user) or the first tap on the map; a new text shows again
-    let fade = curMode().hintFade; if (typeof fade === 'function') { try { fade = fade(); } catch (e) { fade = false; } }
+    // v54 (user): every hint on the site goes away after 4 s (or the first tap on the map); a new text shows again
+    const fade = 4000;
     if (!fade || !h) { hintSeen.t = null; clearTimeout(hintSeen.tm); }
-    else if (hintSeen.t !== h) { hintSeen.t = h; hintSeen.gone = false; clearTimeout(hintSeen.tm); hintSeen.tm = setTimeout(() => { hintSeen.gone = true; updateHint(); }, typeof fade === 'number' ? fade : 2300); }
+    else if (hintSeen.t !== h) { hintSeen.t = h; hintSeen.gone = false; clearTimeout(hintSeen.tm); hintSeen.tm = setTimeout(() => { hintSeen.gone = true; updateHint(); }, fade); }
     el.hidden = !h || !S().board || (!!fade && hintSeen.gone);
     // v30: a mode may show an action bar on the map (always at the same spot, usable with the panel collapsed)
     const ma = $('#mapAct');
