@@ -342,7 +342,10 @@
 
 /* v54 (user): desktop – the fold tab continues the panel heading: same navy, same height, one shared ink outline */
 @media (min-width:900px){
-  :root.look-poster #drawerTab,:root.look-poster #drawer.collapsed #drawerTab{background:var(--navy)!important;color:var(--paper)!important;
+  :root.look-poster #drawerTab,:root.look-poster #drawer.collapsed #drawerTab{background:var(--ink)!important;color:var(--ice)!important;
     box-shadow:-1.5px 0 0 0 var(--ink),0 -1.5px 0 0 var(--ink),-1.5px -1.5px 0 0 var(--ink)!important} /* no bottom line – like the heading, it ends navy → paper */
-  :root.look-poster #drawerTab i,:root.look-poster #drawerTab span{color:var(--paper)!important}
+  :root.look-poster #drawerTab i,:root.look-poster #drawerTab span{color:var(--ice)!important;font-size:22px}
+  /* v54 (user): the tab must read as its own button next to the heading – darker ink block + a light seam + hover */
+  :root.look-poster #drawerTab::after{content:"";position:absolute;right:0;top:0;bottom:0;width:1.5px;background:rgba(179,207,229,.45)}
+  :root.look-poster #drawerTab:hover{background:#13284a!important}
 }
