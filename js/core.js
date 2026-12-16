@@ -1016,9 +1016,11 @@ window.PP = window.PP || {};
   // v54 (user): desktop – the fold tab is exactly as tall as the panel heading (to the sub-pixel)
   function syncTab() {
     const tb = $('#drawerTab'), hd = $('#drawerHead'); if (!tb || !hd) return;
+    hd.style.height = '';
     if (isSheet()) { tb.style.height = ''; return; }
-    const h = hd.getBoundingClientRect().height;
-    if (h) tb.style.height = h + 'px';
+    // whole pixels for both – a fractional height (49.4 px) left the two edges a pixel apart on 1× screens
+    const h = Math.ceil(hd.getBoundingClientRect().height);
+    if (h) { hd.style.height = h + 'px'; tb.style.height = h + 'px'; }
   }
   // v8: bottom sheet "peek" state – a tool marks the essential part of its panel with [data-peek]; while
   // ui.sheetFull is off, the sheet is exactly as tall as that element (title row hidden, the rest of the panel
