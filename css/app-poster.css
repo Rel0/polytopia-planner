@@ -329,8 +329,3 @@
 :root.look-poster .tips-tabs button.on{background:var(--navy);color:var(--paper)}
 :root.look-poster .tp-card{border-radius:0}
 :root.look-poster #mapAct .chkbar .ma-ok.acc{font:700 12px/1 var(--mono)!important;letter-spacing:.06em;height:34px;padding:0 12px}
-/* v38 (user, iOS home-screen app): iOS lays a soft blur under the status bar that reaches ~35px further down – the
-   header buttons looked milky. In the installed app they sit below it (the browser view is unchanged). */
-@media (display-mode: standalone){
-  :root.look-poster header,header{padding-top:calc(env(safe-area-inset-top) + 36px)!important}
-}
