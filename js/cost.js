@@ -1389,7 +1389,7 @@ window.PP = window.PP || {};
   }
 
   if (PP.modes && PP.modes.register) {
-    PP.modes.register('cost', {
+    PP.modes.register('cost', { sheetSizes: [1, 2],
       label: 'Costs',
       icon: '💰',
       get hint() { return hint(); },

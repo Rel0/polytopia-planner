@@ -2047,6 +2047,6 @@ window.PP = window.PP || {};
     GLYPHS: GLYPHS
   };
 
-  if (PP.modes && PP.modes.register) PP.modes.register('units', mode);
+  if (PP.modes && PP.modes.register) PP.modes.register('units', Object.assign(mode, { sheetSizes: [1, 2] }));
   else { PP._pendingModes = PP._pendingModes || []; PP._pendingModes.push(['units', mode]); }
 })(window.PP);

@@ -231,7 +231,7 @@ window.PP = window.PP || {};
     return best;
   }
 
-  PP.modes.register('notes', {
+  PP.modes.register('notes', { sheetSizes: [1, 2],
     label: 'Notes',
     icon: '📝',
     hint() {

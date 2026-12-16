@@ -209,7 +209,7 @@ window.PP = window.PP || {};
     PP.ui.toast('Nothing to erase here');
   }
 
-  PP.modes.register('draw', {
+  PP.modes.register('draw', { sheetSizes: [0, 1],
     label: 'Draw',
     icon: '✏️',
     hint() {

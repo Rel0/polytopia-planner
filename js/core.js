@@ -853,7 +853,10 @@ window.PP = window.PP || {};
   // ---------------------------------------------------------------- drawer (right side panel)
   PP.drawer = {
     open() { if (!S().ui.drawerOpen) { S().ui.drawerOpen = true; save(); } refresh(); },
-    close() { if (S().ui.drawerOpen) { S().ui.drawerOpen = false; save(); } refresh(); },
+    close() {
+      // v54 (user): tools without a folded size (units, cost, notes) drop to the medium size instead
+      if (isSheet() && !sizeOk(0)) { toMedium(); return; }
+      if (S().ui.drawerOpen) { S().ui.drawerOpen = false; save(); } refresh(); },
     toggle() { return S().ui.drawerOpen ? PP.drawer.close() : PP.drawer.open(); },
     // phone: get out of the way after the user picked something to place on the map
     yieldMap() {
@@ -986,6 +989,11 @@ window.PP = window.PP || {};
     fl.hidden = true; if (fl.querySelector('.pbody')) fl.querySelector('.pbody').remove();
     if (!st.board || !m.renderPanel) { dr.hidden = true; return; }
     dr.hidden = false;
+    if (isSheet()) {
+      // v54 (user): each tool has its own sheet sizes (mode.sheetSizes) – leave a size the tool doesn't have
+      if (!st.ui.drawerOpen && !sizeOk(0)) { st.ui.drawerOpen = true; st.ui.sheetFull = false; st.ui.sheetFree = false; st.ui.drawerH = 0; }
+      if (st.ui.drawerOpen && !sizeOk(2) && st.ui.sheetFull && (!st.ui.sheetFree || st.ui.drawerH >= sheetMaxH() - 8)) { st.ui.sheetFull = false; st.ui.sheetFree = false; st.ui.drawerH = 0; }
+    }
     const open = !!st.ui.drawerOpen, info = toolInfo(PP.modes.current);
     dr.classList.toggle('collapsed', !open);
     $('#drawerTitle').innerHTML = `<span>${info.icon}</span> ${esc(info.label)}`;
@@ -994,7 +1002,7 @@ window.PP = window.PP || {};
     $('#drawerTab').innerHTML = sheet ? sizeBars(open ? sizeLevel() : 0)
       : open ? '<i>›</i>' : `<span>${info.icon}</span><i>‹</i>`;
     $('#drawerClose').textContent = sheet ? '⌄' : '›';
-    $('#drawerTab').setAttribute('aria-label', sheet ? (open ? 'Panel size – tap: ' + (sizeLevel() === 2 ? 'small' : 'large') : 'Open ' + info.label) : open ? 'Collapse panel' : 'Open ' + info.label);
+    $('#drawerTab').setAttribute('aria-label', sheet ? (open ? 'Panel size – tap: ' + (nextSize(sizeLevel()) < sizeLevel() ? 'smaller' : 'larger') : 'Open ' + info.label) : open ? 'Collapse panel' : 'Open ' + info.label);
     if (st.ui.drawerW) dr.style.setProperty('--dw', st.ui.drawerW + 'px'); else dr.style.removeProperty('--dw');
     if (st.ui.drawerH) dr.style.setProperty('--dh', st.ui.drawerH + 'px'); else dr.style.removeProperty('--dh');
     if (!open) { fitSheet(); return; }
@@ -1028,14 +1036,16 @@ window.PP = window.PP || {};
       // new peek content (other selection / sub-mode) or just switched to peek → show it from the top
       const key = pk.getAttribute('data-peek') || '';
       if (!wasPeek || key !== peekKey) body.scrollTop = 0;
-      peekKey = key;
       const br = body.getBoundingClientRect(), pr = pk.getBoundingClientRect();
       const bt = parseFloat(getComputedStyle(dr).borderTopWidth) || 0;
       const h = Math.ceil(pr.bottom - br.top + body.scrollTop + bt + 6);
-      if (dr.style.getPropertyValue('--ph') !== h + 'px') dr.style.setProperty('--ph', h + 'px');
+      // v54 (user, market): the medium sheet keeps its height while you pick things in the same step
+      const hold = wasPeek && peekKey !== null && curMode() && curMode().sheetHold && key.split(':')[0] === peekKey.split(':')[0] && dr.style.getPropertyValue('--ph');
+      if (!hold && dr.style.getPropertyValue('--ph') !== h + 'px') dr.style.setProperty('--ph', h + 'px');
+      peekKey = key;
     } else peekKey = null;
     { const tb = $('#drawerTab'); if (tb && isSheet() && st.ui.drawerOpen) { const lv = sizeLevel(), h = sizeBars(lv); if (tb.innerHTML !== h) tb.innerHTML = h;
-      tb.setAttribute('aria-label', 'Panel size – tap: ' + (lv === 2 ? 'small' : 'large')); tb.title = lv === 2 ? 'Smaller (fold away)' : 'Larger'; } }
+      const dn = nextSize(lv) < lv; tb.setAttribute('aria-label', 'Panel size – tap: ' + (dn ? 'smaller' : 'larger')); tb.title = dn ? 'Smaller' : 'Larger'; } }
     const xb = $('#sheetExpand');
     if (xb) {
       xb.innerHTML = peek ? '<i>⌃</i>More' : '<i class="dn">⌃</i>Less';
@@ -1066,12 +1076,17 @@ window.PP = window.PP || {};
   }
   // v53 (user): the size button shows only an arrow – up = bigger, down (at the largest size) = fold away
   function sizeBars(lv) {
-    return `<svg class="szc" viewBox="0 0 12 12" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${lv === 2 ? 'm2.5 4.5 3.5 3.5 3.5-3.5' : 'm2.5 7.5 3.5-3.5 3.5 3.5'}"/></svg>`;
+    return `<svg class="szc" viewBox="0 0 12 12" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="${nextSize(lv) < lv ? 'm2.5 4.5 3.5 3.5 3.5-3.5' : 'm2.5 7.5 3.5-3.5 3.5 3.5'}"/></svg>`;
   }
+  const sizeOk = lv => { const m = curMode(), z = m && m.sheetSizes; return !z || z.indexOf(lv) >= 0; };
+  // tap order medium → large → folded → medium, skipping the sizes the tool doesn't have
+  function nextSize(cur) { const order = [1, 2, 0]; for (let i = 1; i <= 3; i++) { const n = order[(order.indexOf(cur) + i) % 3]; if (sizeOk(n)) return n; } return cur; }
+  function toMedium() { const st = S(); st.ui.drawerOpen = true; st.ui.sheetFull = false; st.ui.sheetFree = false; st.ui.drawerH = 0; $('#drawerBody').scrollTop = 0; save(); refresh(); placeHint(); PP.board.redraw(); }
   function cycleSize() {
-    const st = S(), lv = sizeLevel();
-    if (lv === 0) { st.ui.sheetFull = false; st.ui.sheetFree = false; st.ui.drawerH = 0; PP.drawer.open(); return; }
-    if (lv === 2) { PP.drawer.close(); return; }
+    const st = S(), cur = sizeLevel(), lv = nextSize(cur);
+    if (lv === cur) return;
+    if (lv === 0) { PP.drawer.close(); return; }
+    if (lv === 1) { toMedium(); return; }
     if (drawerEl.classList.contains('haspeek')) { setSheetFull(true); return; }
     st.ui.drawerH = sheetMaxH(); st.ui.sheetFull = true; st.ui.sheetFree = true; save(); refresh();
   }
@@ -2333,7 +2348,7 @@ window.PP = window.PP || {};
         const main = $('main').getBoundingClientRect(), want = d.h - dy;
         // v8: with a peek part, dragging down to the bottom → peek, dragging up out of peek → full sheet
         // v49: the sheet keeps exactly the height it is dragged to ("free") – no snapping; More / Less still snap
-        const h = Math.round(clamp(want, SHEET_MIN, main.height - 60 - 70));
+        const h = Math.round(clamp(want, SHEET_MIN, main.height - 60 - 70 - (sizeOk(2) ? 0 : 40)));
         S().ui.drawerH = h; drawerEl.style.setProperty('--dh', h + 'px'); drawerEl.classList.add('resizing');
         if (!S().ui.sheetFull || !S().ui.sheetFree) { S().ui.sheetFull = true; S().ui.sheetFree = true; fitSheet(); }
         return;
