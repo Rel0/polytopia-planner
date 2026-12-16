@@ -953,6 +953,7 @@ window.PP = window.PP || {};
     const sh = $('#railShow'); if (sh) sh.hidden = !on;
     try { localStorage.setItem('pp.railMin', on ? '1' : ''); } catch (e) { /* private mode */ }
     window.dispatchEvent(new Event('resize'));
+    placeTab();
   }
   function railClick(id) {
     if (!S().board) return;
@@ -990,9 +991,12 @@ window.PP = window.PP || {};
     dr.classList.toggle('collapsed', !open);
     $('#drawerTitle').innerHTML = `<span>${info.icon}</span> ${esc(info.label)}`;
     const sheet = isSheet();
-    $('#drawerTab').innerHTML = open ? `<i>${sheet ? '⌄' : '›'}</i>` : `<span>${info.icon}</span><i>${sheet ? '⌃' : '‹'}</i>`;
+    // v53 (user, phone): open → one size button (3 bars = small / medium / large, tap cycles); folded → a thin strip
+    $('#drawerTab').innerHTML = sheet ? (open ? sizeBars(sizeLevel()) : `<span>${info.icon}</span><i>⌃</i>`)
+      : open ? '<i>›</i>' : `<span>${info.icon}</span><i>‹</i>`;
+    placeTab();
     $('#drawerClose').textContent = sheet ? '⌄' : '›';
-    $('#drawerTab').setAttribute('aria-label', open ? 'Collapse panel' : 'Open ' + info.label);
+    $('#drawerTab').setAttribute('aria-label', sheet ? (open ? 'Panel size – tap: ' + (sizeLevel() === 2 ? 'small' : 'large') : 'Open ' + info.label) : open ? 'Collapse panel' : 'Open ' + info.label);
     if (st.ui.drawerW) dr.style.setProperty('--dw', st.ui.drawerW + 'px'); else dr.style.removeProperty('--dw');
     if (st.ui.drawerH) dr.style.setProperty('--dh', st.ui.drawerH + 'px'); else dr.style.removeProperty('--dh');
     if (!open) { fitSheet(); return; }
@@ -1032,6 +1036,8 @@ window.PP = window.PP || {};
       const h = Math.ceil(pr.bottom - br.top + body.scrollTop + bt + 6);
       if (dr.style.getPropertyValue('--ph') !== h + 'px') dr.style.setProperty('--ph', h + 'px');
     } else peekKey = null;
+    { const tb = $('#drawerTab'); if (tb && isSheet() && st.ui.drawerOpen) { const lv = sizeLevel(), h = sizeBars(lv); if (tb.innerHTML !== h) tb.innerHTML = h;
+      tb.setAttribute('aria-label', 'Panel size – tap: ' + (lv === 2 ? 'small' : 'large')); tb.title = lv === 2 ? 'Smaller (fold away)' : 'Larger'; } }
     const xb = $('#sheetExpand');
     if (xb) {
       xb.innerHTML = peek ? '<i>⌃</i>More' : '<i class="dn">⌃</i>Less';
@@ -1050,6 +1056,34 @@ window.PP = window.PP || {};
     try { cur = cfg.value(); } catch (e) { /* ignore */ }
     const html = cfg.items.map(it => `<button type="button" data-sw="${esc(it.id)}" class="${it.id === cur ? 'on' : ''}">${it.label}</button>`).join('');
     if (sw.innerHTML !== html) sw.innerHTML = html;
+  }
+  // v53 (user): the phone sheet has three sizes – 0 folded, 1 medium (peek / normal height), 2 large – one button cycles
+  // medium → large → small → medium
+  const sheetMaxH = () => Math.round(($('main').getBoundingClientRect().height || 600) - 60 - 70);
+  function sizeLevel() {
+    const st = S();
+    if (!st.ui.drawerOpen) return 0;
+    if (drawerEl && drawerEl.classList.contains('haspeek')) return st.ui.sheetFull ? 2 : 1;
+    return st.ui.sheetFree && st.ui.drawerH >= sheetMaxH() - 8 ? 2 : 1;
+  }
+  function sizeBars(lv) {
+    return '<svg class="szb" viewBox="0 0 22 14" width="22" height="14" aria-hidden="true">' +
+      [[1, 9, 5], [8, 5, 9], [15, 1, 13]].map(([x, y, h], i) => `<rect x="${x}" y="${y}" width="5" height="${h}" class="${i <= lv ? 'on' : ''}"/>`).join('') + '</svg>';
+  }
+  function cycleSize() {
+    const st = S(), lv = sizeLevel();
+    if (lv === 0) { st.ui.sheetFull = false; st.ui.sheetFree = false; st.ui.drawerH = 0; PP.drawer.open(); return; }
+    if (lv === 2) { PP.drawer.close(); return; }
+    if (drawerEl.classList.contains('haspeek')) { setSheetFull(true); return; }
+    st.ui.drawerH = sheetMaxH(); st.ui.sheetFull = true; st.ui.sheetFree = true; save(); refresh();
+  }
+  // folded sheet: the thin open-strip sits right above the active tool of the bar (centred when the bar is folded)
+  function placeTab() {
+    const tb = $('#drawerTab'); if (!tb || !drawerEl) return;
+    const on = document.querySelector('#railTools button.on');
+    if (!isSheet() || S().ui.drawerOpen || document.body.classList.contains('railmin') || !on) { tb.style.removeProperty('--tx'); tb.style.removeProperty('--tw'); return; }
+    const r = on.getBoundingClientRect(), d = drawerEl.getBoundingClientRect();
+    tb.style.setProperty('--tx', Math.round(r.left - d.left) + 'px'); tb.style.setProperty('--tw', Math.round(r.width) + 'px');
   }
   function setSheetFull(full) {
     full = !!full;
@@ -2224,7 +2258,7 @@ window.PP = window.PP || {};
     sx.addEventListener('click', ev => { const m = curMode(); if (m && m.sheetExtraClick) try { m.sheetExtraClick(ev); } catch (e) { reportError(e, 'sheetExtra'); } });
     drawerEl.appendChild(sx);
     let rsT = 0;
-    window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { fitSheet(); placeHint(); }, 60); });
+    window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { fitSheet(); placeHint(); placeTab(); }, 60); });
     // v50: back from the background (tablets, home-screen app): iPadOS may have released the canvas memory and the visible
     // height settles late – the map stayed half black until a reload. Re-measure, re-create the canvas and redraw (now and
     // twice more while the viewport settles). Same after the page cache, focus and rotation.
@@ -2325,7 +2359,7 @@ window.PP = window.PP || {};
     const up = () => {
       if (!d) return;
       const moved = d.moved; d = null; drawerEl.classList.remove('resizing');
-      if (moved) { save(); placeHint(); PP.board.redraw(); } else PP.drawer.toggle();
+      if (moved) { save(); placeHint(); PP.board.redraw(); } else if (isSheet()) cycleSize(); else PP.drawer.toggle();
     };
     tab.addEventListener('pointerup', up);
     tab.addEventListener('pointercancel', up);

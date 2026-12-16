@@ -335,3 +335,7 @@
   :root.look-poster body.railmin #rail{height:calc(26px + env(safe-area-inset-bottom));padding-top:0}
   :root.look-poster body.railmin #rail .railshow{font:700 10px var(--mono)!important;letter-spacing:.14em;color:rgba(246,250,253,.75)!important}
 }
+/* v53 phone sheet size button + thin folded strip in the poster look (ink like the tool bar, ice marks) */
+@media (max-width:899px){
+  :root.look-poster #drawerTab,:root.look-poster #drawer.collapsed #drawerTab{background:var(--ink)!important;color:var(--ice)!important;box-shadow:none!important;border-radius:0!important}
+}

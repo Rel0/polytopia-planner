@@ -522,3 +522,18 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
   /* the panel above follows the folded bar down (same 8px gap as above the full bar) */
   body.railmin #drawer{bottom:calc(26px + env(safe-area-inset-bottom) + 8px)!important;max-height:calc(100% - 26px - env(safe-area-inset-bottom) - 78px)!important}
 }
+/* v53 (user, phone): ONE size button on the sheet's top edge (3 bars = small / medium / large, tap cycles) instead of
+   the grip + More/Less; folded, the open button is a thin strip resting on the tool bar above the active tool */
+@media (max-width:899px){
+  #drawer.haspeek:not(.collapsed) #sheetExpand{display:none!important}
+  #drawerTab,#drawer.haspeek:not(.collapsed) #drawerTab{left:50%;top:-24px;transform:translateX(-50%);width:58px;height:24px;border:0;border-radius:6px 6px 0 0;box-shadow:none;cursor:pointer}
+  #drawerTab::before{display:none}
+  #drawerTab .szb rect{fill:currentColor;opacity:.3}
+  #drawerTab .szb rect.on{opacity:1}
+  /* folded: thin strip clamped onto the bar (the sheet keeps an 8px gap above the bar → reach down into it) */
+  #drawer.collapsed #drawerTab{left:var(--tx,50%);transform:none;width:var(--tw,96px);top:-12px;height:20px;padding:0;gap:5px;border:0;border-radius:6px 6px 0 0}
+  body.railmin #drawer.collapsed #drawerTab,#drawer.collapsed #drawerTab:not([style*="--tx"]){left:50%;transform:translateX(-50%)}
+  #drawer.collapsed #drawerTab span{font-size:13px}
+  #drawer.collapsed #drawerTab span svg{width:14px;height:14px}
+  #drawer.collapsed #drawerTab i{font-size:12px;margin:0}
+}
