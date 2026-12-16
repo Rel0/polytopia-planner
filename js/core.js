@@ -1045,6 +1045,7 @@ window.PP = window.PP || {};
       peekKey = key;
     } else peekKey = null;
     { const tb = $('#drawerTab'); if (tb && isSheet() && st.ui.drawerOpen) { const lv = sizeLevel(), h = sizeBars(lv); if (tb.innerHTML !== h) tb.innerHTML = h;
+      drawerEl.classList.toggle('onesize', nextSize(lv) === lv); // v54: a tool with one size has no size button
       const dn = nextSize(lv) < lv; tb.setAttribute('aria-label', 'Panel size – tap: ' + (dn ? 'smaller' : 'larger')); tb.title = dn ? 'Smaller' : 'Larger'; } }
     const xb = $('#sheetExpand');
     if (xb) {

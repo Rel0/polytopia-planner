@@ -533,3 +533,6 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
   #drawer.collapsed{visibility:hidden;box-shadow:none!important}
   #drawer.collapsed #drawerTab{visibility:visible;left:auto;right:8px;transform:none;width:64px;top:-10px;height:21px;box-sizing:border-box;padding:0 0 3px;border:0;border-radius:6px 6px 0 0}
 }
+
+/* v54: tools with a single sheet size (Draw) have no size button */
+@media (max-width:899px){#drawer.onesize:not(.collapsed) #drawerTab{display:none}}

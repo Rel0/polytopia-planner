@@ -30,6 +30,7 @@ window.PP = window.PP || {};
     if (!COLORS.some(c => c.v === p.color)) p.color = COLORS[0].v;
     if (!SIZES[p.size]) p.size = 'M';
     p.eraser = !!p.eraser;
+    p.pan = !!p.pan && !p.eraser;
     return p;
   }
 
@@ -209,17 +210,18 @@ window.PP = window.PP || {};
     PP.ui.toast('Nothing to erase here');
   }
 
-  PP.modes.register('draw', { sheetSizes: [0, 1],
+  PP.modes.register('draw', { sheetSizes: [1],
     label: 'Draw',
     icon: '✏️',
     hint() {
       const p = prefs();
       if (drag) return 'Release on the target tile';
+      if (p.pan) return 'Hand: drag to move the map';
       if (p.eraser) return 'Eraser: tap a mark';
       return p.shape === 'arrow' ? 'Drag from tile to tile · 2 fingers: move map'
         : (p.shape === 'cross' ? 'Tap a tile: Cross' : 'Tap a tile: Ring');
     },
-    wantsDrag() { const p = prefs(); return p.shape === 'arrow' && !p.eraser; },
+    wantsDrag() { const p = prefs(); return p.shape === 'arrow' && !p.eraser && !p.pan; },
     onDrag(phase, t) {
       if (phase === 'start') { drag = { a: { c: t.c, r: t.r }, b: { c: t.c, r: t.r } }; return; }
       if (!drag) return;
@@ -240,6 +242,7 @@ window.PP = window.PP || {};
     },
     onTap(t) {
       const p = prefs();
+      if (p.pan) return; // hand: taps do nothing, dragging moves the map
       if (p.eraser) { erase(t); return; }
       if (p.shape === 'arrow') {
         const i = hitArrow(t.sx, t.sy);
@@ -284,6 +287,8 @@ window.PP = window.PP || {};
     cross: '<path d="M7 7l10 10M17 7 7 17"/>',
     ring: '<ellipse cx="12" cy="12" rx="8.5" ry="5.5"/>',
     eraser: '<path d="m7 20-3.3-3.3a1.8 1.8 0 0 1 0-2.5l9.5-9.5a1.8 1.8 0 0 1 2.5 0l4.6 4.6a1.8 1.8 0 0 1 0 2.5L13 20"/><path d="M20 20H7"/><path d="m5.5 11.5 7 7"/>',
+    // v54 (user): hand = move the map with one finger
+    pan: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5v-7a1.5 1.5 0 0 1 3 0v7"/><path d="M14 11.5V6a1.5 1.5 0 0 1 3 0v7.5"/><path d="M8 13.2 6.6 11.8a1.6 1.6 0 0 0-2.4 2.1l3.3 4.4A6 6 0 0 0 12.3 21H13a5 5 0 0 0 5-5v-3"/>',
     undo: '<path d="M9 13 5 9l4-4"/><path d="M5 9h9.5a4.5 4.5 0 0 1 0 9H12"/>',
   };
   function shapeIcon(kind) { return LINE(ICON[kind] || ICON.ring); }
@@ -291,29 +296,35 @@ window.PP = window.PP || {};
   function renderPanel(el) {
     const p = prefs(), list = marks(), n = list.length;
     const cnt = k => list.filter(m => m.kind === k).length;
+    // v54 (user): one compact row (the phone sheet's only size): hand · arrow · cross · ring · eraser | colours | undo
+    const tool = k => (k === 'pan' ? p.pan : k === 'eraser' ? p.eraser : !p.pan && !p.eraser && p.shape === k);
+    const tb = (k, l, attr) => `<button ${attr} class="dw-t ${tool(k) ? 'on' : ''}${k === 'eraser' ? ' dw-eraser' : ''}" aria-pressed="${tool(k)}" aria-label="${l}" title="${l}"><span${SHAPES.some(s => s[0] === k) ? ` class="dw-col" style="color:${p.color}"` : ''}>${shapeIcon(k)}</span></button>`;
     el.innerHTML = `
       <div class="dw">
-        <div class="dw-head"><b>✏️ Draw</b><span>${n ? `${cnt('arrow')} arrows · ${cnt('cross')} crosses · ${cnt('ring')} rings` : 'empty'}</span></div>
-        <div class="dw-shapes" role="radiogroup" aria-label="Shape">
-          ${SHAPES.map(([k, l]) => `<button data-shape="${k}" class="${!p.eraser && p.shape === k ? 'on' : ''}" role="radio" aria-checked="${!p.eraser && p.shape === k}"><span class="dw-col" style="color:${p.color}">${shapeIcon(k)}</span><small>${l}</small></button>`).join('')}
-          <button data-act="eraser" class="dw-eraser ${p.eraser ? 'on' : ''}" aria-pressed="${p.eraser}">${shapeIcon('eraser')}<small>Eraser</small></button>
+        <div class="dw-bar" data-peek="dw">
+          ${tb('pan', 'Hand: move the map', 'data-act="pan"')}
+          ${SHAPES.map(([k, l]) => tb(k, l, `data-shape="${k}"`)).join('')}
+          ${tb('eraser', 'Eraser', 'data-act="eraser"')}
+          <span class="dw-sep"></span>
+          ${COLORS.map(c => `<button data-color="${c.v}" class="dw-c ${c.v === p.color ? 'on' : ''}" style="--c:${c.v}" aria-label="${c.n}" title="${c.n}"></button>`).join('')}
+          <span class="dw-sep"></span>
+          <button data-act="undo" class="dw-t" ${canUndo() ? '' : 'disabled'} aria-label="Undo" title="Undo">${LINE(ICON.undo)}</button>
         </div>
-        <div class="dw-lbl">Color</div>
-        <div class="dw-colors">${COLORS.map(c => `<button data-color="${c.v}" class="${c.v === p.color ? 'on' : ''}" style="--c:${c.v}" aria-label="${c.n}" title="${c.n}"></button>`).join('')}</div>
         <div class="dw-lbl">Width</div>
         <div class="dw-sizes">${Object.keys(SIZES).map(k => `<button data-size="${k}" class="${k === p.size ? 'on' : ''}" aria-label="${SIZE_LABEL[k]}"><i style="height:${k === 'S' ? 1.5 : k === 'M' ? 2.5 : 4}px;background:${p.color}"></i><small>${SIZE_LABEL[k]}</small></button>`).join('')}</div>
         <div class="dw-row">
-          <button data-act="undo" ${canUndo() ? '' : 'disabled'}><span class="dw-un">${LINE(ICON.undo)}Undo</span></button>
           <button data-act="clear" class="dw-danger" ${n ? '' : 'disabled'}>🗑️ Clear all</button>
         </div>
+        <p class="dw-note">${n ? `${cnt('arrow')} arrows · ${cnt('cross')} crosses · ${cnt('ring')} rings` : 'Nothing drawn yet'}</p>
       </div>`;
     el.onclick = ev => {
       const b = ev.target.closest('button'); if (!b || !el.contains(b) || b.disabled) return;
       const d = b.dataset;
-      if (d.shape) { p.shape = d.shape; p.eraser = false; if (PP.drawer.yieldMap) PP.drawer.yieldMap(); }
-      else if (d.color) { p.color = d.color; p.eraser = false; }
+      if (d.shape) { p.shape = d.shape; p.eraser = false; p.pan = false; if (PP.drawer.yieldMap) PP.drawer.yieldMap(); }
+      else if (d.color) { p.color = d.color; p.eraser = false; p.pan = false; }
       else if (d.size) { p.size = d.size; p.eraser = false; }
-      else if (d.act === 'eraser') p.eraser = !p.eraser;
+      else if (d.act === 'eraser') { p.eraser = !p.eraser; p.pan = false; }
+      else if (d.act === 'pan') { p.pan = !p.pan; p.eraser = false; }
       else if (d.act === 'undo') { undo(); return; }
       else if (d.act === 'clear') {
         if (!list.length) return;
@@ -358,6 +369,17 @@ window.PP = window.PP || {};
 .dw-row button{flex:1;min-width:0;min-height:44px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.14));background:none;color:var(--text,#e8ecf8);font-weight:600;font-size:13.5px;padding:8px 4px}
 .dw-row button.dw-danger{color:#ff8ca6;border-color:rgba(239,71,111,.45)}
 .dw-row button:disabled{opacity:.4}
+.dw-bar{display:flex;align-items:center;gap:2px;padding:2px 0}
+.dw-bar .dw-t{flex:1 1 0;min-width:0;height:40px;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid transparent;background:none;color:var(--navy,var(--text,#fff));padding:0}
+.dw-bar .dw-t .dw-svg{width:24px;height:24px}
+.dw-bar .dw-col{display:flex}.dw-bar .dw-col .dw-svg{stroke-width:2.6;filter:drop-shadow(0 0 .6px rgba(10,25,49,.9))}
+.dw-bar .dw-t.on{border-color:var(--line,rgba(255,255,255,.75));background:rgba(127,140,170,.18)}
+.dw-bar .dw-eraser.on{border-color:#ff8ca6;background:rgba(239,71,111,.16)}
+.dw-bar .dw-t:disabled{opacity:.35}
+.dw-bar .dw-sep{width:1px;align-self:stretch;margin:8px 2px;background:var(--line,rgba(255,255,255,.14))}
+.dw-bar .dw-c{flex:0 0 30px;width:30px;height:40px;border:0;background:none;padding:0;position:relative}
+.dw-bar .dw-c::after{content:"";position:absolute;left:6px;top:11px;width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+.dw-bar .dw-c.on::before{content:"";position:absolute;left:2px;top:7px;width:22px;height:22px;border-radius:50%;border:2px solid var(--c)}
 .dw-note{font-size:12.5px;line-height:1.4;color:var(--muted,#9aa3c0);margin:10px 0 0}`;
     const st = document.createElement('style'); st.id = 'dw-css'; st.textContent = css;
     document.head.appendChild(st);

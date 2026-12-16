@@ -4679,7 +4679,7 @@
     pills.forEach(f => f());
   }
 
-  if (PP.modes && PP.modes.register) PP.modes.register('market', Object.assign(mode, { sheetHold: true }));
+  if (PP.modes && PP.modes.register) PP.modes.register('market', Object.assign(mode, { sheetHold: true, sheetSizes: [1, 2] }));
   PP.market.ui = ui;
   PP.market.cityNeighbour = (c, r) => { try { return cityNeighbour(c, r); } catch (e) { return null; } };
   PP.market.plan = () => planResult();
