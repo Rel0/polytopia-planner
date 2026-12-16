@@ -550,3 +550,6 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
   #drawer.resizing{transition:none!important}
   header #shotBtn{margin-left:auto}
 }
+
+/* v54 (user): desktop – the fold arrow sits flush with the panel heading (same top, same height) */
+@media (min-width:900px){#drawerTab,#drawer.collapsed #drawerTab{top:0;min-height:0;height:49px;padding:0}}
