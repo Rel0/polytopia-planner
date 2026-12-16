@@ -1,6 +1,6 @@
 /* Polytopia Planner – the app's look "Poster" (live since 27 Nov 2026; the look before is git tag design-v4).
    Swiss editorial poster: paper white, ink navy, one strong blue, heavy uppercase display type, small mono labels,
-   hairline grid, crop marks, barcodes, square blocks instead of rounded glass. Palette: 0A1931 1A3D63 4A7FA7 B3CFE5 F6FAFD.
+   hairline grid, crop marks, square blocks instead of rounded glass. Palette: 0A1931 1A3D63 4A7FA7 B3CFE5 F6FAFD.
    Sits on top of app-lagoon.css; <html class="look-lagoon look-poster"> + PP.poster (canvas colours). Remove both to go back to Lagoon Glass. */
 :root.look-poster{--ink:#0A1931;--navy:#1A3D63;--steel:#4A7FA7;--ice:#B3CFE5;--paper:#F6FAFD;--cobalt:#1f44a8;
   --bg:var(--paper);--text:var(--ink);--muted:#4f6578;--line:rgba(10,25,49,.16);--accent:var(--navy);--aqua:var(--ice);--aqua-soft:#e3eef8;
@@ -59,8 +59,6 @@
   :root.look-poster #railTools button{min-height:46px;padding:0 16px;border-bottom:1px solid rgba(179,207,229,.12)}
   :root.look-poster #railTools button::after{counter-increment:tool;content:'0' counter(tool);margin-left:auto;font:600 10px var(--mono);letter-spacing:.1em;color:rgba(179,207,229,.45)}
   :root.look-poster #railTools button.on::after{color:var(--navy)}
-  :root.look-poster #rail .spacer{background:
-      repeating-linear-gradient(90deg,rgba(246,250,253,.5) 0 2px,transparent 2px 4px,rgba(246,250,253,.5) 4px 5px,transparent 5px 9px,rgba(246,250,253,.5) 9px 12px,transparent 12px 14px) 16px calc(100% - 10px)/90px 22px no-repeat}
   :root.look-poster #rail .railmenu{margin:0 10px;width:auto}
   :root.look-poster #drawer{border-radius:0!important}
 }
