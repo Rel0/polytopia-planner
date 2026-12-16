@@ -16,8 +16,7 @@
 
 /* ---------- header: a poster masthead ---------- */
 :root.look-poster header{background:var(--paper);color:var(--ink);clip-path:none;border-bottom:2px solid var(--ink);min-height:58px;padding-bottom:0}
-:root.look-poster header::after{content:'PLAN · FIGHT · BUILD\A N° 25 — MMXXVI';white-space:pre;background:none;inset:auto;position:static;order:1;
-  font:600 9px/1.35 var(--mono);letter-spacing:.14em;color:var(--steel);margin-left:6px;text-align:left}
+:root.look-poster header::after{display:none} /* the masthead line "PLAN · FIGHT · BUILD / N° 25 — MMXXVI" is gone (user) */
 :root.look-poster header h1{color:var(--navy);font:700 25px/0.9 var(--disp);letter-spacing:-.055em;text-transform:uppercase;text-shadow:none;gap:10px}
 :root.look-poster header h1 .logo{width:28px;height:28px;background:var(--navy);padding:4px;box-sizing:border-box}
 :root.look-poster header h1 .logo path:nth-child(1){fill:#fff}:root.look-poster header h1 .logo path:nth-child(2){fill:var(--ice)}
