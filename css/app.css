@@ -526,10 +526,10 @@ header .gname:active,header .budget:active{transform:translateY(0);box-shadow:0 
    the grip + More/Less; folded, the open button is a thin strip resting on the tool bar above the active tool */
 @media (max-width:899px){
   #drawer.haspeek:not(.collapsed) #sheetExpand{display:none!important}
-  #drawerTab,#drawer.haspeek:not(.collapsed) #drawerTab,#drawer.haspeek.hasextra:not(.collapsed) #drawerTab{left:auto;right:8px;top:-24px;transform:none;width:44px;height:24px;border:0;border-radius:6px 6px 0 0;box-shadow:none;cursor:pointer}
+  #drawerTab,#drawer.haspeek:not(.collapsed) #drawerTab,#drawer.haspeek.hasextra:not(.collapsed) #drawerTab{left:auto;right:8px;top:-18px;transform:none;width:64px;height:18px;border:0;border-radius:6px 6px 0 0;box-shadow:none;cursor:pointer}
   #drawerTab::before{display:none}
   /* folded: thin strip clamped onto the bar (the sheet keeps an 8px gap above the bar → reach down into it) */
   /* the folded sheet itself is invisible (its top edge showed as a blue line above the bar) – only its button stays */
   #drawer.collapsed{visibility:hidden;box-shadow:none!important}
-  #drawer.collapsed #drawerTab{visibility:visible;left:auto;right:8px;transform:none;width:44px;top:-16px;height:27px;padding-bottom:3px;box-sizing:border-box;padding:0;border:0;border-radius:6px 6px 0 0}
+  #drawer.collapsed #drawerTab{visibility:visible;left:auto;right:8px;transform:none;width:64px;top:-10px;height:21px;box-sizing:border-box;padding:0 0 3px;border:0;border-radius:6px 6px 0 0}
 }
