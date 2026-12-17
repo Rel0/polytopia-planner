@@ -3070,6 +3070,7 @@
 #drawer.peek .mk .mk-pal.all::-webkit-scrollbar{display:none}
 #drawer.peek .mk .mk-go .mk-btn{min-height:36px}
 #drawer.peek .mk .mk-key{min-height:0;padding:4px 6px 4px 10px}
+#drawer.peek .mk .mk-lock{display:none}
 #drawer.peek .mk .mk-key .km~.km{display:none}
 #drawer.peek .mk .kh b{font-size:30px!important;line-height:1!important}
 #drawer.peek .mk .kh{display:inline-flex!important;margin-right:8px}
@@ -4828,7 +4829,7 @@
     pills.forEach(f => f());
   }
 
-  if (PP.modes && PP.modes.register) PP.modes.register('market', Object.assign(mode, { sheetHold: k => k.indexOf('cities:') === 0, sheetSizes: [1, 2] }));
+  if (PP.modes && PP.modes.register) PP.modes.register('market', Object.assign(mode, { sheetHold: true, sheetSizes: [1, 2] }));
   PP.market.ui = ui;
   PP.market.cityNeighbour = (c, r) => { try { return cityNeighbour(c, r); } catch (e) { return null; } };
   PP.market.plan = () => planResult();
