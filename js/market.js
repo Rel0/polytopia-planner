@@ -1463,7 +1463,8 @@
     return Math.max(0, left * per - (g.done ? 0 : el)) / 1000;
   }
   function growRate(g) { if (g.done > 2 && g.work) try { localStorage.setItem(GR_KEY, String(Math.round((Date.now() - g.t0) / g.done))); } catch (e) { /* ignore */ } }
-  const etaTxt = g => { const e = growEta(g); return e == null ? '' : ' · ' + fmtEta(e) + ' left'; };
+  // v54 (user): "Estimated time: ≤ 2 min" – minutes from one minute on, seconds below
+  const etaTxt = g => { const e = growEta(g); return e == null ? '' : e < 60 ? '≤ ' + Math.max(5, Math.ceil(e / 5) * 5) + ' s' : '≤ ' + Math.ceil(e / 60) + ' min'; };
   // run fn over the items, at most GROW_PAR at a time; results in the order of the items (null → stop: returns null)
   async function parMap(items, fn) {
     const out = new Array(items.length); let next = 0, bad = false;
@@ -2097,7 +2098,7 @@
     }
     if (g.state === 'running') {
       const pct = Math.min(100, Math.round(100 * g.done / Math.max(1, g.total)));
-      return box(`<div class="mk-prog"><div class="bar"><i style="width:${pct}%;background:#7bd389"></i></div><span><span class="mk-spin"></span>checking plan ${Math.min(g.done + 1, g.total)} of max. ${g.total}${etaTxt(g)}${g.fromCache ? ` · ${g.fromCache} from the cache` : ''}</span></div>`);
+      return box(`<div class="mk-prog"><div class="bar"><i style="width:${pct}%;background:#7bd389"></i></div><span><span class="mk-spin"></span>Checking plans · <b>${pct} %</b></span>${(e => e ? `<small class="gw-eta">Estimated time: ${e}</small>` : '')(etaTxt(g))}</div>`);
     }
     const nm = (k, name) => `<b class="cn" style="color:${cityCol(k)};--cc:${cityCol(k)}">${esc(name)}</b>`;
     const take = g.cities.filter(c => c.take).sort((a, b) => b.gain - a.gain), noTake = g.cities.filter(c => !c.take).sort((a, b) => b.alone - a.alone);
@@ -3183,6 +3184,7 @@
 .mk .mk-prog .bar{flex:none;width:90px;height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
 .mk .mk-prog .bar i{display:block;height:100%;background:#16a34a}
 .mk .mk-prog.all{color:#16a34a;font-weight:700}
+.mk .mk-prog{flex-wrap:wrap}.mk .mk-prog .gw-eta{flex-basis:100%;font-size:12.5px;color:var(--muted,#9aa5c8);margin-top:2px}.mk .mk-prog b{color:var(--text,inherit)}
 .mk ol.mk-list li.none{color:var(--muted,#9aa5c8);font-size:12.5px}
 .mk ol.mk-list li.tot{font-weight:700;border-bottom:0}
 .mk ol.mk-list li.tot .co{color:var(--gold,#ffd166)}
@@ -3533,7 +3535,7 @@
   // v49: a check running in the background (Border Growth, techs) – also visible on the map with the panel collapsed
   function bgProg() {
     const g = growthNow(), t = techNow(), pc = x => Math.min(100, Math.round(100 * x.done / Math.max(1, x.total)));
-    if (g && g.state === 'running') return { pct: pc(g), tx: `🌱 Border Growth · plan ${Math.min(g.done + 1, g.total)} of max. ${g.total}${etaTxt(g)}` };
+    if (g && g.state === 'running') return { pct: pc(g), tx: `🌱 Border Growth · ${pc(g)} %${(e => e ? ' · ' + e : '')(etaTxt(g))}` };
     if (g && g.ordering) return { pct: null, tx: '🌱 Border Growth · working out the order…' };
     if (t && t.state === 'running') return { pct: pc(t), tx: `🔬 Techs · plan ${Math.min(t.done + 1, t.total)} of ≈${t.total}` };
     return null;
