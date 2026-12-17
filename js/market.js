@@ -1462,6 +1462,25 @@
   function searchLock() { let rel; const p = new Promise(ok => { rel = ok; }), prev = searchQ; searchQ = prev.then(() => p); return prev.then(() => rel); }
   // v48: plans already solved in this session (same tiles + options → same result), also across checks
   const scenCache = new Map();
+  // v54 (user: "the second check computes B and C again"): the ★ results also survive a reload (the phone drops the page
+  // often) – localStorage, keyed by a hash of the board + options, emptied whenever the solver code changes (the deploy
+  // stamps these URLs with the files' content hash). Only income / cost / proven – a plan itself is not stored.
+  const GC_KEY = 'pp.growCache', GC_MAX = 600, GC_VER = ['js/market.js?v=STAMP', 'js/market-milp.js?v=STAMP', 'js/market-worker.js?v=STAMP'].join('|');
+  let gcData = null, gcTimer = 0;
+  const gcHash = str => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36) + str.length.toString(36); };
+  function gcLoad() {
+    if (gcData) return gcData;
+    try { const d = JSON.parse(localStorage.getItem(GC_KEY) || 'null'); gcData = d && d.v === GC_VER && d.e ? d : { v: GC_VER, e: {} }; } catch (e) { gcData = { v: GC_VER, e: {} }; }
+    return gcData;
+  }
+  function gcGet(ck) { const r = gcLoad().e[gcHash(ck)]; return r ? { income: r[0], cost: r[1], proven: !!r[2] } : null; }
+  function gcPut(ck, v) {
+    const d = gcLoad(); d.e[gcHash(ck)] = [v.income, v.cost, v.proven ? 1 : 0, Date.now()];
+    const ks = Object.keys(d.e); if (ks.length > GC_MAX) ks.sort((a, b) => d.e[a][3] - d.e[b][3]).slice(0, ks.length - GC_MAX).forEach(k => { delete d.e[k]; });
+    clearTimeout(gcTimer); gcTimer = setTimeout(() => { try { localStorage.setItem(GC_KEY, JSON.stringify(d)); } catch (e) { /* full – the session cache still works */ } }, 400);
+  }
   function runJob(g, job) {
     return new Promise(done => {
       const step = () => { if (!alive(g)) return done(null); if (job.step(Date.now() + 20)) done(job.result); else setTimeout(step, 0); };
@@ -1503,13 +1522,14 @@
     const ck = JSON.stringify([cells, opts]);
     if (scenCache.has(ck)) return Object.assign({}, scenCache.get(ck));
     if (quick && scenCache.has('q' + ck)) return Object.assign({}, scenCache.get('q' + ck));
+    { const pv = gcGet(ck) || (quick ? gcGet('q' + ck) : null); if (pv) return pv; } // solved before a reload
     // the plan shown in ③ – once it is proven there is nothing to do
     const mr = cache && cacheSig === ck ? cache : null;
     if (mr && mr.best && (!mr.large || (mr.proof && mr.proof.inc === 'proven' && mr.proof.cost === 'proven'))) {
       const v = { income: mr.best.income, cost: mr.best.cost, proven: true }; scenCache.set(ck, v); return Object.assign({}, v);
     }
     const out = await solveScenario0(g, cells, opts, quick);
-    if (out && alive(g)) { if (scenCache.size > 400) scenCache.delete(scenCache.keys().next().value); scenCache.set(quick && !out.proven ? 'q' + ck : ck, out); }
+    if (out && alive(g)) { const sk = quick && !out.proven ? 'q' + ck : ck; if (scenCache.size > 400) scenCache.delete(scenCache.keys().next().value); scenCache.set(sk, out); gcPut(sk, out); }
     return out ? Object.assign({}, out) : out;
   }
   async function solveScenario0(g, cells, opts, quick) {
