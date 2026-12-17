@@ -3746,7 +3746,8 @@
       if (growth && growth.state === 'done') growthAuto = true; PP.app.commit(); return;
     }
     if (d.gcap !== undefined) { M().growCapital = d.gcap; PP.app.commit(); return; }
-    if (d.gskip) { const sk = growSkip(); if (sk.has(d.gskip)) sk.delete(d.gskip); else sk.add(d.gskip); M().growSkip = [...sk]; PP.app.commit(); return; }
+    if (d.gskip) { const sk = growSkip(); const on = sk.has(d.gskip); if (on) sk.delete(d.gskip); else sk.add(d.gskip); M().growSkip = [...sk];
+      growFlash = { k: d.gskip, on, t: performance.now() }; PP.app.commit(); return; }
     if (d.done) { if (m.done[d.done]) delete m.done[d.done]; else m.done[d.done] = ++doneSeq; PP.app.commit(); return; }
     if (d.go) {
       const [c, r] = d.go.split(',').map(Number);
@@ -3808,10 +3809,10 @@
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
     if (d.fold) { const u = S().ui || (S().ui = {}); u.folds = Object.assign({}, u.folds, { [d.fold]: !(u.folds && u.folds[d.fold] === true) }); delete u.fold; PP.app.commit(); return; }
     if (a === 'chkStart') { ui.chkSkip = new Set(); chkGo(); return; }
-    if (a === 'growthMenu') { ui.growMenu = !ui.growMenu; PP.app.refresh(); return; }
+    if (a === 'growthMenu') { ui.growMenu = !ui.growMenu; PP.app.refresh(); PP.board.redraw(); return; }
     if (a === 'growQuick') { M().growQuick = M().growQuick !== true; PP.app.commit(); return; }
     if (a === 'growExact') { M().growQuick = false; growthAuto = true; PP.app.commit(); return; }
-    if (a === 'growthAgain') { stopGrowth(); ui.growMenu = true; PP.app.refresh(); return; }
+    if (a === 'growthAgain') { stopGrowth(); ui.growMenu = true; PP.app.refresh(); PP.board.redraw(); return; }
     if (a === 'growth') { ui.growMenu = false; }
     if (a === 'growth') { const r = planResult(); if (r && r.best) { startGrowth(r); PP.app.refresh(); } return; }
     if (a === 'growthAll') { delete M().growUndo; M().cities.forEach(sc => { sc.rad = 1; delete sc.grow; }); stopGrowth(); growthAuto = true; ui.growMenu = false; M().touched = true; ui.alt = 0; PP.app.commit(); return; }
@@ -4075,6 +4076,7 @@
       detectedList().forEach(d => { if (!sc.some(q => Math.max(Math.abs(q.c - d.c), Math.abs(q.r - d.r)) === 1)) ring(d.c, d.r, sideOf(detColor(d)) === 'me'); });
       drawCities(ctx, D, u, big);
       drawGrowBadges(ctx, D, u, big);
+      drawGrowSkip(ctx, D, big);
       ctx.restore();
       return;
     }
@@ -4191,7 +4193,39 @@
       ctx.restore();
     }
     if (ui.sel && !(ui.step === 3 && actOnSel())) { diamondPath(ctx, ui.sel.c, ui.sel.r, 1); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); }
+    drawGrowSkip(ctx, D, big);
     ctx.restore();
+  }
+  // v54 (user): while the Border Growth menu is open, a city taken out of "Which cities may grow?" is greyed out on
+  // the map (its territory veiled, the city crossed out) – and flashes briefly when it is switched
+  let growFlash = null; // { k: 'c,r', on: bool, t: ms }
+  function drawGrowSkip(ctx, D, big) {
+    if (!ui.growMenu) { growFlash = null; return; }
+    const A = area(), skip = growSkip(), now = performance.now();
+    const fl = growFlash && now - growFlash.t < 900 ? growFlash : null;
+    A.cities.forEach(ci => {
+      const ck = key(ci.c, ci.r), off = skip.has(ck), flash = fl && fl.k === ck;
+      if (!off && !flash) return;
+      const tiles = [...A.owner].filter(([, o]) => o === ci.k).map(([k]) => k.split(',').map(Number));
+      ctx.save();
+      if (off) {
+        for (const [c, r] of tiles) { diamondPath(ctx, c, r, 0.98); ctx.fillStyle = 'rgba(32,38,52,.55)'; ctx.fill(); }
+        const q = PP.board.tileToScreen(ci.c, ci.r), R = clamp(big * 0.5, 10, 24);
+        disc(ctx, q.x, q.y - big * 0.9, R * 0.62, '#5b6472', '#fff', 1.6);
+        ctx.lineWidth = 2.2; ctx.strokeStyle = '#fff'; ctx.lineCap = 'round'; ctx.beginPath();
+        const bx = q.x, by = q.y - big * 0.9, d = R * 0.26;
+        ctx.moveTo(bx - d, by - d); ctx.lineTo(bx + d, by + d); ctx.moveTo(bx + d, by - d); ctx.lineTo(bx - d, by + d); ctx.stroke();
+        if (D && D.pill) { const fs = clamp(big * 0.36, 9, 12), y = q.y - big * 0.9 - R * 0.62 - fs * 0.9, t = 'no Border Growth';
+          D.pill(ctx, q.x, y, t, 'rgba(91,100,114,.95)', fs); ctx.font = `bold ${fs}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(t, q.x, y + 1); }
+      }
+      if (flash) {
+        const a = 1 - (now - fl.t) / 900, pulse = 0.5 + 0.5 * Math.sin((now - fl.t) / 900 * Math.PI * 3);
+        for (const [c, r] of tiles) { diamondPath(ctx, c, r, 0.98); ctx.fillStyle = fl.on ? `rgba(123,211,137,${0.35 * a * pulse})` : `rgba(255,255,255,${0.4 * a * pulse})`; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = fl.on ? `rgba(31,214,95,${a})` : `rgba(255,255,255,${a})`; ctx.stroke(); }
+      }
+      ctx.restore();
+    });
+    if (fl) requestAnimationFrame(() => PP.board.redraw());
   }
   // v32: steps that remove a forest (cut down / burn) – the "only forests" view at the start of a turn
   const forestSteps = p => (p ? p.steps.filter(s => s.item === 'clear' || s.item === 'burn') : []);
