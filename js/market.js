@@ -3899,9 +3899,8 @@
     // v53 lock tiles
     if (d.lk) { const [c, r] = d.lk.split(',').map(Number); lockStart(); lockToggle(c, r, true); return; }
     if (a === 'lockMode') { if (ui.lockMode) lockEnd(); else lockStart(); PP.board.redraw(); PP.app.refresh(); return; }
-    if (a === 'lockAll') { const p = curPlan(planResult()); if (!p) return; (p.tiles || []).forEach(t => { if (!ui.lockDraft[key(t.c, t.r)]) ui.lockDraft[key(t.c, t.r)] = lockItemsAt(p, t.c, t.r); }); PP.board.redraw(); PP.app.refresh(); return; }
-    if (a === 'lockNone') { ui.lockDraft = {}; PP.board.redraw(); PP.app.refresh(); return; }
-    if (a === 'lockCancel') { ui.lockMode = false; ui.lockDraft = null; PP.board.redraw(); PP.app.refresh(); return; }
+    if (a === 'lockAll') { const p = lockPlan(); if (!p) return; (p.tiles || []).forEach(t => { if (!ui.lockDraft[key(t.c, t.r)]) ui.lockDraft[key(t.c, t.r)] = lockItemsAt(p, t.c, t.r); }); lockCommit(); PP.board.redraw(); PP.app.refresh(); return; }
+    if (a === 'lockNone') { ui.lockDraft = {}; lockCommit(); PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'fadeBuilt') { ui.fadeBuilt = !ui.fadeBuilt; PP.board.redraw(); PP.app.refresh(); return; }
     if (a === 'savePlan') { const p = curPlanRaw(planResult()); if (p) { const tw = savedTwin(p), n = tw ? null : savePlan(p); PP.app.commit(); toast(n ? '📌 Saved: ' + n : '📌 Already saved as ' + tw.name); } return; }
     if (d.fold) { const u = S().ui || (S().ui = {}); u.folds = Object.assign({}, u.folds, { [d.fold]: !(u.folds && u.folds[d.fold] === true) }); delete u.fold; PP.app.commit(); return; }
@@ -4461,15 +4460,24 @@
   // ------------------------------------------------------------------ v53 lock tiles (player idea)
   // "Build part of the plan, then add Forges without the whole plan changing": tiles you lock keep exactly the steps the
   // plan has there now; a new plan (other switches, Border Growth …) changes only the other tiles. While you tap, the
-  // taps go to ui.lockDraft – the plan is computed again once, when you press Done.
+  // taps go to ui.lockDraft and count at once (see lockCommit).
   const lockItemsAt = (p, c, r) => { const tp = (p.tiles || []).find(t => t.c === c && t.r === r); return tp ? tp.steps.map(s => s.item) : []; };
-  function lockStart() { if (ui.lockMode) return; ui.lockMode = true; ui.lockDraft = JSON.parse(JSON.stringify(lockNow())); ui.sel = null; ui.only = null; ui.roi = false;
+  // v134: no Done any more – every tap counts at once: the draft shows it right away and goes into the saved locks after
+  // a short pause (quick taps → one new plan), or at once when lock mode is left. ui.lockBase = the last finished plan,
+  // so a tap while the new plan is being worked out still locks what you see.
+  let lockTimer = 0;
+  function lockCommit() {
+    clearTimeout(lockTimer); lockTimer = 0;
+    if (!ui.lockDraft) return;
+    if (JSON.stringify(lockNow()) !== JSON.stringify(ui.lockDraft)) { M().lock = JSON.parse(JSON.stringify(ui.lockDraft)); ui.alt = 0; PP.app.commit(); }
+  }
+  const lockSoon = () => { clearTimeout(lockTimer); lockTimer = setTimeout(lockCommit, 700); };
+  const lockPlan = () => { const p = curPlan(planResult()); if (p) ui.lockBase = p; return p || ui.lockBase || null; };
+  function lockStart() { if (ui.lockMode) return; ui.lockMode = true; ui.lockDraft = JSON.parse(JSON.stringify(lockNow())); ui.lockBase = curPlan(planResult()); ui.sel = null; ui.only = null; ui.roi = false;
     if (PP.drawer && PP.drawer.yieldMap) PP.drawer.yieldMap(); requestAnimationFrame(fitPlan); } // phone: the map is where you tap
   function lockEnd() {
     if (!ui.lockMode) return;
-    const was = JSON.stringify(lockNow()), now = JSON.stringify(ui.lockDraft || {});
-    ui.lockMode = false; const dr = ui.lockDraft; ui.lockDraft = null;
-    if (was !== now) { M().lock = dr || {}; ui.alt = 0; PP.app.commit(); }
+    lockCommit(); ui.lockMode = false; ui.lockDraft = null; ui.lockBase = null;
   }
   function lockToggle(c, r, on) {
     const k = key(c, r), L = ui.lockDraft;
@@ -4477,19 +4485,19 @@
     if (!inArea(c, r)) { toast('Outside the cities’ territories'); return; }
     if (L[k] && on !== true) { delete L[k]; toast('🔓 Tile unlocked', 1000); }
     else if (!L[k]) {
-      const p = curPlan(planResult()); if (!p) { toast('Wait until the plan is ready'); return; }
+      const p = lockPlan(); if (!p) { toast('Wait until the plan is ready'); return; }
       const it = lockItemsAt(p, c, r); L[k] = it;
       toast('🔒 Tile' + (it.length ? ' locked: ' + it.map(nm).join(' → ') : ' locked: stays as it is'), 1400);
     }
-    PP.board.redraw(); PP.app.refresh();
+    lockSoon(); PP.board.redraw(); PP.app.refresh();
   }
   const lockShown = () => (ui.lockMode ? ui.lockDraft || {} : lockNow());
   function lockHtml() {
     const n = Object.keys(ui.lockDraft || {}).length;
     return `<div class="mk-lock"><b>🔒 Lock tiles</b> – tap the tiles that must stay as planned (e.g. what you are already building). ` +
-      `The next plan keeps them exactly and changes only the rest. <small>${plural(n, 'tile', 'tiles')} locked</small>` +
+      `Every tap counts at once; new plans keep them exactly and change only the rest. <small>${plural(n, 'tile', 'tiles')} locked</small>` +
       `<div class="mk-lock-b"><button class="mk-btn sm" data-a="lockAll">Lock the whole plan</button>${n ? '<button class="mk-btn sm" data-a="lockNone">Unlock all</button>' : ''}` +
-      `<button class="mk-btn sm" data-a="lockCancel">Cancel</button><button class="mk-btn sm pri" data-a="lockMode">✓ Done</button></div></div>`;
+      `<button class="mk-btn sm" data-a="lockMode">Close</button></div></div>`;
   }
   function visHtml(p, of) {
     if (of && of !== 'grow') return '';
