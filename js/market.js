@@ -3070,7 +3070,7 @@
 #drawer.peek .mk .mk-pal.all::-webkit-scrollbar{display:none}
 #drawer.peek .mk .mk-go .mk-btn{min-height:36px}
 #drawer.peek .mk .mk-key{min-height:0;padding:4px 6px 4px 10px}
-#drawer.peek .mk .mk-lock{display:none}
+#drawer.peek .mk .mk-lock:not(.mk-lock-low),#drawer:not(.peek) .mk .mk-lock-low{display:none}
 #drawer.peek .mk .mk-key .km~.km{display:none}
 #drawer.peek .mk .kh b{font-size:30px!important;line-height:1!important}
 #drawer.peek .mk .kh{display:inline-flex!important;margin-right:8px}
@@ -3322,6 +3322,8 @@
       const tys = p && p.actions ? (have => PAL_ORDER.filter(k => have.has(k)))(new Set(planTypes(p).values())) : [];
       const tSel = !of && ui.types && ui.types.size === 1 ? [...ui.types][0] : null, lOK = !of && !tSel && !!ui.lumberOK && !!m.opts.elyrion;
       h += (ui.sel && p ? selLine(p, ui.sel.c, ui.sel.r) : '') + '</div>';
+      // v54 (user): medium sheet – the lock box isn't on top but right below it (scroll down); the large sheet has it on top
+      if (ui.lockMode) h += lockHtml().replace('class="mk-lock"', 'class="mk-lock mk-lock-low"');
       // v54 (user): "Show only" sits below the medium sheet (large size / scrolling)
       if (av.length || tys.length) h += '<label class="mk-only"><span>Show only:</span><select data-onlysel>' + `<option value="">Whole plan</option>` +
         (tys.length ? '<optgroup label="Buildings">' + tys.map(k => `<option value="type:${k}" ${tSel === k ? 'selected' : ''}>${esc(nmPl(k))}</option>`).join('') + '</optgroup>' : '') +
