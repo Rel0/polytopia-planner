@@ -1451,6 +1451,19 @@
     return w;
   }
   function stopPool(g) { if (g && g.pool) { g.pool.forEach(x => { try { x.w.terminate(); } catch (e) { /* gone */ } }); g.pool = []; } }
+  // v54 (user): estimated time left of the Border Growth check – from the time the check has taken per plan so far
+  // (that includes the plans running side by side and those that came from the cache); before the first plan is done
+  // from the last check (localStorage). total is an upper bound, so the estimate is an upper bound as well.
+  const GR_KEY = 'pp.growRate';
+  function growEta(g) {
+    const left = Math.max(0, g.total - g.done); if (!left) return null;
+    const el = Date.now() - g.t0;
+    let per = g.done ? el / g.done : NaN;
+    if (!isFinite(per)) { const v = +(localStorage.getItem(GR_KEY) || 0); per = v > 0 ? v : 5000; }
+    return Math.max(0, left * per - (g.done ? 0 : el)) / 1000;
+  }
+  function growRate(g) { if (g.done > 2 && g.work) try { localStorage.setItem(GR_KEY, String(Math.round((Date.now() - g.t0) / g.done))); } catch (e) { /* ignore */ } }
+  const etaTxt = g => { const e = growEta(g); return e == null ? '' : ' · ' + fmtEta(e) + ' left'; };
   // run fn over the items, at most GROW_PAR at a time; results in the order of the items (null → stop: returns null)
   async function parMap(items, fn) {
     const out = new Array(items.length); let next = 0, bad = false;
@@ -1520,9 +1533,22 @@
   // Its results are kept apart (an exact check never uses them); an exact result is fine for a quick check.
   async function solveScenario(g, cells, opts, quick) {
     const ck = JSON.stringify([cells, opts]);
-    if (scenCache.has(ck)) return Object.assign({}, scenCache.get(ck));
-    if (quick && scenCache.has('q' + ck)) return Object.assign({}, scenCache.get('q' + ck));
-    { const pv = gcGet(ck) || (quick ? gcGet('q' + ck) : null); if (pv) return pv; } // solved before a reload
+    const hit = v => { g.reused = (g.reused || 0) + 1; return Object.assign({}, v); };
+    if (scenCache.has(ck)) return hit(scenCache.get(ck));
+    if (quick && scenCache.has('q' + ck)) return hit(scenCache.get('q' + ck));
+    { const pv = gcGet(ck) || (quick ? gcGet('q' + ck) : null); if (pv) return hit(pv); } // solved before a reload
+    // v54 (user): parts of the board that cannot influence each other are solved (and remembered) on their own – a city
+    // taken out of the check then only changes its own part, the others come from the cache. Exact: the best plan of
+    // the whole board is the best plan of every part (★ and cost add up), see splitCells.
+    const parts = splitCells(cells);
+    if (parts.length > 1) {
+      let income = 0, cost = 0, proven = true;
+      for (const pc of parts) { const r = await solveScenario(g, pc, opts, quick); if (!r || !alive(g)) return null; income += r.income; cost += r.cost; proven = proven && !!r.proven; }
+      const v = { income, cost, proven, plan: null, D: null, parts: parts.length };
+      const sk = quick && !proven ? 'q' + ck : ck;
+      if (scenCache.size > 400) scenCache.delete(scenCache.keys().next().value); scenCache.set(sk, v); gcPut(sk, v);
+      return Object.assign({}, v);
+    }
     // the plan shown in ③ – once it is proven there is nothing to do
     const mr = cache && cacheSig === ck ? cache : null;
     if (mr && mr.best && (!mr.large || (mr.proof && mr.proof.inc === 'proven' && mr.proof.cost === 'proven'))) {
@@ -1531,6 +1557,27 @@
     const out = await solveScenario0(g, cells, opts, quick);
     if (out && alive(g)) { const sk = quick && !out.proven ? 'q' + ck : ck; if (scenCache.size > 400) scenCache.delete(scenCache.keys().next().value); scenCache.set(sk, out); gcPut(sk, out); }
     return out ? Object.assign({}, out) : out;
+  }
+  // v54: split the cells into parts that cannot influence each other. Two tiles are linked when they belong to the same
+  // city (one Market / Windmill / Forge / Sawmill per city) or touch (every effect – Market ← workshop ← producer, a
+  // Sanctuary's forests – reaches only the 8 neighbours). Links chain (A touches B, B touches C → one part), so a
+  // Border Growth that turns a neighbour's Market around and with it the next city stays in one part. Tiles without a
+  // city (implicit territory) → no split.
+  function splitCells(cells) {
+    if (cells.length < 2) return [cells];
+    const n = cells.length, idx = new Map(cells.map((x, i) => [key(x.c, x.r), i])), par = cells.map((x, i) => i);
+    const find = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+    const join = (a, b) => { a = find(a); b = find(b); if (a !== b) par[a] = b; };
+    const byCity = new Map();
+    for (let i = 0; i < n; i++) {
+      const x = cells[i], ck = x.terrain === 'city' ? key(x.c, x.r) : x.own;
+      if (ck == null) return [cells];
+      if (byCity.has(ck)) join(i, byCity.get(ck)); else byCity.set(ck, i);
+      for (const [dc, dr] of NB) { const j = idx.get(key(x.c + dc, x.r + dr)); if (j !== undefined) join(i, j); }
+    }
+    const groups = new Map();
+    for (let i = 0; i < n; i++) { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(cells[i]); }
+    return [...groups.values()];
   }
   async function solveScenario0(g, cells, opts, quick) {
     const o = Object.assign({}, opts, { alts: false });
@@ -1584,11 +1631,13 @@
     const pend = new Map();
     const track = (k, run) => {
       if (memo.has(k)) return Promise.resolve(memo.get(k));
-      if (!pend.has(k)) pend.set(k, run().then(v => {
+      if (!pend.has(k)) { const t1 = Date.now(); pend.set(k, run().then(v => {
         pend.delete(k); if (!v) return null;
+        // v54 (user): the time left – from the plans that really had to be solved (those from the cache take no time)
+        if (Date.now() - t1 > 150) g.work = (g.work || 0) + 1; else g.fromCache = (g.fromCache || 0) + 1;
         if (!v.proven) g.open++; memo.set(k, v); g.done++; if (g.done > g.total) g.total = g.done; refresh();
         return v;
-      }));
+      })); }
       return pend.get(k);
     };
     const solve = set => track(cfgKey(set), () => solveGrowCfg(g, set));
@@ -1757,7 +1806,22 @@
       stopPool(g);
       resumeProof(g);
       refresh();
+      growRate(g);
+      seedWhole(g);
     })();
+  }
+  // v54: a plan solved in parts has no layout of its own (only ★ and cost) – for the recommended choice the whole board
+  // is solved once more in the background, so "Plan with 5×5" shows that plan at once (as before the split)
+  async function seedWhole(g) {
+    if (!g.best || !g.best.set || !g.best.set.size || g.quick) return;
+    const keys = g.order && g.order.length ? g.order.map(o => o.key) : [...g.best.set];
+    const free = !(g.order && g.order.length) || g.order[0].free;
+    const cells = optCells(areaCells(area(free ? new Set(keys) : keys))), ck = JSON.stringify([cells, M().opts]);
+    const have = scenCache.get(ck); if (!have || have.plan) return;
+    const out = await solveScenario0(g, cells, M().opts, false);
+    stopPool(g);
+    if (!out || !alive(g)) return;
+    if (out.income > have.income || (out.income === have.income && out.cost <= have.cost)) scenCache.set(ck, Object.assign({}, out, { proven: out.proven || have.proven }));
   }
   // the proof of the main plan needs the same CPU (each check is ~4× slower next to it) → pause it, go on afterwards
   function pauseProof(g) {
@@ -2033,7 +2097,7 @@
     }
     if (g.state === 'running') {
       const pct = Math.min(100, Math.round(100 * g.done / Math.max(1, g.total)));
-      return box(`<div class="mk-prog"><div class="bar"><i style="width:${pct}%;background:#7bd389"></i></div><span><span class="mk-spin"></span>checking plan ${Math.min(g.done + 1, g.total)} of max. ${g.total}…</span></div>`);
+      return box(`<div class="mk-prog"><div class="bar"><i style="width:${pct}%;background:#7bd389"></i></div><span><span class="mk-spin"></span>checking plan ${Math.min(g.done + 1, g.total)} of max. ${g.total}${etaTxt(g)}${g.fromCache ? ` · ${g.fromCache} from the cache` : ''}</span></div>`);
     }
     const nm = (k, name) => `<b class="cn" style="color:${cityCol(k)};--cc:${cityCol(k)}">${esc(name)}</b>`;
     const take = g.cities.filter(c => c.take).sort((a, b) => b.gain - a.gain), noTake = g.cities.filter(c => !c.take).sort((a, b) => b.alone - a.alone);
@@ -3469,7 +3533,7 @@
   // v49: a check running in the background (Border Growth, techs) – also visible on the map with the panel collapsed
   function bgProg() {
     const g = growthNow(), t = techNow(), pc = x => Math.min(100, Math.round(100 * x.done / Math.max(1, x.total)));
-    if (g && g.state === 'running') return { pct: pc(g), tx: `🌱 Border Growth · plan ${Math.min(g.done + 1, g.total)} of max. ${g.total}` };
+    if (g && g.state === 'running') return { pct: pc(g), tx: `🌱 Border Growth · plan ${Math.min(g.done + 1, g.total)} of max. ${g.total}${etaTxt(g)}` };
     if (g && g.ordering) return { pct: null, tx: '🌱 Border Growth · working out the order…' };
     if (t && t.state === 'running') return { pct: pc(t), tx: `🔬 Techs · plan ${Math.min(t.done + 1, t.total)} of ≈${t.total}` };
     return null;

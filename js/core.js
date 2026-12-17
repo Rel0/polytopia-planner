@@ -1007,11 +1007,25 @@ window.PP = window.PP || {};
     if (st.ui.drawerH) dr.style.setProperty('--dh', st.ui.drawerH + 'px'); else dr.style.removeProperty('--dh');
     if (!open) { fitSheet(); syncTab(); return; }
     const body = $('#drawerBody'), el = panelEl(body), top = body.scrollTop;
+    // v54 (user): an open dropdown in the panel (e.g. "Show only" while the Border Growth check runs) must not be
+    // closed by a background redraw – the panel waits until it is closed or a choice is made
+    if (selHold && selHold.isConnected && body.contains(selHold)) { selPending = true; fitSheet(); syncTab(); return; }
+    selHold = null;
     try { m.renderPanel(el); } catch (e) { el.innerHTML = '<p class="note">Error while rendering.</p>'; reportError(e, PP.modes.current + '.renderPanel'); }
     body.scrollTop = panelScrollReset ? 0 : top;
     panelScrollReset = false;
     fitSheet();
     syncTab();
+  }
+  let selHold = null, selPending = false;
+  function bindSelHold(body) {
+    const let_go = () => { if (!selHold) return; selHold = null; if (selPending) { selPending = false; refresh(); } };
+    body.addEventListener('pointerdown', e => { const t = e.target.closest && e.target.closest('select'); if (t) selHold = t; }, true);
+    body.addEventListener('focusin', e => { if (e.target.tagName === 'SELECT') selHold = e.target; });
+    // the choice itself: let go first (capture), so the tool's own change handler redraws normally
+    body.addEventListener('change', e => { if (e.target === selHold) { selHold = null; selPending = false; } }, true);
+    body.addEventListener('focusout', e => { if (e.target === selHold) setTimeout(let_go, 0); });
+    body.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target === selHold) setTimeout(let_go, 0); });
   }
   // v54 (user): desktop – the fold tab is exactly as tall as the panel heading (to the sub-pixel)
   function syncTab() {
@@ -2256,6 +2270,7 @@ window.PP = window.PP || {};
     $('#gameBtn').onclick = () => openGames();
     $('#drawerClose').onclick = () => PP.drawer.close();
     bindDrawerTab($('#drawerTab'));
+    bindSelHold($('#drawerBody'));
     if ($('#sheetGrip')) bindDrawerTab($('#sheetGrip'), true);
     // v8: expand/shrink button at the top-right edge of the bottom sheet (peek ↔ full)
     const xb = document.createElement('button');
