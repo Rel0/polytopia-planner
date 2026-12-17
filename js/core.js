@@ -1064,7 +1064,7 @@ window.PP = window.PP || {};
       const bt = parseFloat(getComputedStyle(dr).borderTopWidth) || 0;
       const h = Math.ceil(pr.bottom - br.top + body.scrollTop + bt + 6);
       // v54 (user, market): the medium sheet keeps its height while you pick things in the same step
-      const hold = wasPeek && peekKey !== null && curMode() && curMode().sheetHold && key.split(':')[0] === peekKey.split(':')[0] && dr.style.getPropertyValue('--ph');
+      const sh = curMode() && curMode().sheetHold, hold = wasPeek && peekKey !== null && (typeof sh === 'function' ? sh(key) : !!sh) && key.split(':')[0] === peekKey.split(':')[0] && dr.style.getPropertyValue('--ph');
       if (!hold && dr.style.getPropertyValue('--ph') !== h + 'px') dr.style.setProperty('--ph', h + 'px');
       peekKey = key;
     } else peekKey = null;

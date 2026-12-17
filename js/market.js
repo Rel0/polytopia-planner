@@ -1452,19 +1452,24 @@
   }
   function stopPool(g) { if (g && g.pool) { g.pool.forEach(x => { try { x.w.terminate(); } catch (e) { /* gone */ } }); g.pool = []; } }
   // v54 (user): estimated time left of the Border Growth check – from the time the check has taken per plan so far
-  // (that includes the plans running side by side and those that came from the cache); before the first plan is done
-  // from the last check (localStorage). total is an upper bound, so the estimate is an upper bound as well.
+  // (that includes the plans running side by side and those that came from the cache); before a few plans are done
+  // from the last checks (localStorage, on the safe side). total is an upper bound, so the estimate is one as well.
+  // v54 (user: "it showed a time and later a higher one"): the shown end time only ever moves EARLIER – a new estimate
+  // that would end later is ignored; when the time is used up while plans are still running it says "almost done".
   const GR_KEY = 'pp.growRate';
   function growEta(g) {
     const left = Math.max(0, g.total - g.done); if (!left) return null;
-    const el = Date.now() - g.t0;
-    let per = g.done ? el / g.done : NaN;
-    if (!isFinite(per)) { const v = +(localStorage.getItem(GR_KEY) || 0); per = v > 0 ? v : 5000; }
-    return Math.max(0, left * per - (g.done ? 0 : el)) / 1000;
+    const now = Date.now(), el = now - g.t0, stored = +(localStorage.getItem(GR_KEY) || 0);
+    const per = g.done >= 3 ? el / g.done : Math.max(stored > 0 ? stored * 1.3 : 6000, g.done ? el / g.done : 0);
+    const end = now + left * per;
+    if (!g.etaEnd || end < g.etaEnd) g.etaEnd = end;
+    return Math.max(0, g.etaEnd - now) / 1000;
   }
-  function growRate(g) { if (g.done > 2 && g.work) try { localStorage.setItem(GR_KEY, String(Math.round((Date.now() - g.t0) / g.done))); } catch (e) { /* ignore */ } }
+  // seconds per plan of a check that really had to solve most of its plans (a check served from the cache would make
+  // the next first guess far too short)
+  function growRate(g) { if (g.done > 2 && (g.work || 0) >= g.done / 2) try { localStorage.setItem(GR_KEY, String(Math.round((Date.now() - g.t0) / g.done))); } catch (e) { /* ignore */ } }
   // v54 (user): "Estimated time: ≤ 2 min" – minutes from one minute on, seconds below
-  const etaTxt = g => { const e = growEta(g); return e == null ? '' : e < 60 ? '≤ ' + Math.max(5, Math.ceil(e / 5) * 5) + ' s' : '≤ ' + Math.ceil(e / 60) + ' min'; };
+  const etaTxt = g => { const e = growEta(g); return e == null ? '' : e < 3 ? 'almost done' : e < 60 ? '≤ ' + Math.max(5, Math.ceil(e / 5) * 5) + ' s' : '≤ ' + Math.ceil(e / 60) + ' min'; };
   // run fn over the items, at most GROW_PAR at a time; results in the order of the items (null → stop: returns null)
   async function parMap(items, fn) {
     const out = new Array(items.length); let next = 0, bad = false;
@@ -4815,7 +4820,7 @@
     pills.forEach(f => f());
   }
 
-  if (PP.modes && PP.modes.register) PP.modes.register('market', Object.assign(mode, { sheetHold: true, sheetSizes: [1, 2] }));
+  if (PP.modes && PP.modes.register) PP.modes.register('market', Object.assign(mode, { sheetHold: k => k.indexOf('cities:') === 0, sheetSizes: [1, 2] }));
   PP.market.ui = ui;
   PP.market.cityNeighbour = (c, r) => { try { return cityNeighbour(c, r); } catch (e) { return null; } };
   PP.market.plan = () => planResult();
