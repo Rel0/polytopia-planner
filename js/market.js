@@ -2098,7 +2098,9 @@
     }
     if (g.state === 'running') {
       const pct = Math.min(100, Math.round(100 * g.done / Math.max(1, g.total)));
-      return box(`<div class="mk-prog"><div class="bar"><i style="width:${pct}%;background:#7bd389"></i></div><span><span class="mk-spin"></span>Checking plans · <b>${pct} %</b></span>${(e => e ? `<small class="gw-eta">Estimated time: ${e}</small>` : '')(etaTxt(g))}</div>`);
+      // v54 (user): a round spinner, the two lines exactly one above the other, the bar below them
+      return box(`<div class="gw-prog"><span class="mk-spin"></span><div class="gw-lines"><span>Checking plans · <b>${pct} %</b></span>${(e => e ? `<span class="gw-eta">Estimated time: ${e}</span>` : '')(etaTxt(g))}</div></div>` +
+        `<div class="gw-pbar"><i style="width:${pct}%"></i></div>`);
     }
     const nm = (k, name) => `<b class="cn" style="color:${cityCol(k)};--cc:${cityCol(k)}">${esc(name)}</b>`;
     const take = g.cities.filter(c => c.take).sort((a, b) => b.gain - a.gain), noTake = g.cities.filter(c => !c.take).sort((a, b) => b.alone - a.alone);
@@ -3184,7 +3186,11 @@
 .mk .mk-prog .bar{flex:none;width:90px;height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
 .mk .mk-prog .bar i{display:block;height:100%;background:#16a34a}
 .mk .mk-prog.all{color:#16a34a;font-weight:700}
-.mk .mk-prog{flex-wrap:wrap}.mk .mk-prog .gw-eta{flex-basis:100%;font-size:12.5px;color:var(--muted,#9aa5c8);margin-top:2px}.mk .mk-prog b{color:var(--text,inherit)}
+.mk .gw-prog{display:flex;align-items:center;gap:10px;margin:4px 0 6px}
+.mk .gw-lines{display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:1.3;color:var(--muted,#9aa5c8)}
+.mk .gw-lines b{color:var(--text,inherit)}
+.mk .gw-pbar{height:6px;background:rgba(127,140,170,.22);overflow:hidden;margin:0 0 4px}
+.mk .gw-pbar i{display:block;height:100%;background:#16a34a}
 .mk ol.mk-list li.none{color:var(--muted,#9aa5c8);font-size:12.5px}
 .mk ol.mk-list li.tot{font-weight:700;border-bottom:0}
 .mk ol.mk-list li.tot .co{color:var(--gold,#ffd166)}

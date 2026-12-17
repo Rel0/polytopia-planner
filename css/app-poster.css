@@ -349,3 +349,8 @@
   :root.look-poster #drawerTab::after{content:"";position:absolute;right:0;top:0;bottom:0;width:1.5px;background:rgba(179,207,229,.45)}
   :root.look-poster #drawerTab:hover{background:#13284a!important}
 }
+
+/* v54 (user): the loading spinner is a round ring everywhere (the square-corners rule made it a spinning bar) */
+:root.look-poster .mk-spin,:root.look-poster .mk .mk-spin,:root.look-poster #mapAct .ma-prog .mk-spin{border-radius:50%!important;box-sizing:border-box;flex:none;
+  border:2px solid rgba(26,61,99,.18)!important;border-top-color:var(--navy)!important;animation:mkspin .8s linear infinite!important}
+:root.look-poster .mk .gw-prog .mk-spin{width:18px;height:18px}
