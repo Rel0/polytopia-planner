@@ -1004,7 +1004,7 @@
 
   const ui = { step: 1, brush: 'forest', paint: null, alt: 0, sel: null, entered: false, borders: false, edit: null, only: null, view: null, sim: null, chk: null, chkSkip: null, hl: null, growMenu: false, techMenu: false };
   const S = () => PP.state;
-  // state.market: { cities: [{ c, r, rad: 1|2, made? }], edits: { 'c,r': 1 (added) | 0 (removed) }, touched, opts }
+  // state.market: { cities: [{ c, r, rad: 1|2, made? }], edits: { 'c,r': 1 (added) | 0 (removed, old) | 'c,r' / 'e:c,r' (given to) | '-c,r|…' (taken away from) }, touched, opts }
   // (v16 had a rectangle `region`; now always false – core resets it to null when a new screenshot is loaded)
   function M() {
     const st = S();
@@ -1043,6 +1043,17 @@
     // v49 enemy cities (tapped in ①): their territory is left out of ours and of Border Growth
     if (!Array.isArray(m.enemies)) m.enemies = [];
     m.enemies = m.enemies.filter(x => x && Number.isInteger(x.c) && Number.isInteger(x.r));
+    // v55 (user): an old "taken away" tile (0 = nobody's, not even a 5×5 placed later) → taken away only from the city it
+    // belonged to: the nearest city / enemy city whose territory square covers it
+    for (const k of Object.keys(m.edits)) {
+      if (m.edits[k] !== 0) continue;
+      const [c, r] = k.split(',').map(Number); if (!isFinite(c) || !isFinite(r)) continue;
+      const cov = m.cities.map(x => ({ x, who: x.c + ',' + x.r, rad: x.grow > 0 ? 2 : x.rad })).concat(m.enemies.map(x => ({ x, who: 'e:' + x.c + ',' + x.r, rad: x.rad === 2 ? 2 : 1 })))
+        .map(o => ({ who: o.who, d: Math.max(Math.abs(o.x.c - c), Math.abs(o.x.r - r)), e: Math.hypot(o.x.c - c, o.x.r - r), rad: o.rad })).filter(o => o.d <= o.rad);
+      if (!cov.length) continue;
+      const best = Math.min(...cov.map(o => o.d * 100 + o.e));
+      m.edits[k] = '-' + cov.filter(o => o.d * 100 + o.e <= best + 1e-9).map(o => o.who).join('|');
+    }
     // v50 single tiles marked as enemy territory in ② (their city is off the screenshot, or the border isn't a square)
     if (!Array.isArray(m.enemyT)) m.enemyT = [];
     m.enemyT = m.enemyT.filter(k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k));
@@ -1179,6 +1190,10 @@
   // theirs, and of two growing cities the one that grows first gets the tiles between them (same time: the nearer one).
   // Cities of the plan with sc.grow = n (Border Growth planned, n = order) grow the same way after the others.
   // A.ring: tiles a city only gets by growing (no new workshops of the types in ringNoWs() there)
+  // v55: border edits – 'c,r' / 'e:c,r' = given to that city, '-k1|k2' = taken away from those cities, 0 = nobody's (old)
+  const remOf = v => (typeof v === 'string' && v[0] === '-' ? v.slice(1).split('|') : []);
+  const remAdd = (v, who) => { const l = remOf(v); if (l.indexOf(who) < 0) l.push(who); return '-' + l.join('|'); };
+  const remDrop = (m, who) => { for (const k in m.edits) { const l = remOf(m.edits[k]); if (l.indexOf(who) < 0) continue; const n = l.filter(x => x !== who); if (n.length) m.edits[k] = '-' + n.join('|'); else delete m.edits[k]; } };
   function area(grow) {
     const m = M(), sel = selCities();
     const seqOf = (s, k) => {
@@ -1201,9 +1216,12 @@
     const enT = new Map(), enRing = new Set(), liveE = liveEnemies(), liveEK = new Set(liveE.map(e => key(e.c, e.r)));
     const ourEdit = k => typeof m.edits[k] === 'string' && cityK.has(m.edits[k]);
     const enFree = k => m.edits[k] !== 0 && !ourEdit(k) && !cityK.has(k);
+    // v55 (user): a tile taken away from a city is only not THAT city's ('-c,r' / '-e:c,r', several joined by '|') –
+    // another city's 3×3 / 5×5 can still have it (old saves: 0 = nobody's)
+    const notFor = (k, who) => remOf(m.edits[k]).indexOf(who) >= 0;
     for (const e of liveE) for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
       const k = key(e.c + dc, e.r + dr);
-      if (!enT.has(k) && (enFree(k) || (!dc && !dr))) enT.set(k, key(e.c, e.r));
+      if (!enT.has(k) && ((enFree(k) && !notFor(k, 'e:' + key(e.c, e.r))) || (!dc && !dr))) enT.set(k, key(e.c, e.r));
     }
     for (const k of m.enemyT) if (!enT.has(k) && enFree(k)) enT.set(k, '');
     for (const k of Object.keys(m.edits)) { const v = m.edits[k]; if (typeof v === 'string' && v.startsWith('e:') && liveEK.has(v.slice(2)) && !cityK.has(k)) enT.set(k, v.slice(2)); }
@@ -1220,10 +1238,11 @@
       if (cityK.has(k)) { owner.set(k, cityK.get(k)); continue; }
       if (isCityAt(t.c, t.r)) continue; // someone else's city
       base.add(k);
-      if (!t.by.length || blocked(k, t)) continue;
+      const by = t.by.filter(ci => !notFor(k, key(ci.c, ci.r)));
+      if (!by.length || blocked(k, t)) continue;
       // v44: a tile given to a city in "Edit borders" belongs to that city, else to the nearest one
       const as = typeof m.edits[k] === 'string' && cityK.has(m.edits[k]) ? cityK.get(m.edits[k]) : null;
-      owner.set(k, as != null ? as : nearestOf(t.c, t.r, t.by).k);
+      owner.set(k, as != null ? as : nearestOf(t.c, t.r, by).k);
     }
     if (cities.length) {
       for (const k of Object.keys(m.edits)) {
@@ -1243,7 +1262,7 @@
       if (e.rad !== 2) continue;
       for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
         const k = key(e.c + dc, e.r + dr);
-        if (enT.has(k) || owner.has(k) || !enFree(k) || isCityAt(e.c + dc, e.r + dr) || cellAt(e.c + dc, e.r + dr).terrain === 'space') continue;
+        if (enT.has(k) || owner.has(k) || !enFree(k) || notFor(k, 'e:' + key(e.c, e.r)) || isCityAt(e.c + dc, e.r + dr) || cellAt(e.c + dc, e.r + dr).terrain === 'space') continue;
         enT.set(k, key(e.c, e.r)); enRing.add(k);
       }
     }
@@ -1253,7 +1272,7 @@
       const claim = [];
       for (const [k, t] of cand) {
         if (owner.has(k) || blocked(k, t)) continue;
-        const gs = t.grow.filter(ci => ci.seq === q); if (!gs.length) continue;
+        const gs = t.grow.filter(ci => ci.seq === q && !notFor(k, key(ci.c, ci.r))); if (!gs.length) continue;
         claim.push([k, nearestOf(t.c, t.r, gs).k]);
       }
       claim.forEach(([k, own]) => { owner.set(k, own); ring.add(k); });
@@ -2608,7 +2627,7 @@
   function unselectCity(c, r) {
     const m = M(), s = selAt(c, r), ck = key(c, r);
     // v49: its border changes go with it (tiles added to it, and tiles taken away inside its radius)
-    for (const k in m.edits) if (m.edits[k] === ck) delete m.edits[k];
+    for (const k in m.edits) if (m.edits[k] === ck) delete m.edits[k]; remDrop(m, ck);
     m.cities = m.cities.filter(x => x !== s);
     m.touched = true; ui.alt = 0;
     // a city this tool created (tap on an unknown tile) disappears again
@@ -2633,7 +2652,7 @@
       if (s.rad === 1) { s.rad = 2; delete s.grow; m.touched = true; ui.alt = 0; toast(nm1 + ': 5×5 territory · tap again: enemy city'); }
       else {
         // v49: next tap = an enemy city – it stays a city, its 3×3 is left out of our territories and Border Growth
-        for (const k in m.edits) if (m.edits[k] === key(c, r)) delete m.edits[k];
+        for (const k in m.edits) if (m.edits[k] === key(c, r)) delete m.edits[k]; remDrop(m, key(c, r));
         m.cities = m.cities.filter(x => x !== s); m.touched = true; ui.alt = 0;
         const ce = cityEntry(c, r); if (ce) ce.side = 'enemy'; else upsertCity(c, r, 'user', { side: 'enemy' });
         m.enemies.push({ c, r, rad: 1 }); toast(nm1 + ': enemy city (3×3 is not ours) · tap again for 5×5');
@@ -2719,7 +2738,7 @@
     // same entry, same place in the list: City A stays City A, the territory size stays
     m.cities = m.cities.filter(x => x === s || !(x.c === c && x.r === r));
     s.c = c; s.r = r;
-    for (const k in m.edits) if (m.edits[k] === oldK) m.edits[k] = newK;
+    for (const k in m.edits) { if (m.edits[k] === oldK) m.edits[k] = newK; else if (remOf(m.edits[k]).indexOf(oldK) >= 0) m.edits[k] = '-' + remOf(m.edits[k]).map(x => (x === oldK ? newK : x)).join('|'); }
     delete m.edits[newK];
     if (ui.editCity === oldK) ui.editCity = newK;
     m.touched = true; ui.alt = 0;
@@ -2745,7 +2764,7 @@
   function editEnemyBorder(A, ek, c, r, want) {
     const m = M(), k = key(c, r), ck = ek.slice(2), [ec, er] = ck.split(',').map(Number), e = A.enemies.find(x => key(x.c, x.r) === ck);
     if (!e) return 'none';
-    if (A.enemy.get(k) === ck) { if (want === true) return 'same'; m.edits[k] = 0; }
+    if (A.enemy.get(k) === ck) { if (want === true) return 'same'; m.edits[k] = remAdd(m.edits[k], ek); }
     else {
       if (want === false) return 'same';
       const near = Math.max(Math.abs(c - ec), Math.abs(r - er)) <= (e.rad || 1) || NB.some(([dc, dr]) => A.enemy.get(key(c + dc, r + dr)) === ck);
@@ -2764,7 +2783,7 @@
     const ci = A.cities.find(x => key(x.c, x.r) === ek), mine = A.ownerOf(c, r) === ci.k;
     if (mine) {
       if (want === true) return 'same';
-      m.edits[k] = 0;                                                     // not part of any territory any more
+      m.edits[k] = remAdd(m.edits[k], ek);                                // not this city's any more (others may have it)
     } else {
       if (want === false) return 'same';
       const near = Math.max(Math.abs(c - ci.c), Math.abs(r - ci.r)) <= ci.rad || NB.some(([dc, dr]) => A.ownerOf(c + dc, r + dr) === ci.k);
@@ -3869,7 +3888,7 @@
     if (d.unen) {
       const [c, r] = d.unen.split(',').map(Number);
       m.enemies = m.enemies.filter(e => !(e.c === c && e.r === r)); unEnemy(c, r);
-      for (const k in m.edits) if (m.edits[k] === 'e:' + key(c, r)) delete m.edits[k];
+      for (const k in m.edits) if (m.edits[k] === 'e:' + key(c, r)) delete m.edits[k]; remDrop(m, 'e:' + key(c, r));
       m.touched = true; ui.alt = 0; PP.app.commit(); toast(cityLabel(c, r) + ': not an enemy city any more'); return;
     }
     if (d.unsel) {
@@ -4055,7 +4074,7 @@
         for (const [k, o] of A.owner) if (o === eci.k) { const [c, r] = k.split(',').map(Number); NB.forEach(([dc, dr]) => tryAdd(c + dc, r + dr)); }
       }
       for (const k of Object.keys(M().edits)) {
-        if (M().edits[k] !== 0 || !A.base.has(k)) continue;
+        if (!(M().edits[k] === 0 || remOf(M().edits[k]).indexOf(ui.editCity) >= 0) || !A.base.has(k)) continue;
         const [c, r] = k.split(',').map(Number);
         diamondPath(ctx, c, r, 0.86); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,120,120,.85)'; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
       }
