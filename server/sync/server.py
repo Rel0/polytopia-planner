@@ -4,8 +4,11 @@
 # only keeps the latest encrypted blobs of a "room" and tells waiting devices when there is something new.
 #   PUT /api/sync/<room>/state   body = encrypted game state (bytes)  → {"rev": n}
 #   GET /api/sync/<room>/state?since=n   → 200 body (+ X-Rev) as soon as rev > n (waits up to WAIT s) | 204 | 404 (no room)
-#   PUT /api/sync/<room>/img     body = encrypted screenshot (bytes)  → {"ok": true}
-#   GET /api/sync/<room>/img     → 200 body | 404
+#   PUT /api/sync/<room>/img[?h=<hash>]  body = encrypted screenshot (bytes)  → {"ok": true}
+#   GET /api/sync/<room>/img[?h=<hash>]  → 200 body | 404
+#   v2: with ?h= every screenshot is kept under its own hash (the newest IMG_KEEP per room), so a state always finds
+#   exactly the screenshot it was made for, even if the other device uploaded a newer one meanwhile. Without ?h= the
+#   newest screenshot (old app versions).
 #   DELETE /api/sync/<room>      → removes the room (stop syncing)
 # A room is deleted KEEP seconds (2 days) after its last change. No IP address, no cookie, no request log.
 import json, os, re, time, threading
@@ -21,6 +24,8 @@ MAX_STATE = 1 * 1024 * 1024
 MAX_IMG = 6 * 1024 * 1024
 MAX_TOTAL = 2 * 1024 ** 3               # stop taking new data at 2 GB
 MAX_WAITERS = 2000
+IMG_KEEP = 4
+HASH = re.compile(r'^[a-f0-9]{32}$')
 ROOM = re.compile(r'^/api/sync/([a-f0-9]{32})(?:/(state|img))?$')
 
 cond = threading.Condition()
@@ -35,6 +40,20 @@ def rev_of(room):
         with open(path(room, 'rev')) as f: revs[room] = int(f.read().strip() or 0)
     except (FileNotFoundError, ValueError): revs[room] = 0 if not os.path.exists(path(room, 'state')) else 1
     return revs[room]
+
+def img_hashed(room):                   # the screenshots of a room kept under their hash, newest first
+    pre = room + '.img.'
+    out = [e for e in os.scandir(STATE) if e.is_file() and e.name.startswith(pre) and not e.name.endswith('.tmp')]
+    return sorted(out, key=lambda e: e.stat().st_mtime, reverse=True)
+
+def drop_room(room):
+    for k in ('state', 'img', 'rev'):
+        try: os.remove(path(room, k))
+        except FileNotFoundError: pass
+    for e in img_hashed(room):
+        try: os.remove(e.path)
+        except FileNotFoundError: pass
+    revs.pop(room, None)
 
 def total_size():
     return sum(e.stat().st_size for e in os.scandir(STATE) if e.is_file())
@@ -52,13 +71,10 @@ def cleanup():
                 if not e.is_file() or not e.name.endswith('.state'): continue
                 if now - e.stat().st_mtime > KEEP:
                     room = e.name[:-6]
-                    with cond:
-                        for k in ('state', 'img', 'rev'):
-                            try: os.remove(path(room, k))
-                            except FileNotFoundError: pass
-                        revs.pop(room, None)
+                    with cond: drop_room(room)
             for e in os.scandir(STATE):    # a screenshot whose state is gone (upload never finished)
-                if e.is_file() and e.name.endswith('.img') and not os.path.exists(path(e.name[:-4], 'state')) and now - e.stat().st_mtime > 3600:
+                r = e.name.split('.')[0]
+                if e.is_file() and '.img' in e.name and not os.path.exists(path(r, 'state')) and now - e.stat().st_mtime > 3600:
                     os.remove(e.path)
         except Exception:
             pass
@@ -84,18 +100,27 @@ class H(BaseHTTPRequestHandler):
         return self.rfile.read(n)
 
     def do_PUT(self):
-        room, kind, _ = self.route()
+        room, kind, q = self.route()
         if not room or not kind: return self.js(404, {'error': 'not found'})
+        h = (q.get('h') or [''])[0]
+        if h and not HASH.match(h): return self.js(400, {'error': 'hash'})
         data = self.body(MAX_STATE if kind == 'state' else MAX_IMG)
         if data is None: return self.js(413, {'error': 'size'})
         if not os.path.exists(path(room, 'state')) and total_size() > MAX_TOTAL: return self.js(507, {'error': 'full'})
         if kind == 'img':
-            write(path(room, 'img'), data); return self.js(200, {'ok': True})
+            write(path(room, 'img'), data)
+            if h:
+                write(path(room, 'img.' + h), data)
+                for e in img_hashed(room)[IMG_KEEP:]:
+                    try: os.remove(e.path)
+                    except FileNotFoundError: pass
+            return self.js(200, {'ok': True})
         with cond:
             rev = rev_of(room) + 1
             write(path(room, 'state'), data); write(path(room, 'rev'), str(rev).encode())
             revs[room] = rev
             if os.path.exists(path(room, 'img')): os.utime(path(room, 'img'))   # the screenshot lives as long as the state
+            for e in img_hashed(room)[:1]: os.utime(e.path)
             cond.notify_all()
         return self.js(200, {'rev': rev})
 
@@ -104,8 +129,10 @@ class H(BaseHTTPRequestHandler):
         room, kind, q = self.route()
         if not room or not kind: return self.js(404, {'error': 'not found'})
         if kind == 'img':
+            h = (q.get('h') or [''])[0]
+            if h and not HASH.match(h): return self.js(400, {'error': 'hash'})
             try:
-                with open(path(room, 'img'), 'rb') as f: data = f.read()
+                with open(path(room, 'img.' + h if h else 'img'), 'rb') as f: data = f.read()
             except FileNotFoundError: return self.js(404, {'error': 'no image'})
             return self.send(200, data, 'application/octet-stream')
         try: since = int((q.get('since') or ['0'])[0])
@@ -130,10 +157,7 @@ class H(BaseHTTPRequestHandler):
         room, kind, _ = self.route()
         if not room or kind: return self.js(404, {'error': 'not found'})
         with cond:
-            for k in ('state', 'img', 'rev'):
-                try: os.remove(path(room, k))
-                except FileNotFoundError: pass
-            revs.pop(room, None); cond.notify_all()
+            drop_room(room); cond.notify_all()
         self.js(200, {'deleted': True})
 
 if __name__ == '__main__':

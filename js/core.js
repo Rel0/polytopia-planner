@@ -173,8 +173,11 @@ window.PP = window.PP || {};
   // the screenshot of this tab's game: its own slot, and the shared one unless another tab has taken over
   // v52 (A1): check that the screenshot really is in storage – else say so right away (not only next time)
   let imgVer = 0; // v53: a new screenshot (device sync uploads it once)
+  // v55 (sync bug): the newest screenshot in memory – the device sync used to read it from IndexedDB while it was still
+  // being written and sent the OLD picture with the NEW grid (and never the new picture)
+  let imgBlobNow = null;
   async function storeImg(blob) {
-    imgVer++;
+    imgVer++; imgBlobNow = blob;
     const a = MY_GAME ? idb.set('img.' + MY_GAME, blob) : Promise.resolve(true), b = !stale ? idb.set('img', blob) : Promise.resolve(true);
     const ok = (await a) && (await b);
     const back = ok ? await idb.get(MY_GAME ? 'img.' + MY_GAME : 'img') : null;
@@ -363,7 +366,7 @@ window.PP = window.PP || {};
       const ui = {}; SYNC_UI.forEach(k => { if (S().ui[k] !== undefined) ui[k] = S().ui[k]; });
       return Object.assign({}, S(), { ui, gameId: null });
     },
-    async imageBlob() { return S().board === 'image' ? (MY_GAME && (await idb.get('img.' + MY_GAME))) || (!stale ? await idb.get('img') : null) : null; },
+    async imageBlob() { return S().board === 'image' ? imgBlobNow || (MY_GAME && (await idb.get('img.' + MY_GAME))) || (!stale ? await idb.get('img') : null) : null; },
     // a newer state (and maybe screenshot) from the other device: replaces this game, keeps this device's view
     async applyRemote(remote, blob) {
       const s = Object.assign({}, remote), ui = Object.assign({}, S().ui);
@@ -372,6 +375,7 @@ window.PP = window.PP || {};
       if (!blob && s.board === 'image' && !img) s.board = null;
       PP.state = s; sanitize(); clearUndo();
       if (blob) {
+        imgBlobNow = blob;
         if (MY_GAME) await idb.set('img.' + MY_GAME, blob);
         if (!stale) await idb.set('img', blob);
         await loadImageBlob(blob, false);
@@ -2142,7 +2146,7 @@ window.PP = window.PP || {};
     const st = S();
     if (st.board === 'image' && !PP.ui.confirm('Remove the screenshot and use a blank board?')) return;
     if (st.board === 'image') clearBoardItems();
-    img = null; pix = null; hiRes = null; ocrToken++; st.board = 'blank'; st.grid = Object.assign({}, DEFAULT_GRID);
+    img = null; imgBlobNow = null; pix = null; hiRes = null; ocrToken++; st.board = 'blank'; st.grid = Object.assign({}, DEFAULT_GRID);
     needFit = true; fit();
     st.ui.drawerOpen = true;
     const lt = takeLinkTool();

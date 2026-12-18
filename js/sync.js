@@ -41,12 +41,26 @@ window.PP = window.PP || {};
   let imgCache = { ver: -1, hash: null, blob: null };
   const status = { state: 'off', last: 0 };
   async function imageInfo() {
-    if (imgCache.ver === io().imgVer && imgCache.hash) return imgCache;
+    const ver = io().imgVer;
+    if (imgCache.ver === ver && imgCache.hash) return imgCache;
     const blob = await io().imageBlob(); if (!blob) return null;
-    const u8 = new Uint8Array(await blob.arrayBuffer());
-    imgCache = { ver: io().imgVer, hash: hashHex(u8), blob, u8 };
-    return imgCache;
+    const u8 = new Uint8Array(await blob.arrayBuffer()), info = { ver, hash: hashHex(u8), blob, u8 };
+    if (io().imgVer === ver) imgCache = info;                       // a newer screenshot came in meanwhile → don't keep this one
+    return info;
   }
+  // v55: the screenshot a state was made for – by its hash (server keeps the last few), checked after decrypting; old
+  // servers / app versions: the newest one, if it is the right one. null = not (yet) there.
+  async function fetchImg(k, rm, h, type) {
+    for (const q of ['?h=' + h, '']) {
+      let r = null; try { r = await fetch(API + rm + '/img' + q, { cache: 'no-store' }); } catch (e) { r = null; }
+      const pi = r && r.ok ? open(k, new Uint8Array(await r.arrayBuffer())) : null;
+      if (pi && hashHex(pi) === h) return new Blob([pi], { type: type || 'image/png' });
+    }
+    return null;
+  }
+  // v55: state AND picture – the same grid on another screenshot is a different game state
+  const fullHash = (p, ih) => hashHex(enc.encode(JSON.stringify(p) + '|' + (ih || '')));
+  const imgHashHere = async p => { if (p.board !== 'image') return null; try { const im = await imageInfo(); return im ? im.hash : null; } catch (e) { return null; } };
   function schedulePush(ms) { if (!key) return; clearTimeout(pushTimer); pushTimer = setTimeout(push, ms == null ? 300 : ms); }
   async function push() {
     pushTimer = 0;
@@ -55,15 +69,14 @@ window.PP = window.PP || {};
     pushing = true;
     try {
       const rec = myRec(); if (!rec) return;
-      const p = io().payload(), pj = JSON.stringify(p), h = hashHex(enc.encode(pj));
+      const p = io().payload(), im = p.board === 'image' ? await imageInfo() : null, h = fullHash(p, im ? im.hash : null);
       if (h === rec.h) return;
       let ih = null, type = null;
       if (p.board === 'image') {
-        const im = await imageInfo();
         if (im) {
           ih = im.hash; type = im.blob.type || 'image/png';
           if (ih !== rec.img) {
-            const r = await fetch(API + room + '/img', { method: 'PUT', body: seal(key, im.u8 || new Uint8Array(await im.blob.arrayBuffer())) });
+            const r = await fetch(API + room + '/img?h=' + ih, { method: 'PUT', body: seal(key, im.u8 || new Uint8Array(await im.blob.arrayBuffer())) });
             if (!r.ok) throw new Error(r.status === 507 ? 'full' : r.status === 413 ? 'big' : 'img ' + r.status);
             rec.img = ih;
           }
@@ -87,33 +100,41 @@ window.PP = window.PP || {};
       renderOpen();
     }
   }
-  // a newer state from the other device
+  // a newer state from the other device. false = its screenshot isn't there yet → try again (never the new grid on
+  // the old picture)
   async function receive(rev, u8) {
-    const plain = open(key, u8); if (!plain) return;
+    const plain = open(key, u8); if (!plain) return true;
     let msg = null; try { msg = JSON.parse(dec.decode(plain)); } catch (e) { msg = null; }
-    if (!msg || !msg.state) return;
-    const rec = myRec(); if (!rec || rev <= (rec.rev || 0)) return;
-    const h = hashHex(enc.encode(JSON.stringify(msg.state)));
-    rec.rev = rev;
-    if (h === rec.h) { putRec(rec); return; }                       // our own change coming back
+    if (!msg || !msg.state) return true;
+    const rec = myRec(); if (!rec || rev <= (rec.rev || 0)) return true;
+    const h = fullHash(msg.state, msg.img);
+    if (h === rec.h) { rec.rev = rev; putRec(rec); return true; }   // our own change coming back
+    // v55: compare with the picture really shown here – a new screenshot not sent yet must not keep the other device's grid
     let blob = null;
-    if (msg.img && msg.img !== rec.img) {
-      const r = await fetch(API + room + '/img', { cache: 'no-store' });
-      const pi = r.ok ? open(key, new Uint8Array(await r.arrayBuffer())) : null;
-      if (pi) { blob = new Blob([pi], { type: msg.type || 'image/png' }); rec.img = msg.img; }
+    const here = io().payload().board === 'image' ? await imageInfo().catch(() => null) : null;
+    // v55: a new screenshot loaded here that hasn't gone out yet wins over a change made on the other device at the
+    // same moment (else the new picture was thrown away) – ours is sent right away and overwrites it there
+    if (here && here.hash !== rec.img && here.hash !== msg.img) { rec.rev = rev; putRec(rec); schedulePush(50); return true; }
+    if (msg.img && (msg.img !== rec.img || !here || here.hash !== msg.img)) {
+      blob = await fetchImg(key, room, msg.img, msg.type);
+      if (!blob) return false;
+      if (myRec() && myRec().k !== rec.k) return true;
+      rec.img = msg.img;
     }
+    rec.rev = rev;
     clearTimeout(pushTimer); pushTimer = 0;                        // the newer state wins
     await io().applyRemote(msg.state, blob);
     if (blob) imgCache = { ver: io().imgVer, hash: msg.img, blob, u8: new Uint8Array(await blob.arrayBuffer()) };
-    rec.h = hashHex(enc.encode(JSON.stringify(io().payload())));   // what we have now = what the server has
+    const now = io().payload(); rec.h = fullHash(now, await imgHashHere(now));   // what we have now = what the server has
     putRec(rec); clearTimeout(pushTimer); pushTimer = 0;
     status.state = 'ok'; status.last = Date.now();
     io().toast('↻ Updated from your other device', 1500);
     renderOpen();
+    return true;
   }
   const sleep = ms => new Promise(ok => setTimeout(ok, ms));
   async function loop(my) {
-    let errors = 0;
+    let errors = 0, missing = 0;
     while (my === gen && key) {
       const rec = myRec(); if (!rec) return;
       const t0 = Date.now();
@@ -121,7 +142,10 @@ window.PP = window.PP || {};
         ctl = new AbortController();
         const r = await fetch(API + room + '/state?since=' + (rec.rev || 0), { cache: 'no-store', signal: ctl.signal });
         if (my !== gen) return;
-        if (r.status === 200) await receive(+r.headers.get('X-Rev') || 0, new Uint8Array(await r.arrayBuffer()));
+        if (r.status === 200) {
+          if (await receive(+r.headers.get('X-Rev') || 0, new Uint8Array(await r.arrayBuffer()))) missing = 0;
+          else { missing++; await sleep(Math.min(15000, 1500 * missing)); }  // the screenshot is still on its way
+        }
         else if (r.status === 404) {                                // the room was deleted (2 days without a change): upload again
           const cur = myRec(); if (cur) { cur.rev = 0; cur.img = null; cur.h = null; putRec(cur); }
           await push(); await sleep(2000);
@@ -143,8 +167,8 @@ window.PP = window.PP || {};
     await loadLibs();
     key = unb64u(rec.k); room = roomOf(key);
     // changes made here while offline go out first; otherwise the loop fetches what the other device did
-    const h = hashHex(enc.encode(JSON.stringify(io().payload())));
-    if (h !== rec.h) await push();
+    const p = io().payload();
+    if (fullHash(p, await imgHashHere(p)) !== rec.h) await push();
     restartLoop();
   }
   function stop() { gen++; key = null; room = null; clearTimeout(pushTimer); if (ctl) try { ctl.abort(); } catch (e) { /* */ } status.state = 'off'; }
@@ -167,9 +191,8 @@ window.PP = window.PP || {};
     if (!msg || !msg.state) { io().toast('⚠ The game could not be read – scan the QR code again', 6000); return; }
     let blob = null;
     if (msg.img) {
-      const ri = await fetch(API + rm + '/img', { cache: 'no-store' });
-      const pi = ri.ok ? open(kb, new Uint8Array(await ri.arrayBuffer())) : null;
-      if (pi) blob = new Blob([pi], { type: msg.type || 'image/png' });
+      blob = await fetchImg(kb, rm, msg.img, msg.type);
+      if (!blob) { io().toast('⚠ The screenshot is still on its way – try again in a few seconds', 6000); return; }
     }
     const rev = +r.headers.get('X-Rev') || 0;
     const ok = await io().addGame(msg.name, msg.state, blob, nid => {
@@ -234,8 +257,10 @@ window.PP = window.PP || {};
   function boot() {
     if (!io()) return;
     io().onSaved = () => { if (key) schedulePush(); };
-    const m = /[#&]sync=([A-Za-z0-9_-]{20,})/.exec(location.hash);
-    if (m) { history.replaceState(null, '', location.pathname + location.search); join(m[1]); return; }
+    const link = () => { const m = /[#&]sync=([A-Za-z0-9_-]{20,})/.exec(location.hash); if (!m) return false; history.replaceState(null, '', location.pathname + location.search); join(m[1]); return true; };
+    // v55: a sync link opened in a tab that already shows the planner only changes the # – no reload, so listen for it
+    window.addEventListener('hashchange', link);
+    if (link()) return;
     start();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 0)); else setTimeout(boot, 0);
