@@ -605,7 +605,8 @@
     let cost = 0; steps.forEach(s => { cost += s.cost; });
     const wcost = cost - FRUIT_POP * steps.filter(s => s.item === 'fruit').length + CLEAR_KEEP * steps.filter(s => s.item === 'clear').length - steps.reduce((v, s) => v + prodPop(C, s.item), 0); // what the search compares
     const tiles = [];
-    cells.forEach((x, i) => { if (stepsAt[i].length) tiles.push(Object.assign(at(i), { item: fin[i], from: cells[i].bld, city: home[i], steps: steps.filter(s => s.i === i) })); });
+    // v55 (tester): a locked tile holds its planned building already (withLock) – what was there before is lockWas
+    cells.forEach((x, i) => { if (stepsAt[i].length) tiles.push(Object.assign(at(i), { item: fin[i], from: x.lock ? x.lockWas || null : x.bld, city: home[i], steps: steps.filter(s => s.i === i) })); });
     const used = ws.filter(w => w.feeds.length || w.isNew);
     const groups = P.cities.map((ci, k) => {
       const g = { k, city: { c: ci.c, r: ci.r, name: ci.name, implicit: ci.implicit }, markets: markets.filter(m => m.city === k), workshops: used.filter(w => w.city === k), steps: steps.filter(s => s.city === k) };
@@ -3508,12 +3509,15 @@
   const doneKey = s => s.c + ',' + s.r + ':' + s.item;
   const isDone = s => !!M().done[doneKey(s)];
   // v52: ★/turn of a planned Market with only what is there now (buildings before the plan + steps marked built)
+  // the building on a plan tile before its steps – v55: plans made with locks before the fix had the planned building
+  // there (so locked tiles counted as built); a step that builds what is "already there" means it wasn't there
+  const fromOf = t => (t.from && !(t.steps || []).some(s => s.item === t.from) ? t.from : null);
   function nowBlds(p) {
     const sig = p.steps.map(s => (isDone(s) ? 1 : 0)).join('');
     if (p._now && p._now.sig === sig && p._now.map instanceof Map) return p._now.map; // a saved plan (JSON) has no Map here
     const map = new Map();
     (p.final || []).forEach(f => map.set(key(f.c, f.r), f.bld));
-    (p.tiles || []).forEach(t => { if (!t.steps.every(isDone)) { if (t.from) map.set(key(t.c, t.r), t.from); else map.delete(key(t.c, t.r)); } });
+    (p.tiles || []).forEach(t => { if (!t.steps.every(isDone)) { const f = fromOf(t); if (f) map.set(key(t.c, t.r), f); else map.delete(key(t.c, t.r)); } });
     p._now = { sig, map };
     return map;
   }
@@ -3663,6 +3667,12 @@
   // v49: the bar can be folded into a small button (it is in the way of the map at times) – S().ui.barMin
   function mapActHtml() {
     if (ui.step === 2 && ui.chk) return stepActHtml(); // checking tiles: always open
+    // v55 (tester: "can't exit the lock tiles once it's on"): while locking, a bar on the map – in every sheet size and
+    // on the desktop – says so and ends it
+    if (ui.step === 3 && ui.lockMode) {
+      const n = Object.keys(ui.lockDraft || {}).length;
+      return `<span class="ma-tx">🔒 <b>Locking tiles</b> · ${plural(n, 'tile', 'tiles')} locked<br><small>Tap tiles to lock / unlock them</small></span><button class="ma-ok" data-ma="lockdone">✓ Done</button>`;
+    }
     const h = mapActOpen(); if (!h) return '';
     if (ui.step !== 3) return h; // ① / ②: only shown with the panel folded – that one stays
     if (M().opts.elyrion && elyShow(curPlan(planResult())) === 'B') return ''; // only Sanctuaries shown: no Market steps
@@ -3734,6 +3744,7 @@
       if (PP.board.centerOn) PP.board.centerOn(nx.c, nx.r);
       PP.app.refresh(); return;
     }
+    if (b.dataset.ma === 'lockdone') { lockEnd(); PP.board.redraw(); PP.app.refresh(); return; }
     if (b.dataset.ma === 'barmin' || b.dataset.ma === 'barmax') { S().ui.barMin = b.dataset.ma === 'barmin'; PP.app.commit(); return; }
     if (b.dataset.ma === 'chknext') { ui.chkSkip = new Set(); chkGo(); return; }
     if (b.dataset.ma === 'chkend') { ui.chk = null; ui.chkOnly = null; ui.sel = null; PP.app.refresh(); return; }
@@ -4554,7 +4565,7 @@
       if (!P.canAct[i]) return;
       const k = key(x.c, x.r), t = tiles.get(k), cur = F.get(k);
       if (t && t.item) {
-        const d = base - roiIncome((G => { if (t.from) G.set(k, t.from); else G.delete(k); return G; })(new Map(F)));
+        const d = base - roiIncome((G => { const f = fromOf(t); if (f) G.set(k, f); else G.delete(k); return G; })(new Map(F)));
         const cost = t.steps.reduce((v, q) => v + (q.cost || 0), 0);
         out.set(k, { item: t.item, d, cost, plan: true, turns: d > 0 ? Math.ceil(cost / d) : null }); return;
       }
